@@ -41,6 +41,7 @@ Satchel\
 ├─ Profiles\<name>\            ← profiles made with New profile… — each laid out like Data\ below
 └─ Data\
    ├─ satchel.db               ← all your content (encrypted)
+   ├─ satchel.db-wal, -shm     ← only while Satchel has the file open (they're empty between two saves)
    ├─ Backups\                 ← daily automatic backups (last 10 kept) + a copy before every upgrade
    ├─ Logs\                    ← error log (never contains your content)
    ├─ Updates\                 ← the release notes from the last update check (a download sits here briefly)
@@ -59,6 +60,10 @@ Satchel\
 * Updating: **Settings → Updates** installs a new version from GitHub (it backs up the database first), or copy the
   new app files over the old ones by hand. Older databases are upgraded automatically on the next start (a backup is
   made first).
+* **The database stays open while Satchel is unlocked** (1.5.18) and is closed when it locks, when the computer goes to
+  sleep and when you quit. On a disk that can be pulled out (a flash drive, a USB disk, a card) and in a network folder
+  it's closed three seconds after its last use. Every save is in `satchel.db` itself before it counts as done. *Settings →
+  Data & backup* says how long the last closing took: virus protection can make it slow, but nothing waits for it.
 * Close Satchel before unplugging the drive.
 
 ## Features
@@ -681,7 +686,8 @@ src/Satchel/
 ├─ Core/          paths, formatting, colours/palettes, icon glyphs, YouTube link parsing, animation helpers
 ├─ Security/      AES-GCM crypto, key management, password generator & strength, TOTP, clipboard
 ├─ Models/        EF entities ([Encrypted] marks encrypted columns)
-├─ Data/          DbContext, SchemaUpgrader (adds new tables/columns automatically), DataStore
+├─ Data/          DbContext, SchemaUpgrader (adds new tables/columns automatically), DataStore (one piece of work at a
+│                 time on a file that stays open)
 ├─ Services/      settings, themes, session/lock, dialogs, toasts, backups, reminders, search, web access,
 │                 Markdown renderer, video feeds, RSS / podcasts, music, timers, weather, Steam, privacy,
 │                 spaced repetition, images, CSV / iCalendar / vCard, updates (GitHub releases),
@@ -853,6 +859,11 @@ searching, editing, files out and in again, privacy, themes, window sizes and sp
 real sheet (`--debug-v1517-only <part,part>` runs some). `--debug-v1517-perf <dir>` times opening, switching, searching,
 editing, resizing and scrolling; `--debug-v1517-before <dir>` then `--debug-v1517-upgrade <dir>` on the same folder
 checks data from 1.5.16; `--debug-v1517-look <dir>` only takes screenshots.
+`--debug-v1518-test <dir>` checks the database kept open: opened once for everything, every kind of save in the main file
+at once, closed after a while, when locked and when asked, errors and unfinished transactions, a drive pulled out,
+backups, putting one back, compacting, a closing that takes long, Settings and speed (`--debug-v1518-only <part,part>`
+runs some); `--debug-v1518-before <dir>` then `--debug-v1518-upgrade <dir>` on the same folder checks the first start on
+data from 1.5.17 (`--debug-v1518-backup-now` / `-old`: with a backup made just now, or hours ago).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

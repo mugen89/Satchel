@@ -152,15 +152,56 @@ public sealed class AppDbContext : DbContext
     public static string ConnectionString => new SqliteConnectionStringBuilder
     {
         DataSource = AppPaths.DatabasePath,
-        // No pooling: the file is only open while a query runs, which is kinder to flash drives
-        // that may be unplugged while the app sits idle.
+        // No pooling: when the file is open is up to the DataStore (it can be on a flash drive).
         Pooling = false,
         DefaultTimeout = 30
     }.ToString();
 
+    /// <summary>The connection this context works on: null = its own, opened and closed for every query.</summary>
+    private readonly SqliteConnection? _connection;
+    private readonly bool _preparing;
+
+    /// <summary>Opens and closes the file for every query: only for making a new database.</summary>
+    public AppDbContext() { }
+
+    /// <summary>Works on a connection that's open and stays open (1.5.18, see <see cref="DataStore"/>).</summary>
+    public AppDbContext(SqliteConnection open)
+    {
+        _connection = open;
+        Database.SetDbConnection(open);
+    }
+
+    private AppDbContext(SqliteConnection connection, bool preparing)
+    {
+        _connection = connection;
+        _preparing = preparing;
+    }
+
+    /// <summary>
+    /// Opens a connection that's going to be kept. EF puts the functions its queries use on it here, once — doing that for every
+    /// context would take longer, and it fails while a reader is still open.
+    /// </summary>
+    internal static SqliteConnection OpenToKeep()
+    {
+        var connection = new SqliteConnection(ConnectionString);
+        try
+        {
+            using (var db = new AppDbContext(connection, preparing: true)) db.Database.OpenConnection();
+            if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
     protected override void OnConfiguring(DbContextOptionsBuilder options)
     {
-        options.UseSqlite(ConnectionString);
+        if (_connection == null) options.UseSqlite(ConnectionString);
+        else if (_preparing) options.UseSqlite(_connection);
+        else options.UseSqlite();
         options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
 #if DEBUG
         if (SqlLog is { } log) options.LogTo(log, [DbLoggerCategory.Database.Command.Name], Microsoft.Extensions.Logging.LogLevel.Information);

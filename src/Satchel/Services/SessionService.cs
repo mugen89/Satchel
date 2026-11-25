@@ -177,6 +177,8 @@ public sealed class SessionService
             SecureClipboard.ClearIfOurs();
             Crypto.Clear();
             Locked?.Invoke();
+            // 1.5.18: the database stays open between two uses — not while Satchel is locked
+            await _store.LetGoAsync();
         }
         finally
         {

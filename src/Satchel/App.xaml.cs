@@ -110,7 +110,7 @@ public partial class App : Application
 
         try
         {
-            DatabaseInitializer.Initialize();
+            DatabaseInitializer.Initialize(Services.GetRequiredService<DataStore>());
         }
         catch (Exception ex)
         {
@@ -144,6 +144,7 @@ public partial class App : Application
         window.Show();
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
     }
 
     public static CultureInfo SystemCulture { get; } = CultureInfo.CurrentCulture;
@@ -200,6 +201,12 @@ public partial class App : Application
             await Dispatcher.InvokeAsync(async () => await Services.GetRequiredService<SessionService>().LockAsync()).Task.Unwrap();
     }
 
+    /// <summary>1.5.18: the database file isn't left open while the computer sleeps (a drive can be gone when it wakes up).</summary>
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend) _ = Services.GetRequiredService<DataStore>().LetGoAsync();
+    }
+
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Log(e.Exception);
@@ -241,6 +248,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         try { Services?.GetService<SettingsService>()?.SaveNow(); } catch { }
         // 1.5.11: scripts still running inside Satchel end with it (what they started too)
         try { Services?.GetService<ScriptRunner>()?.StopAll(); } catch { }
@@ -250,6 +258,8 @@ public partial class App : Application
         FileVault.CleanupTemp();
         SecureClipboard.ClearIfOurs();
         Crypto.Clear();
+        // 1.5.18: the database stays open between two uses
+        try { Services?.GetService<DataStore>()?.Close(TimeSpan.FromSeconds(10)); } catch { }
         SqliteConnection.ClearAllPools();
         if (_ownsMutex) { try { _instanceMutex?.ReleaseMutex(); } catch { } }
         _instanceMutex?.Dispose();

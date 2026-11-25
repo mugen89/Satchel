@@ -6,8 +6,9 @@ namespace Satchel.Data;
 /// <summary>
 /// Single entry point for database work. Operations run one at a time on a background thread,
 /// each with a short-lived DbContext, so the UI never blocks on (slow) flash-drive I/O.
+/// The file itself stays open between them for a while (DataStore.File.cs, 1.5.18).
 /// </summary>
-public sealed class DataStore
+public sealed partial class DataStore
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -50,11 +51,7 @@ public sealed class DataStore
 #endif
         try
         {
-            return await Task.Run(() =>
-            {
-                using var db = new AppDbContext();
-                return work(db);
-            }).ConfigureAwait(false);
+            return await Task.Run(() => Work(work)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -86,8 +83,7 @@ public sealed class DataStore
 #endif
         try
         {
-            using var db = new AppDbContext();
-            return work(db);
+            return Work(work);
         }
         finally
         {

@@ -45,19 +45,8 @@ and a switch for the question before deleting, in Music and in Videos. Next:
 - [ ] **Podcast episodes in the player's window** (S–M) — the same small window for an episode from Feeds.
 - [x] **A smaller player** (S) — the window folded to one slim bar: title, buttons and volume only. *(1.5.16: the slim
   bar, with or without the song's name, and a pocket player with a click wheel.)*
-- [ ] **The database kept open while it's in use** (M) — measured 2026-11-24 and, better, 2026-11-25. At times the
-  computer (most likely its virus protection) makes *closing* a file that was opened for writing slow: about 72 ms for
-  each MB — 1.8 s for a database of 25 MB — instead of 0.02 ms. It isn't about Satchel: a plain Python script was just as
-  slow, on both drives, whatever was in the file. It comes and goes (2026-11-25: 16:34–16:54 slow, fast from 17:02 at the
-  latest). Opening costs nothing, and a file opened only for reading isn't slow. Satchel opens and closes the database for
-  every single query: 95–99 times at the start, 52 for the Dashboard, 63–69 for Today, 1 for Cheat sheets. With a made-up
-  database of 1.3 MB the Dashboard took 10.6 s in that state, 0.4 s otherwise. Kept open, in that state: a read 0.01 ms, a
-  change 0.7 ms, a change put into the main file at once 2 ms.
-  So: one connection while Satchel is used, closed in the background after a while without a call — a call that comes
-  while it's closing has to wait, so a minute on a fixed disk and a few seconds on a flash drive — and at once when
-  locking, backing up, restoring, compacting, updating and quitting. Every save goes into the main file right away, as
-  now. After an error the connection is thrown away and the next call opens a new one (a drive pulled out and back in).
-  The time one closing takes could be shown in Settings → Data. `--debug-io-probe` measures it.
+- [x] **The database kept open while it's in use** (M) — *(1.5.18: one connection, closed when Satchel locks, sleeps or
+  quits, three seconds after the last use on a flash drive; how long closing took is in Settings → Data & backup.)*
 - [ ] **Song tags on the dashboard** (S) — a widget with your tags or playlists as tiles: a click plays one.
 - [ ] **Playlists out and in** (S) — save a playlist as a text file or CSV with its links, and bring one in.
 - [ ] **The same song twice** (S–M) — different videos of one song found by their names, to keep one of them.

@@ -434,6 +434,21 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         : $"The “{DataFolders.CurrentName}” profile. The gear on the sign-in window (Lock, then the gear) opens another one, or the usual one again.";
     public string DatabaseFile => AppPaths.DatabasePath;
     public string DatabaseSize => Format.Bytes(BackupService.DatabaseSize());
+
+    /// <summary>1.5.18: how long the file stays open, and whether something on this computer is slow to let go of it.</summary>
+    public string DatabaseOpenNote
+    {
+        get
+        {
+            var note = _store.FileCanGo
+                ? "On a drive that can be pulled out: the file is closed 3 seconds after its last use, and when Satchel locks."
+                : "The file stays open while Satchel is unlocked, and is closed when it locks.";
+            if (_store.LastClosing is not { } took) return note;
+            return took.TotalMilliseconds < 100
+                ? $"{note} The last closing took {took.TotalMilliseconds:0.#} ms."
+                : $"{note} The last closing took {took.TotalSeconds:0.0} s: something on this computer, usually its virus protection, is slow to let go of files. Satchel doesn't wait for it.";
+        }
+    }
     public string DriveText => $"{AppPaths.DriveLabel} · {AppPaths.FreeSpaceText}";
     public string LastBackupText => S.LastBackupAt.HasValue ? $"Last backup {Format.Relative(S.LastBackupAt.Value)}" : "No backup yet";
     public string PasswordChangedText => _session.PasswordChangedAt is { } d ? $"Master password set {Format.Relative(d)}" : "";
@@ -458,7 +473,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         RefreshBackups();
         BuildKeyRows();
         Updates.Refresh();
-        foreach (var n in new[] { nameof(DatabaseSize), nameof(LastBackupText), nameof(PasswordChangedText), nameof(DriveText) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(DatabaseSize), nameof(DatabaseOpenNote), nameof(LastBackupText), nameof(PasswordChangedText), nameof(DriveText) }) OnPropertyChanged(n);
         // e.g. "Bindings" from the command palette: open at that section (the page may still be appearing — it scrolls once it's there).
         if (parameter is string section)
         {
@@ -651,7 +666,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     private async Task Compact()
     {
         var before = BackupService.DatabaseSize();
-        await _store.RunAsync(_ => DatabaseInitializer.Compact());
+        await _store.RunAloneAsync(DatabaseInitializer.Compact);
         OnPropertyChanged(nameof(DatabaseSize));
         _toasts.Success($"Database compacted ({Format.Bytes(before)} → {DatabaseSize})");
     }

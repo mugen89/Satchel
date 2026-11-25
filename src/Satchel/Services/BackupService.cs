@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Satchel.Core;
 using Satchel.Data;
 
@@ -29,21 +30,35 @@ public sealed class BackupService
         _settings = settings;
     }
 
-    public Task<string> CreateBackupAsync(string tag = "") => _store.RunAsync(_ => CreateBackupCore(tag));
-
-    private string CreateBackupCore(string tag)
+    public async Task<string> CreateBackupAsync(string tag = "")
     {
-        Directory.CreateDirectory(AppPaths.BackupDirectory);
         var name = $"satchel-{DateTime.Now:yyyyMMdd-HHmmss}{(string.IsNullOrEmpty(tag) ? "" : "-" + tag)}.db";
         var path = Path.Combine(AppPaths.BackupDirectory, name);
-        using (var source = new SqliteConnection(AppDbContext.ConnectionString))
-        using (var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
+        SqliteConnection? copy = null;
+        bool made = false;
+        try
         {
-            source.Open();
-            target.Open();
-            source.BackupDatabase(target);
+            await _store.RunAsync(db =>
+            {
+                Directory.CreateDirectory(AppPaths.BackupDirectory);
+                copy = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+                copy.Open();
+                ((SqliteConnection)db.Database.GetDbConnection()).BackupDatabase(copy);
+            });
+            made = true;
         }
-        Prune();
+        finally
+        {
+            // 1.5.18: the new file is closed with the database free again — virus protection can look through all of it first
+            await Task.Run(() =>
+            {
+                copy?.Dispose();
+                if (made) Prune();
+                // half a backup isn't one, and it mustn't push a good one out
+                else if (copy != null)
+                    try { File.Delete(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            });
+        }
         return path;
     }
 
@@ -93,17 +108,19 @@ public sealed class BackupService
     public async Task RestoreAsync(string backupPath)
     {
         await CreateBackupAsync("pre-restore");
-        await _store.RunAsync(_ =>
-        {
-            SqliteConnection.ClearAllPools();
-            using var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
-            using var target = new SqliteConnection(AppDbContext.ConnectionString);
-            source.Open();
-            target.Open();
-            source.BackupDatabase(target);
-        });
+        await PutBackAsync(backupPath);
         Restart();
     }
+
+    internal Task PutBackAsync(string backupPath) => _store.RunAloneAsync(() =>
+    {
+        SqliteConnection.ClearAllPools();
+        using var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+        using var target = new SqliteConnection(AppDbContext.ConnectionString);
+        source.Open();
+        target.Open();
+        source.BackupDatabase(target);
+    });
 
     public static void Restart()
     {

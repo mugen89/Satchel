@@ -5,6 +5,25 @@ What changed in each version of Satchel, newest first. The section of a version 
 
 Write each version as `## <version> — <date>`, with plain lists under `###` headings.
 
+## 1.5.18 — 2026-11-25
+
+### Changed
+
+- **The database stays open while Satchel is unlocked.** Satchel used to open and close its file for every single read
+  and save: about fifty times for the Dashboard, nearly a hundred for a start. At times a computer's virus protection
+  looks through the whole file at every closing (almost two seconds for 25 MB), and everything had to wait for that. Now
+  the file is closed once, when Satchel locks, when the computer goes to sleep or when you quit, and nothing waits for it.
+- Reading and saving are quicker at other times too: a small read takes a tenth of the time, a small save less than half.
+- **On a flash drive**, a USB disk or a network folder the file is closed three seconds after its last use. A drive is
+  also written to far less: every read used to make two small files and delete them again.
+- Every save still goes onto the disk at once, into satchel.db itself.
+- If a drive disappears or something fails, the next action opens the file afresh.
+- A backup doesn't hold anything up while its file is closed. One that fails (a full drive, say) no longer leaves half a
+  file behind.
+- Settings → Data & backup says how long closing the file took the last time, and when something on the computer is slow
+  to let go of it.
+- The first start of this version makes a backup, unless the update just made one.
+
 ## 1.5.17 — 2026-11-25
 
 ### New

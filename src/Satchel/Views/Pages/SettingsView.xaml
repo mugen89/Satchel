@@ -800,6 +800,8 @@
                                     <TextBlock Text="{Binding DataFolder}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DatabaseFile}" />
                                     <!-- 1.5.13: data folders as profiles -->
                                     <TextBlock Text="{Binding DataFolderNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextFaintBrush}" />
+                                    <!-- 1.5.18: the file stays open while it's used -->
+                                    <TextBlock Text="{Binding DatabaseOpenNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextFaintBrush}" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
