@@ -1,0 +1,172 @@
+<UserControl x:Class="Satchel.Views.Pages.StocksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vp="clr-namespace:Satchel.Views.Pages"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <DataTemplate DataType="{x:Type vm:StocksOverviewViewModel}">
+            <vp:StocksOverviewView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StocksWatchlistViewModel}">
+            <vp:StocksWatchlistView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StocksHoldingsViewModel}">
+            <vp:StocksHoldingsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StocksTradesViewModel}">
+            <vp:StocksTradesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StocksNewsViewModel}">
+            <vp:StocksNewsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StocksPlanViewModel}">
+            <vp:StocksPlanView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StockDetailViewModel}">
+            <vp:StockDetailView />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel ===== -->
+        <c:SidePane Key="Stocks">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Stocks" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
+
+                <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="6,0,0,12">
+                    <Button Style="{StaticResource AccentButton}" Content="Buy" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding BuyCommand}" Margin="0,0,3,6" Padding="2,0"
+                            ToolTip="Buy shares (Ctrl+N)" />
+                    <Button Content="Sell" b:Ui.Icon="{x:Static core:Glyphs.Remove}" Command="{Binding SellCommand}" Margin="3,0,0,6" Padding="2,0" ToolTip="Sell shares" />
+                    <Button Content="Watch" b:Ui.Icon="{x:Static core:Glyphs.View}" Command="{Binding AddToWatchlistCommand}" Margin="0,0,3,0" Padding="2,0"
+                            ToolTip="Add a stock or a fund to the watchlist" />
+                    <Button Content="Cash" b:Ui.Icon="{x:Static core:Glyphs.Cash}" b:Ui.MenuOnClick="True" Margin="3,0,0,0" Padding="2,0"
+                            ToolTip="Money in or out, a dividend, a fee, interest, a split">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Money in…" Icon="{x:Static core:Glyphs.Import}" Command="{Binding PlacementTarget.Tag.DepositCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Money out…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding PlacementTarget.Tag.WithdrawCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <Separator />
+                                <MenuItem Header="A dividend…" Icon="{x:Static core:Glyphs.Cash}" Command="{Binding PlacementTarget.Tag.DividendCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Interest…" Icon="{x:Static core:Glyphs.Bank}" Command="{Binding PlacementTarget.Tag.InterestCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="A fee…" Icon="{x:Static core:Glyphs.Calculator}" Command="{Binding PlacementTarget.Tag.FeeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="A split…" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding PlacementTarget.Tag.SplitCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Button.Tag>
+                            <Binding />
+                        </Button.Tag>
+                    </Button>
+                </UniformGrid>
+
+                <!-- the portfolio shown, and the prices -->
+                <Border DockPanel.Dock="Bottom" Margin="6,8,0,0" Padding="12,10" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}">
+                    <StackPanel>
+                        <StackPanel Visibility="{Binding HasPortfolios, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="practice" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold" Margin="6,0,0,0"
+                                           Visibility="{Binding ActiveIsPractice, Converter={StaticResource BoolToVis}}" ToolTip="Play money — nothing real is at stake" />
+                                <TextBlock Text="{Binding ActiveName}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding ActiveValueText}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding ActiveDayText}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ActiveUp}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ActiveDown}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Refresh}" FontSize="11" Command="{Binding RefreshPricesCommand}"
+                                    ToolTip="Update prices and headlines now" VerticalAlignment="Top" IsEnabled="{Binding IsRefreshing, Converter={StaticResource Not}}" />
+                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Sections}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:StocksSection}">
+                                    <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.Badge="{Binding Badge}" GroupName="stocksSections"
+                                                 IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                 Command="{Binding DataContext.SelectSectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Key}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" FontSize="11" ToolTip="New portfolio (a broker account or practice money)"
+                                    b:Ui.MenuOnClick="True" VerticalAlignment="Bottom" Margin="0,0,0,2">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="A broker account (real money)…" Icon="{x:Static core:Glyphs.Work}" Command="{Binding PlacementTarget.Tag.NewPortfolioCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <MenuItem Header="Practice money…" Icon="{x:Static core:Glyphs.Education}" Command="{Binding PlacementTarget.Tag.NewPracticeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                                <Button.Tag>
+                                    <Binding />
+                                </Button.Tag>
+                            </Button>
+                            <TextBlock Text="Portfolios" Style="{StaticResource SectionLabel}" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding PortfolioTiles}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:PortfolioTile}">
+                                    <Button x:Name="tile" Style="{StaticResource RowButton}" Padding="8,6" HorizontalContentAlignment="Stretch" ToolTip="Show this portfolio"
+                                            Command="{Binding DataContext.SelectPortfolioCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"
+                                                       Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" Margin="2,0,10,0" />
+                                            <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ValueText}" FontSize="12.5" HorizontalAlignment="Right" Foreground="{DynamicResource TextMutedBrush}" />
+                                                <TextBlock x:Name="day" Text="{Binding DayText}" FontSize="11" HorizontalAlignment="Right" Foreground="{DynamicResource TextFaintBrush}" />
+                                            </StackPanel>
+                                            <TextBlock x:Name="name" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter TargetName="tile" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                            <Setter TargetName="name" Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                            <Setter TargetName="day" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                            <Setter TargetName="day" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="None yet — practice money is a good way to start." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="8,2,0,0"
+                                   Visibility="{Binding HasPortfolios, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== The open section, or a stock over it ===== -->
+        <ContentControl Grid.Column="1" Content="{Binding Current}" Focusable="False"
+                        Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+        <ContentControl Grid.Column="1" Content="{Binding Detail}" Focusable="False"
+                        Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}" />
+    </Grid>
+</UserControl>

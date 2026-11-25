@@ -24,9 +24,30 @@ public sealed partial class Episode : ObservableObject
         string.IsNullOrEmpty(Airdate) || !DateTime.TryParse(Airdate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) || d.Date <= DateTime.Today;
 }
 
+/// <summary>
+/// A section of your own on the Watching board (1.5.0, like the Games categories): Not completed, Rewatch, With friends…
+/// A show or movie in a section keeps its status (it still counts as watching, completed and so on).
+/// </summary>
+public partial class WatchCategory : Entity
+{
+    [ObservableProperty][property: Encrypted] private string _name = "";
+    [ObservableProperty] private string _icon = "";
+    [ObservableProperty] private string _color = "teal";
+    [ObservableProperty] private double _sortOrder;
+
+    [NotMapped] public string Key => KeyOf(Id);
+    public static string KeyOf(int id) => $"cat:{id}";
+
+    public static int? IdOf(string? key) => key != null && key.StartsWith("cat:", StringComparison.Ordinal) && int.TryParse(key[4..], out var id) ? id : null;
+}
+
 /// <summary>A movie or TV show on the watch list.</summary>
 public partial class WatchItem : Entity
 {
+    /// <summary>A section of your own it's in (1.5.0); null = its status column.</summary>
+    [ObservableProperty] private int? _categoryId;
+    /// <summary>The name of the column it's in (its section, or its status column's name), for the posters. Not saved.</summary>
+    [ObservableProperty][property: NotMapped] private string _columnTitle = "";
     [ObservableProperty][property: Encrypted] private string _title = "";
     [ObservableProperty][property: Encrypted] private string _overview = "";
     [ObservableProperty][property: Encrypted] private string _genres = "";
@@ -76,11 +97,19 @@ public partial class WatchItem : Entity
 
     [NotMapped] public string Subtitle => string.Join(" · ", new[] { Year > 0 ? Year.ToString() : "", IsShow ? "TV" : "Movie", Network }.Where(s => s.Length > 0));
 
+    /// <summary>The board column it belongs to: "cat:&lt;id&gt;" for a section of your own, else its status column (On hold and Dropped share one).</summary>
+    [NotMapped] public string ColumnKey => CategoryId is int id ? WatchCategory.KeyOf(id) : StatusColumn(Status);
+
+    public static string StatusColumn(WatchStatus status) => status == WatchStatus.Dropped ? nameof(WatchStatus.OnHold) : status.ToString();
+
+    partial void OnCategoryIdChanged(int? value) => OnPropertyChanged(nameof(ColumnKey));
+
     partial void OnEpisodesJsonChanged(string value) => RefreshEpisodes();
     partial void OnStatusChanged(WatchStatus value)
     {
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(Progress));
+        OnPropertyChanged(nameof(ColumnKey));
     }
     partial void OnKindChanged(WatchKind value)
     {

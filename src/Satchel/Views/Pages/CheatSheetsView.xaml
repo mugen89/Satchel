@@ -1,0 +1,191 @@
+<UserControl x:Class="Satchel.Views.Pages.CheatSheetsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Sheets ===== -->
+        <c:SidePane Key="Cheats">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="6,4,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" b:Ui.MenuOnClick="True" ToolTip="New sheet (Ctrl+N)">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Blank sheet" Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewBlankCommand}" />
+                                <MenuItem Header="Import files…" Icon="{x:Static core:Glyphs.Import}" Command="{Binding ImportCommand}" />
+                                <MenuItem Header="Paste text…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding PasteCommand}" />
+                                <Separator />
+                                <MenuItem Header="From a ready-made sheet" Icon="{x:Static core:Glyphs.CheatSheet}" ItemsSource="{Binding Templates}">
+                                    <MenuItem.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding Title}" />
+                                            <Setter Property="ToolTip" Value="{Binding Description}" />
+                                            <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.NewFromTemplateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Setter Property="CommandParameter" Value="{Binding}" />
+                                        </Style>
+                                    </MenuItem.ItemContainerStyle>
+                                </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <TextBlock Text="Cheat sheets" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="6,10,0,0">
+                    <TextBlock Text="Ready-made" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                    <ItemsControl ItemsSource="{Binding Templates}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type s:CheatTemplate}">
+                                <Button Style="{StaticResource GhostButton}" Content="{Binding Title}" Padding="8,2" MinHeight="26" FontSize="12" Margin="0,0,4,4" ToolTip="{Binding Description}"
+                                        Command="{Binding DataContext.NewFromTemplateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <ItemsControl ItemsSource="{Binding Sheets}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:CheatSheet}">
+                                <RadioButton Style="{StaticResource SideItem}" Content="{Binding DisplayTitle}" b:Ui.Icon="{Binding DisplayIcon}" GroupName="sheets"
+                                             b:Ui.IconBrush="{Binding Color, Converter={StaticResource PaletteBrush}}"
+                                             Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource SameObject}" Mode="OneWay">
+                                            <Binding />
+                                            <Binding Path="DataContext.Selected" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== The sheet ===== -->
+        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="240">
+                <DockPanel VerticalAlignment="Center">
+                    <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Background="{Binding Selected.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding Selected.DisplayIcon}" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Selected.Color, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Selected.DisplayTitle}" Style="{StaticResource Title}" FontSize="21" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Selected.Description}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Selected.Description}"
+                                   Visibility="{Binding Selected.Description, Converter={StaticResource HasValueToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ImportButton" Content="Import" b:Ui.Icon="{x:Static core:Glyphs.Import}" b:Ui.MenuOnClick="True" Margin="0,0,6,0"
+                            ToolTip="Sheets from files or pasted text (files can be dropped on the page too)">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Files…" Icon="{x:Static core:Glyphs.FolderOpen}" Command="{Binding ImportCommand}"
+                                          ToolTip="Markdown, text, CSV, Excel, JSON, a saved web page or Word — or drop them on the page" />
+                                <MenuItem Header="Paste text…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding PasteCommand}" ToolTip="From a web page, a document, a spreadsheet or an AI's answer" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Content="{Binding IsEditing, Converter={StaticResource BoolToString}, ConverterParameter='Done|Edit'}" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding ToggleEditCommand}"
+                            Margin="0,0,6,0" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" />
+                    <Button Content="PDF" b:Ui.Icon="{x:Static core:Glyphs.Print}" Command="{Binding PrintCommand}" Margin="0,0,6,0" ToolTip="The sheet on one landscape page, as a PDF" />
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Copy as text" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyAsTextCommand}" />
+                                <MenuItem Header="Save as a file…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding SaveAsFileCommand}" ToolTip="A Markdown file that can be imported again, here or on another computer" />
+                                <MenuItem Header="Make a copy to change" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding DuplicateCommand}" />
+                                <MenuItem Header="Favorite (top of the list)" Icon="{x:Static core:Glyphs.Star}" Command="{Binding ToggleFavoriteCommand}"
+                                          IsChecked="{Binding Selected.IsFavorite, Mode=OneWay}" IsEnabled="{Binding CanEdit}" />
+                                <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Palette}" Command="{Binding LookCommand}" IsEnabled="{Binding CanEdit}" />
+                                <MenuItem Header="Columns on paper" Icon="{x:Static core:Glyphs.Grid}" IsEnabled="{Binding CanEdit}">
+                                    <MenuItem Header="2 columns" Command="{Binding SetColumnsCommand}" CommandParameter="2" />
+                                    <MenuItem Header="3 columns" Command="{Binding SetColumnsCommand}" CommandParameter="3" />
+                                    <MenuItem Header="4 columns" Command="{Binding SetColumnsCommand}" CommandParameter="4" />
+                                </MenuItem>
+                                <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
+                                          Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" IsEnabled="{Binding CanEdit}" />
+                                <Separator />
+                                <MenuItem Header="Delete the sheet" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeleteCommand}" IsEnabled="{Binding CanEdit}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </c:HeaderBar>
+
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=60}" Width="320" MinHeight="34"
+                         b:Ui.Placeholder="Find a key, a command, a word" b:Ui.EscapeCommand="{Binding ClearSearchCommand}" PreviewKeyDown="OnSearchKey"
+                         ToolTip="Enter copies the first match, ↓ goes to the rows" />
+                <CheckBox Content="In every sheet" IsChecked="{Binding SearchAll}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <TextBlock Text="{Binding MatchText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </StackPanel>
+
+            <Grid>
+                <!-- reading -->
+                <ScrollViewer x:Name="SheetScroll" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24" Focusable="False"
+                              Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <c:CheatBoard x:Name="Board" Sections="{Binding Sections}" Terms="{Binding Terms}" MinColumnWidth="330" Spacing="14"
+                                  CopyCommand="{Binding CopyRowCommand}" OpenCommand="{Binding OpenFoundCommand}" VerticalAlignment="Top">
+                        <c:CheatBoard.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Copy" Icon="{x:Static core:Glyphs.Copy}" InputGestureText="Click"
+                                          Command="{Binding PlacementTarget.DataContext.CopyRowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          CommandParameter="{Binding PlacementTarget.MenuRow, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Copy what it does" Icon="{x:Static core:Glyphs.Copy}"
+                                          Command="{Binding PlacementTarget.DataContext.CopyWordsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          CommandParameter="{Binding PlacementTarget.MenuRow, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Copy the whole line" Icon="{x:Static core:Glyphs.Copy}"
+                                          Command="{Binding PlacementTarget.DataContext.CopyLineCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          CommandParameter="{Binding PlacementTarget.MenuRow, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            </ContextMenu>
+                        </c:CheatBoard.ContextMenu>
+                    </c:CheatBoard>
+                </ScrollViewer>
+                <TextBlock Text="Nothing matches." Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                           Visibility="{Binding IsNoMatch, Converter={StaticResource BoolToVis}}" />
+
+                <!-- editing: the text on the left, the sheet on the right -->
+                <Grid Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <TextBox Text="{Binding Selected.Title, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" FontWeight="SemiBold" b:Ui.Placeholder="Name" />
+                            <TextBox Text="{Binding Selected.Description, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" Margin="0,6,0,0" b:Ui.Placeholder="What it's about (optional)" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="# starts a section · keys or command | what it does · a left side in `backticks` is code (in the words too, and **bold**) · a line starting with &gt; is a note. Keys like Ctrl+Shift+P become keycaps; commands copy with one click." />
+                        <TextBox x:Name="EditBox" Text="{Binding Selected.Content, UpdateSourceTrigger=PropertyChanged, Delay=250}" Style="{StaticResource MultilineTextBox}"
+                                 FontFamily="{StaticResource MonoFont}" FontSize="12.5" AcceptsTab="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24" Focusable="False">
+                        <c:CheatBoard x:Name="EditBoard" Sections="{Binding Sections}" Terms="{Binding Terms}" MinColumnWidth="330" Spacing="14" CopyCommand="{Binding CopyRowCommand}" VerticalAlignment="Top" />
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </DockPanel>
+
+        <!-- files dropped anywhere on the page -->
+        <c:DropOverlay x:Name="DropZone" Grid.ColumnSpan="2" Title="Drop to import cheat sheets"
+                       Hint="Markdown, text, CSV, Excel, JSON, a saved web page or Word. You see the sheet before it's added." />
+    </Grid>
+</UserControl>

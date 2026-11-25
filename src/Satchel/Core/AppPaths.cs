@@ -16,17 +16,33 @@ public static class AppPaths
     public static string LogDirectory => Path.Combine(DataDirectory, "Logs");
     public static string ExportDirectory => Path.Combine(DataDirectory, "Exports");
 
-    /// <summary>Supports "--data &lt;folder&gt;" to point the app at another data folder.</summary>
+    /// <summary>
+    /// Supports "--data &lt;folder&gt;" to point the app at another data folder. Without it (1.5.13), the folder picked with the
+    /// gear on the sign-in window opens — the usual one when none was picked, or the one picked isn't there
+    /// (<see cref="DataFolders"/>).
+    /// </summary>
     public static void Initialize(string[] args)
     {
+        string? given = null;
         for (int i = 0; i < args.Length - 1; i++)
         {
             if (string.Equals(args[i], "--data", StringComparison.OrdinalIgnoreCase))
             {
                 var custom = args[i + 1];
-                DataDirectory = Path.GetFullPath(Path.IsPathRooted(custom) ? custom : Path.Combine(AppDirectory, custom));
+                given = Path.GetFullPath(Path.IsPathRooted(custom) ? custom : Path.Combine(AppDirectory, custom));
             }
+#if DEBUG
+            // tests: the list of data folders and the usual folder somewhere else — never next to the test build
+            else if (string.Equals(args[i], "--debug-data-book", StringComparison.OrdinalIgnoreCase)) DataFolders.BookPath = Path.GetFullPath(args[i + 1]);
+            else if (string.Equals(args[i], "--debug-default-data", StringComparison.OrdinalIgnoreCase)) DataFolders.DefaultFolder = Path.GetFullPath(args[i + 1]);
+#endif
         }
+        if (given != null)
+        {
+            DataDirectory = given;
+            DataFolders.IsFixed = true;
+        }
+        else DataDirectory = DataFolders.Resolve();
         Directory.CreateDirectory(DataDirectory);
     }
 

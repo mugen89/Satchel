@@ -138,6 +138,15 @@ public static class AdBlock
 
     private static bool Enabled => App.Services.GetService<SettingsService>()?.Current.BlockVideoAds ?? true;
 
+    /// <summary>The patterns as expressions: a request is refused only when it really is one of them.</summary>
+    private static readonly System.Text.RegularExpressions.Regex[] Matchers = Patterns
+        .Select(p => new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(p).Replace("\\*", ".*") + "$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+        .ToArray();
+
+    /// <summary>An ad or tracking request (one of <see cref="Patterns"/>).</summary>
+    public static bool IsAd(string uri) => Matchers.Any(m => m.IsMatch(uri));
+
     public static void Attach(CoreWebView2 core, CoreWebView2Environment env)
     {
         foreach (var pattern in Patterns)
@@ -154,7 +163,8 @@ public static class AdBlock
         }
         core.WebResourceRequested += (_, e) =>
         {
-            if (!Enabled) return;
+            // Other filters on the same page (a stream's headers, 1.4.11) bring their requests here too: only ads are refused.
+            if (!Enabled || !IsAd(e.Request.Uri)) return;
             e.Response = env.CreateWebResourceResponse(null, 204, "No Content", "");
         };
         if (Enabled) _ = core.AddScriptToExecuteOnDocumentCreatedAsync(Script);

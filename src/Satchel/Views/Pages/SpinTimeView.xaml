@@ -1,0 +1,70 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinTimeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls">
+    <!-- Spin & Go → Time: when you play best. -->
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="TwoUp">
+            <c:AdaptiveWrapPanel MinItemWidth="560" MaxColumns="2" Spacing="18" RowSpacing="0" />
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="No games in this view yet. With games in, this shows when you play best: the hour, the day, how long into a session, how many tables, after wins and losses, after breaks — and plain-language findings with how sure they are." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <!-- findings -->
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="When you play best" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <TextBlock Text="{Binding InsightNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,12" />
+                    <ItemsControl ItemsSource="{Binding Insights}" Focusable="False" Visibility="{Binding HasInsights, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- the hour and the weekday -->
+            <c:AdaptiveWrapPanel MinItemWidth="460" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <Border Style="{StaticResource GambleCard}">
+                    <StackPanel>
+                        <TextBlock Text="By hour of the day" Style="{StaticResource Subtitle}" FontSize="15" />
+                        <TextBlock Text="{Binding BreakEvenText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        <c:ResultBars Points="{Binding HourBars}" Unit="%" ZeroLabel="break-even" Height="190" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GambleCard}">
+                    <StackPanel>
+                        <TextBlock Text="By day of the week" Style="{StaticResource Subtitle}" FontSize="15" />
+                        <TextBlock Text="Above the line: you won more often than you need to; below: less." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        <c:ResultBars Points="{Binding WeekdayBars}" Unit="%" ZeroLabel="break-even" Height="190" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </c:AdaptiveWrapPanel>
+
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Day and hour" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <TextBlock Text="Green: you won more often than break-even at that hour; red: less. The stronger the colour, the bigger the gap and the more games behind it." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    <c:HeatGrid Cells="{Binding Heat}" RowLabels="{Binding HeatRows}" ColumnLabels="{Binding HeatColumns}" MaxCell="54" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Day by day" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <TextBlock Text="Net per day, for the last 60 days you played." Style="{StaticResource Caption}" />
+                    <c:ResultBars Points="{Binding DayBars}" Unit="" Height="170" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="The clock" Style="{StaticResource SectionLabel}" Margin="2,6,0,10" />
+            <ItemsControl ItemsSource="{Binding ClockTables}" ItemsPanel="{StaticResource TwoUp}" Focusable="False" />
+            <TextBlock Text="In a session" Style="{StaticResource SectionLabel}" Margin="2,6,0,10" />
+            <ItemsControl ItemsSource="{Binding SessionTables}" ItemsPanel="{StaticResource TwoUp}" Focusable="False" />
+            <TextBlock Text="After wins and losses" Style="{StaticResource SectionLabel}" Margin="2,6,0,10" />
+            <ItemsControl ItemsSource="{Binding MoodTables}" ItemsPanel="{StaticResource TwoUp}" Focusable="False" />
+            <TextBlock Text="Days, weeks, months" Style="{StaticResource SectionLabel}" Margin="2,6,0,10" />
+            <ItemsControl ItemsSource="{Binding CalendarTables}" ItemsPanel="{StaticResource TwoUp}" Focusable="False" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

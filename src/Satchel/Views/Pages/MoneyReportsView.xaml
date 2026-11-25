@@ -1,0 +1,160 @@
+<UserControl x:Class="Satchel.Views.Pages.MoneyReportsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ReportCategoryTemplate" DataType="{x:Type vm:ReportCategory}">
+            <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Show these entries"
+                    Command="{Binding DataContext.OpenCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Total.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Width="22" VerticalAlignment="Center"
+                               Foreground="{Binding Total.Color, Converter={StaticResource PaletteBrush}}" Margin="0,0,8,0" />
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="change" DockPanel.Dock="Right" Text="{Binding ChangeText}" Style="{StaticResource Caption}" Width="54" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ShareText}" Style="{StaticResource Caption}" Width="40" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <TextBlock Text="{Binding Total.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <c:Meter Value="{Binding Fill}" ColorKey="{Binding Total.Color}" Height="6" Margin="0,5,94,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Tone}" Value="1">
+                    <Setter TargetName="change" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="-1">
+                    <Setter TargetName="change" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate x:Key="RankedTemplate" DataType="{x:Type vm:RankedName}">
+            <StackPanel Margin="0,3,0,7">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DockPanel Margin="0,4,0,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="10,0,0,0" />
+                    <c:Meter Value="{Binding Fill}" Height="5" VerticalAlignment="Center" />
+                </DockPanel>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar Margin="0,4,0,8" MinTitleWidth="200">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronLeft}" Command="{Binding StepCommand}" CommandParameter="-1" ToolTip="The same length before" />
+                    <TextBlock Text="Reports" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" Margin="8,0" />
+                    <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronRight}" Command="{Binding StepCommand}" CommandParameter="1" ToolTip="The same length after" />
+                </StackPanel>
+                <ComboBox Width="190" ItemsSource="{x:Static vm:MoneyReportsViewModel.Presets}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Preset}"
+                          VerticalAlignment="Center" MinHeight="32" />
+            </c:HeaderBar>
+            <WrapPanel Margin="2,0,0,12">
+                <TextBlock Text="{Binding RangeText}" FontWeight="SemiBold" Margin="0,0,14,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding PreviousText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+            </WrapPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <c:DateBox SelectedDate="{Binding From}" Width="160" MinHeight="32" AllowClear="False" KeepTime="False" />
+                <TextBlock Text="to" VerticalAlignment="Center" Margin="12,0,8,0" />
+                <c:DateBox SelectedDate="{Binding To}" Width="160" MinHeight="32" AllowClear="False" KeepTime="False" />
+            </StackPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="2*" MinWidth="280" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <Border Style="{StaticResource MoneyCard}">
+                        <StackPanel>
+                            <TextBlock Text="In and out" Style="{StaticResource Subtitle}" />
+                            <TextBlock Text="Click a bar to see its entries." Style="{StaticResource Caption}" Margin="0,2,0,6" />
+                            <c:FlowChart Buckets="{Binding Trend}" Currency="{Binding Owner.Currency}" PickCommand="{Binding PickBucketCommand}" Height="220" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MoneyCard}">
+                        <StackPanel>
+                            <TextBlock Text="Money out by category" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                            <ItemsControl ItemsSource="{Binding OutCategories}" ItemTemplate="{StaticResource ReportCategoryTemplate}" Focusable="False" />
+                            <TextBlock Text="Nothing went out in this range." Style="{StaticResource Muted}" Visibility="{Binding OutCategories.Count, Converter={StaticResource HasValueToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding HasIn, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Money in by category" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                            <ItemsControl ItemsSource="{Binding InCategories}" ItemTemplate="{StaticResource ReportCategoryTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <Border Style="{StaticResource MoneyCard}">
+                        <StackPanel>
+                            <TextBlock Text="Compared with the period before" Style="{StaticResource Subtitle}" Margin="0,0,0,10" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="56" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="This" Style="{StaticResource Caption}" Margin="10,0" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="2" Text="Before" Style="{StaticResource Caption}" Margin="10,0" HorizontalAlignment="Right" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Compare}" Focusable="False" Grid.IsSharedSizeScope="True">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:CompareRow}">
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="now" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="before" />
+                                                <ColumnDefinition Width="56" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Now}" FontWeight="SemiBold" Margin="10,0" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Before}" Foreground="{DynamicResource TextMutedBrush}" Margin="10,0" HorizontalAlignment="Right" />
+                                            <TextBlock x:Name="change" Grid.Column="3" Text="{Binding Change}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Tone}" Value="1">
+                                                <Setter TargetName="change" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Tone}" Value="-1">
+                                                <Setter TargetName="change" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding HasPayees, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Where you spent most" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                            <ItemsControl ItemsSource="{Binding TopPayees}" ItemTemplate="{StaticResource RankedTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="What you bought most" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                            <ItemsControl ItemsSource="{Binding TopItems}" ItemTemplate="{StaticResource RankedTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

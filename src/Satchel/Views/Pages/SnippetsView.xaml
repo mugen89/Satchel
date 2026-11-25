@@ -1,0 +1,336 @@
+<UserControl x:Class="Satchel.Views.Pages.SnippetsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <DataTemplate x:Key="FilterItem" DataType="{x:Type vm:SideFilter}">
+            <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.Badge="{Binding Badge}" GroupName="snipf"
+                         IsChecked="{Binding IsSelected, Mode=OneWay}"
+                         Command="{Binding DataContext.SelectFilterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+        </DataTemplate>
+
+        <ContextMenu x:Key="SnippetMenu" x:Shared="False">
+            <MenuItem Header="Copy" Icon="{x:Static core:Glyphs.Copy}"
+                      Command="{Binding PlacementTarget.Tag.CopyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Copy as it is (with the {{blanks}})" Icon="{x:Static core:Glyphs.Code}"
+                      Command="{Binding PlacementTarget.Tag.CopyRawCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Favorite" Icon="{x:Static core:Glyphs.Star}"
+                      Command="{Binding PlacementTarget.Tag.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.Copy}"
+                      Command="{Binding PlacementTarget.Tag.DuplicateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <Style x:Key="CodeBlock" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusSmall}" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <!-- the side panel: prompts, commands and text wrap; code keeps its lines (and scrolls sideways) -->
+        <Style x:Key="SnippetScroll" TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Selected.Kind}" Value="{x:Static m:SnippetKind.Code}">
+                    <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SnippetCode" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Selected.Kind}" Value="{x:Static m:SnippetKind.Code}">
+                    <Setter Property="TextWrapping" Value="NoWrap" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel ===== -->
+        <c:SidePane Key="Snippets">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Snippets" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding MainFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
+                        <TextBlock Text="Kinds" Style="{StaticResource SectionLabel}" />
+                        <ItemsControl ItemsSource="{Binding KindFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
+                        <TextBlock Text="Languages" Style="{StaticResource SectionLabel}" Visibility="{Binding LanguageFilters.Count, Converter={StaticResource HasValueToVis}}" />
+                        <ItemsControl ItemsSource="{Binding LanguageFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
+                        <TextBlock Text="Tags" Style="{StaticResource SectionLabel}" Visibility="{Binding TagFilters.Count, Converter={StaticResource HasValueToVis}}" />
+                        <ItemsControl ItemsSource="{Binding TagFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== Main ===== -->
+        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="220">
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" b:Ui.Placeholder="Search titles, code, tags"
+                         b:Ui.EscapeCommand="{Binding ClearSearchCommand}" MinHeight="34" MaxWidth="420" HorizontalAlignment="Left" x:Name="SearchBox" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Grid}" ToolTip="Cards" IsChecked="{Binding IsCards, Mode=OneWay}" Command="{Binding ShowCardsCommand}" Padding="10,0" />
+                            <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.List}" ToolTip="List" IsChecked="{Binding IsList, Mode=OneWay}" Command="{Binding ShowListCommand}" Padding="10,0" />
+                        </StackPanel>
+                    </Border>
+                    <Button Style="{StaticResource AccentButton}" Content="New" b:Ui.Icon="{x:Static core:Glyphs.Add}" b:Ui.MenuOnClick="True" ToolTip="New snippet (Ctrl+N)">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Code" Icon="{x:Static core:Glyphs.Code}" Command="{Binding NewCommand}" CommandParameter="Code" />
+                                <MenuItem Header="Command" Icon="{x:Static core:Glyphs.Terminal}" Command="{Binding NewCommand}" CommandParameter="Command" />
+                                <MenuItem Header="AI prompt" Icon="{x:Static core:Glyphs.Sparkle}" Command="{Binding NewCommand}" CommandParameter="Prompt" />
+                                <MenuItem Header="Text" Icon="{x:Static core:Glyphs.Document}" Command="{Binding NewCommand}" CommandParameter="Text" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Margin="6,0,0,0" ToolTip="More">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Add example snippets" Icon="{x:Static core:Glyphs.Lightbulb}" Command="{Binding AddExamplesCommand}" />
+                                <MenuItem Header="Export as Markdown…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </c:HeaderBar>
+
+            <Grid>
+                <!-- cards -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24" Visibility="{Binding IsCards, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding Visible}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:MasonryPanel MinColumnWidth="300" Spacing="14" Entrance="True" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:Snippet}">
+                                <Grid x:Name="card">
+                                    <Button Style="{StaticResource CardButton}" Padding="14,12" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource SnippetMenu}"
+                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding KindGlyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,0,0,0"
+                                                           Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
+                                                <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,30,0" />
+                                            </DockPanel>
+                                            <Border Style="{StaticResource CodeBlock}" Margin="0,10,0,0" MaxHeight="170" ClipToBounds="True">
+                                                <TextBlock s:CodeView.Language="{Binding Language}" s:CodeView.Code="{Binding Preview}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                           TextWrapping="Wrap" />
+                                            </Border>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Border Background="{DynamicResource SegmentBrush}" CornerRadius="6" Padding="6,1" Margin="0,0,6,0" Visibility="{Binding HasLanguage, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="{Binding LanguageName}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                                </Border>
+                                                <ItemsControl ItemsSource="{Binding TagList}" ItemTemplate="{StaticResource TagChip}" Focusable="False">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="copy" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Copy}" ToolTip="Copy (blanks get their defaults)"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Opacity="0"
+                                            Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="copy" Property="Opacity" Value="1" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- list -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24" Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding Visible}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:Snippet}">
+                                <Button Style="{StaticResource RowButton}" Padding="10,8" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource SnippetMenu}"
+                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding KindGlyph}" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,12,0"
+                                                   VerticalAlignment="Center" />
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Copy}" ToolTip="Copy"
+                                                Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding LanguageName}" Style="{StaticResource Caption}" Margin="12,0,12,0" VerticalAlignment="Center" />
+                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayTitle, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding Description, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" /></TextBlock>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True" MaxWidth="460">
+                    <Border Style="{StaticResource EmptyIcon}">
+                        <TextBlock Text="{x:Static core:Glyphs.Braces}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="Code, commands and prompts you reuse" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="Write {{name}} where something changes each time — Satchel asks for it before copying. {{name:default}} gives it a default, {{size|S|M|L}} a choice." />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                        <Button Style="{StaticResource AccentButton}" Content="New snippet" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}" CommandParameter="Code" />
+                        <Button Content="Add examples" b:Ui.Icon="{x:Static core:Glyphs.Lightbulb}" Command="{Binding AddExamplesCommand}" Margin="8,0,0,0"
+                                Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== The snippet ===== -->
+        <Border Grid.Column="2" Width="{Binding DetailPanelWidth, Source={x:Static core:LayoutState.Current}, Converter={StaticResource Multiply}, ConverterParameter=1.3}"
+                Style="{StaticResource DetailPanel}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="20,14,14,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ToggleButton Style="{StaticResource ToolToggle}" Width="30" Height="30" Content="{x:Static core:Glyphs.Star}" IsChecked="{Binding Selected.IsFavorite}" ToolTip="Favorite" />
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Copy as it is (with the {{blanks}})" Icon="{x:Static core:Glyphs.Code}" Command="{Binding CopyRawCommand}" />
+                                    <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding DuplicateCommand}" />
+                                    <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
+                                              Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
+                                    <Separator />
+                                    <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeleteCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding CloseDetailCommand}" ToolTip="Close (Esc)" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Selected.KindName}" Style="{StaticResource Overline}" VerticalAlignment="Center" />
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20,10,20,24">
+                        <TextBox Text="{Binding Selected.Title, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineTextBox}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"
+                                 b:Ui.Placeholder="Name it" x:Name="TitleBox" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox ItemsSource="{x:Static vm:SnippetsViewModel.Kinds}" SelectedItem="{Binding SelectedKind}" DisplayMemberPath="Label" MinHeight="32" ToolTip="What it is" />
+                            <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:SnippetsViewModel.Languages}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                      SelectedValue="{Binding SelectedLanguage}" MinHeight="32" ToolTip="Language (for the colours)" />
+                        </Grid>
+
+                        <!-- the snippet: highlighted, or being edited -->
+                        <DockPanel Margin="0,14,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding ToggleEditCommand}"
+                                    Content="{Binding IsEditing, Converter={StaticResource BoolToString}, ConverterParameter='Done|Edit'}" />
+                            <TextBlock Text="Snippet" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox x:Name="BodyBox" Text="{Binding Selected.Body, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                                 AcceptsTab="True" MinHeight="160" MaxHeight="440" HorizontalScrollBarVisibility="Auto" TextWrapping="Wrap" PreviewKeyDown="OnBodyKeyDown"
+                                 b:Ui.Placeholder="Write or paste it here. {{name}} marks a blank you fill in before copying."
+                                 Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" />
+                        <Border Style="{StaticResource CodeBlock}" MaxHeight="440" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                MouseLeftButtonDown="OnCodeClick" Cursor="IBeam" ToolTip="Double-click to edit">
+                            <ScrollViewer Style="{StaticResource SnippetScroll}">
+                                <TextBlock s:CodeView.Language="{Binding Selected.Language}" s:CodeView.Code="{Binding Selected.Body}" Style="{StaticResource SnippetCode}" />
+                            </ScrollViewer>
+                        </Border>
+
+                        <!-- the blanks -->
+                        <StackPanel Visibility="{Binding HasVariables, Converter={StaticResource BoolToVis}}">
+                            <DockPanel Margin="0,16,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Reset" Command="{Binding ResetBlanksCommand}" />
+                                <TextBlock Text="Fill in the blanks" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Variables}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:SnippetVariable}">
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" Style="{StaticResource Caption}" Margin="0,0,0,3" />
+                                            <Grid>
+                                                <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" MinHeight="32" Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}}" />
+                                                <TextBox x:Name="valueBox" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="{Binding Default}"
+                                                         Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                            </Grid>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsLong}" Value="True">
+                                                <Setter TargetName="valueBox" Property="AcceptsReturn" Value="True" />
+                                                <Setter TargetName="valueBox" Property="TextWrapping" Value="Wrap" />
+                                                <Setter TargetName="valueBox" Property="MinHeight" Value="70" />
+                                                <Setter TargetName="valueBox" Property="MaxHeight" Value="200" />
+                                                <Setter TargetName="valueBox" Property="VerticalScrollBarVisibility" Value="Auto" />
+                                                <Setter TargetName="valueBox" Property="VerticalContentAlignment" Value="Top" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="What you'll copy" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource CodeBlock}" MaxHeight="260">
+                                <ScrollViewer Style="{StaticResource SnippetScroll}">
+                                    <TextBlock s:CodeView.Language="{Binding Selected.Language}" s:CodeView.Code="{Binding Filled}" Style="{StaticResource SnippetCode}" />
+                                </ScrollViewer>
+                            </Border>
+                        </StackPanel>
+
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button Style="{StaticResource AccentButton}" Content="Copy" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyCommand}" Margin="0,0,8,6" MinWidth="100" />
+                            <Button Content="Copy and open" b:Ui.Icon="{x:Static core:Glyphs.Sparkle}" b:Ui.MenuOnClick="True" Margin="0,0,8,6"
+                                    Visibility="{Binding IsPrompt, Converter={StaticResource BoolToVis}}" ToolTip="Copy the prompt and open a chat site to paste it">
+                                <Button.ContextMenu>
+                                    <ContextMenu ItemsSource="{x:Static vm:SnippetsViewModel.AiSites}">
+                                        <ContextMenu.ItemContainerStyle>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Header" Value="{Binding Label}" />
+                                                <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.CopyAndOpenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                <Setter Property="CommandParameter" Value="{Binding}" />
+                                            </Style>
+                                        </ContextMenu.ItemContainerStyle>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </WrapPanel>
+
+                        <TextBlock Text="What it's for" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Selected.Description, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="48" b:Ui.Placeholder="A note to yourself" />
+                        <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Selected.Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" />
+                        <TextBlock Text="Folder" Style="{StaticResource FieldLabel}" />
+                        <ComboBox IsEditable="True" Text="{Binding Selected.Folder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding FolderNames}" MinHeight="32" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0">
+                            <Run Text="Copied " /><Run Text="{Binding Selected.UseCount, Mode=OneWay}" /><Run Text=" times · added " /><Run Text="{Binding Selected.CreatedAt, Mode=OneWay, Converter={StaticResource DateFormat}, ConverterParameter=relative}" />
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

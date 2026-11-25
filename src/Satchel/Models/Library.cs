@@ -21,8 +21,15 @@ public partial class LibraryDoc : Entity
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private double _sortOrder;
     [ObservableProperty] private int _wordCount;
+    /// <summary>"" = Markdown (also what an e-book becomes); "pdf" = a PDF, kept as the asset "document.pdf" (1.5.8).</summary>
+    [ObservableProperty] private string _format = "";
+    /// <summary>A PDF's pages, counted when it came in (0 = not known).</summary>
+    [ObservableProperty] private int _pageCount;
 
     [NotMapped] public int ReadingMinutes => Math.Max(1, (int)Math.Round(WordCount / 230.0));
+    [NotMapped] public bool IsPdf => Format == "pdf";
+    [NotMapped] public bool IsText => Format != "pdf";
+    [NotMapped] public string PdfText => PageCount > 0 ? $"PDF · {PageCount} page{(PageCount == 1 ? "" : "s")}" : "PDF";
     [NotMapped] public string Excerpt => MakeExcerpt(Markdown);
     [NotMapped] public bool IsStarted => Progress > 0.02;
 
@@ -33,6 +40,12 @@ public partial class LibraryDoc : Entity
     }
 
     partial void OnWordCountChanged(int value) => OnPropertyChanged(nameof(ReadingMinutes));
+    partial void OnFormatChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsPdf));
+        OnPropertyChanged(nameof(IsText));
+    }
+    partial void OnPageCountChanged(int value) => OnPropertyChanged(nameof(PdfText));
     partial void OnProgressChanged(double value) => OnPropertyChanged(nameof(IsStarted));
 
     public static int CountWords(string? text) => string.IsNullOrWhiteSpace(text) ? 0 : Regex.Matches(text, @"[\p{L}\p{N}]+").Count;
@@ -71,6 +84,32 @@ public partial class LibraryFolder : Entity
 {
     [ObservableProperty][property: Encrypted] private string _name = "";
     [ObservableProperty] private int? _parentId;
+}
+
+/// <summary>
+/// A highlight in a Library document (1.5.8): the words marked, a colour and a note in the margin. It's found again by its
+/// words (and a few before them, as the same words can be there more than once), near where it was — so it survives the
+/// document being edited. A PDF's note is for a page instead (<see cref="Page"/>).
+/// </summary>
+public partial class DocHighlight : Entity
+{
+    [ObservableProperty] private int _docId;
+    [ObservableProperty][property: Encrypted] private string _quote = "";
+    [ObservableProperty][property: Encrypted] private string _before = "";
+    /// <summary>Where it started in the document's text when it was made.</summary>
+    [ObservableProperty] private int _offset;
+    [ObservableProperty] private string _color = "amber";
+    [ObservableProperty][property: Encrypted] private string _note = "";
+    /// <summary>A PDF's note: the page (1…). 0 = a highlight in the text.</summary>
+    [ObservableProperty] private int _page;
+
+    [NotMapped] public bool IsPageNote => Page > 0;
+    [NotMapped] public bool HasNote => !string.IsNullOrWhiteSpace(Note);
+    /// <summary>Not found in the text any more (the words were changed).</summary>
+    [NotMapped] public bool IsLost { get => _isLost; set => SetProperty(ref _isLost, value); }
+    private bool _isLost;
+
+    partial void OnNoteChanged(string value) => OnPropertyChanged(nameof(HasNote));
 }
 
 /// <summary>An image (or other file) referenced by a document, stored so the document stays self-contained.</summary>

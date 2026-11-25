@@ -127,6 +127,8 @@
 
                 <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding Task.Tags, UpdateSourceTrigger=LostFocus}" b:Ui.Placeholder="Comma separated" />
+                <!-- 1.5.9: the notes that link to this task -->
+                <c:Backlinks Kind="task" ItemId="{Binding Task.Id}" ShowEmpty="False" Margin="0,16,0,0" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

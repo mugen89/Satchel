@@ -21,14 +21,16 @@ public sealed partial class TodayViewModel : PageViewModel
     private readonly DataStore _store;
     private readonly ToastService _toasts;
     private readonly WeatherService _weather;
+    private readonly SettingsService _settings;
     private int _version;
 
-    public TodayViewModel(INavigator nav, DataStore store, ToastService toasts, WeatherService weather)
+    public TodayViewModel(INavigator nav, DataStore store, ToastService toasts, WeatherService weather, SettingsService settings)
     {
         _nav = nav;
         _store = store;
         _toasts = toasts;
         _weather = weather;
+        _settings = settings;
     }
 
     public override string Title => "Today";
@@ -39,6 +41,8 @@ public sealed partial class TodayViewModel : PageViewModel
     public ObservableCollection<DiaryEntry> Entries { get; } = [];
     public ObservableCollection<MemoryItem> Memories { get; } = [];
     public ObservableCollection<string> Celebrations { get; } = [];
+    /// <summary>Countdowns coming up (the next two months), today only.</summary>
+    public ObservableCollection<Countdown> Upcoming { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DateTitle), nameof(RelativeText), nameof(IsToday), nameof(YearText))]
@@ -61,6 +65,7 @@ public sealed partial class TodayViewModel : PageViewModel
     public bool HasEntries => Entries.Count > 0;
     public bool HasMemories => Memories.Count > 0;
     public bool HasCelebrations => Celebrations.Count > 0;
+    public bool HasUpcoming => Upcoming.Count > 0;
     public bool HasJournal => !string.IsNullOrWhiteSpace(JournalPreview);
     public bool HasWeather => WeatherNow != null && IsToday;
 
@@ -99,6 +104,11 @@ public sealed partial class TodayViewModel : PageViewModel
         var date = Date;
         var next = date.AddDays(1);
         bool today = date == DateTime.Today;
+        // The calendar's layers from the other tabs (bills due, episodes, expiring files…), the same ones the Calendar shows.
+        // Countdowns are already among the day's celebrations, and history is what the auto-diary is for.
+        var available = CalendarFeed.Available(_settings.Current.HiddenTabs).Where(l => !l.IsHistory && l.Key != "countdowns").Select(l => l.Key).ToHashSet();
+        var layers = CalendarFeed.Enabled(_settings.Current.CalendarLayers).Where(available.Contains).ToHashSet();
+        var currency = _settings.Current.Currency;
         var data = await _store.RunAsync(db =>
         {
             var calendars = db.CalendarCategories.ToList();
@@ -115,6 +125,9 @@ public sealed partial class TodayViewModel : PageViewModel
                     agenda.Add((start, new AgendaRow(time, e.Title, color, e.Location, date, "Calendar")));
                 }
             }
+            if (layers.Count > 0)
+                foreach (var item in CalendarFeed.Collect(db, date, next, layers, currency))
+                    agenda.Add((item.IsAllDay ? date : item.Start, new AgendaRow(item.IsDone ? "Done" : item.TimeText, item.Title, item.Color, item.Detail, item.Parameter, item.Page)));
             var tasks = db.Tasks.Where(t => t.State != TaskState.Done && t.DueDate != null && t.DueDate < next).ToList()
                 .Where(t => today ? true : t.DueDate!.Value.Date == date).OrderBy(t => t.DueDate).ThenByDescending(t => t.Priority).ToList();
             var done = db.Tasks.Where(t => t.CompletedAt >= date && t.CompletedAt < next).OrderBy(t => t.CompletedAt).ToList();
@@ -141,9 +154,11 @@ public sealed partial class TodayViewModel : PageViewModel
             var celebrations = new List<string>();
             foreach (var c in db.Contacts.Where(c => c.Birthday != null).ToList().Where(c => c.Birthday!.Value.Month == date.Month && c.Birthday.Value.Day == date.Day))
                 celebrations.Add(c.AgeNext is int age && date.Year == DateTime.Today.Year ? $"🎂 {c.FullName} turns {age}" : $"🎂 {c.FullName}'s birthday");
-            foreach (var cd in db.Countdowns.ToList().Where(cd => cd.NextDate.Date == date))
+            var countdowns = db.Countdowns.ToList();
+            foreach (var cd in countdowns.Where(cd => cd.NextDate.Date == date))
                 celebrations.Add($"{(string.IsNullOrEmpty(cd.Emoji) ? "⭐" : cd.Emoji)} {cd.Title}");
-            return (agenda.OrderBy(a => a.Start).Select(a => a.Row).ToList(), tasks, done, journal, diary, memories, celebrations);
+            var upcoming = today ? countdowns.Where(cd => cd.DaysLeft is > 0 and <= 60).OrderBy(cd => cd.DaysLeft).Take(5).ToList() : [];
+            return (agenda.OrderBy(a => a.Start).Select(a => a.Row).ToList(), tasks, done, journal, diary, memories, celebrations, upcoming);
         });
         if (version != _version) return;
 
@@ -153,6 +168,7 @@ public sealed partial class TodayViewModel : PageViewModel
         Fill(Entries, data.diary);
         Fill(Memories, data.memories);
         Fill(Celebrations, data.celebrations);
+        Fill(Upcoming, data.upcoming);
         SetJournal(data.journal);
         StatsText = string.Join(" · ", new[]
         {
@@ -160,7 +176,7 @@ public sealed partial class TodayViewModel : PageViewModel
             Agenda.Count > 0 ? $"{Agenda.Count} event{(Agenda.Count == 1 ? "" : "s")}" : "",
             data.diary.Count > 0 ? $"{data.diary.Count} things in the diary" : ""
         }.Where(s => s.Length > 0));
-        foreach (var n in new[] { nameof(HasAgenda), nameof(HasTasks), nameof(HasDone), nameof(HasEntries), nameof(HasMemories), nameof(HasCelebrations) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(HasAgenda), nameof(HasTasks), nameof(HasDone), nameof(HasEntries), nameof(HasMemories), nameof(HasCelebrations), nameof(HasUpcoming) }) OnPropertyChanged(n);
 
         WeatherNow = today ? _weather.Cached : null;
         OnPropertyChanged(nameof(HasWeather));
@@ -196,6 +212,7 @@ public sealed partial class TodayViewModel : PageViewModel
     [RelayCommand] private void PreviousDay() => Date = Date.AddDays(-1);
     [RelayCommand] private void NextDay() => Date = Date.AddDays(1);
     [RelayCommand] private void GoToday() => Date = DateTime.Today;
+    [RelayCommand] private void OpenPage(string? key) { if (key != null) _nav.NavigateTo(key); }
 
     [RelayCommand]
     private async Task Refresh() => await LoadAsync();
@@ -305,7 +322,9 @@ public sealed partial class TodayViewModel : PageViewModel
     [RelayCommand]
     private void OpenAgenda(AgendaRow? row)
     {
-        if (row != null) _nav.NavigateTo("Calendar", Date);
+        if (row == null) return;
+        if (row.Page == "Calendar") _nav.NavigateTo("Calendar", Date);
+        else _nav.NavigateTo(row.Page, row.Target);
     }
 
     [RelayCommand]

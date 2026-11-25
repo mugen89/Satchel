@@ -1,0 +1,115 @@
+<UserControl x:Class="Satchel.Views.Pages.StocksNewsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             xmlns:svc="clr-namespace:Satchel.Services">
+    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="200">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="News" Style="{StaticResource Title}" FontSize="22" />
+                <TextBlock Text="Headlines about what you follow and own, and the market feeds you pick. They open in your browser." Style="{StaticResource Caption}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource GhostButton}" Content="Mark all read" b:Ui.Icon="{x:Static core:Glyphs.Check}" Command="{Binding MarkAllReadCommand}" Margin="0,0,8,0" />
+                <Button Content="Sources" b:Ui.Icon="{x:Static core:Glyphs.Feed}" Command="{Binding ToggleSourcesCommand}" Margin="0,0,8,0" />
+                <Button Content="Refresh" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsRefreshing, Converter={StaticResource Not}}" />
+            </StackPanel>
+        </c:HeaderBar>
+
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,6">
+                <ItemsControl ItemsSource="{Binding Filters}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                         Command="{Binding DataContext.SetFilterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                <RadioButton.IsChecked>
+                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                        <Binding Path="Value" />
+                                        <Binding Path="DataContext.Filter" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </RadioButton.IsChecked>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <ComboBox ItemsSource="{Binding StockChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding StockId}" Width="230" MinHeight="32" Margin="0,0,12,6" />
+            <CheckBox Content="Unread only" IsChecked="{Binding UnreadOnly}" VerticalAlignment="Center" Margin="0,0,0,6" />
+        </WrapPanel>
+
+        <!-- the sources -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource StocksCard}" Visibility="{Binding ShowSources, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding NewsPerStock}" VerticalAlignment="Center" />
+                    <StackPanel>
+                        <TextBlock Text="Headlines for each of your stocks" FontWeight="SemiBold" />
+                        <TextBlock Text="From Yahoo Finance (Google News for a fund or a company Yahoo has nothing on). A stock's own switch is on its page." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <Border Style="{StaticResource Divider}" Margin="0,12" />
+                <DockPanel Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Add a feed" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddFeedCommand}" />
+                    <TextBlock Text="Market news" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Feeds}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:MarketFeedRow}">
+                            <DockPanel Margin="0,4">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" ToolTip="Remove"
+                                        Command="{Binding DataContext.RemoveFeedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="8,0,0,0" />
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" />
+                                    <TextBlock Text="{Binding Host}" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                    <TextBlock Text="More to add" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Suggestions}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type svc:MarketFeed}">
+                                <ToggleButton Style="{StaticResource Chip}" Content="{Binding Title}" b:Ui.Icon="{x:Static core:Glyphs.Add}" Margin="0,0,6,6" MinHeight="28" IsChecked="False"
+                                              Command="{Binding DataContext.AddSuggestedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <Border Style="{StaticResource StocksCard}" Padding="18,8" VerticalAlignment="Top">
+                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource NewsRowTemplate}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Border>
+            </ScrollViewer>
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="520" Margin="0,40,0,0" VerticalAlignment="Top"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"
+                       Text="No headlines yet. They come for the stocks on your watchlist and in your portfolios, and from the market feeds (Sources) — about once an hour while Satchel is open and online." />
+        </Grid>
+    </DockPanel>
+</UserControl>

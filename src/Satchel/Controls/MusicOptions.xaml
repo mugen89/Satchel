@@ -1,0 +1,45 @@
+<UserControl x:Class="Satchel.Controls.MusicOptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Satchel.Services"
+             Focusable="False">
+    <!-- 1.5.15: the music player's settings: speed, sleep timer. Its DataContext is the MusicService. -->
+    <StackPanel>
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Text="Speed" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="78" />
+            <Border Style="{StaticResource SegmentHost}">
+                <ItemsControl ItemsSource="{x:Static s:MusicService.Speeds}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource Segment}" Padding="6,0" MinHeight="24" FontSize="12"
+                                         Command="{Binding DataContext.SetSpeedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <RadioButton.IsChecked>
+                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                        <Binding />
+                                        <Binding Path="DataContext.Speed" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                    </MultiBinding>
+                                </RadioButton.IsChecked>
+                                <TextBlock Text="{Binding StringFormat={}{0:0.##}×}" />
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </DockPanel>
+        <DockPanel Margin="0,8,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="Sleep timer" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="78" />
+            <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{x:Static s:MusicService.SleepChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectedValue="{Binding SleepMode}" HorizontalAlignment="Left" Width="212" />
+        </DockPanel>
+        <DockPanel Margin="0,8,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="Pictures" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="78" />
+            <CheckBox x:Name="PicturesSwitch" Style="{StaticResource Switch}" IsChecked="{Binding ShowPictures}" HorizontalAlignment="Left" Margin="-12,0,0,0"
+                      ToolTip="The songs' pictures in the player: the top bar, this, its own window and the dashboard" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

@@ -38,9 +38,36 @@ public sealed class SettingsService
         {
             Current = new AppSettings();
         }
+        bool migrated = Migrate(Current);
         Current.PropertyChanged += OnChanged;
         Current.Generator.PropertyChanged += (_, _) => ScheduleSave();
         ApplyGlobals();
+        if (migrated) ScheduleSave();
+    }
+
+    /// <summary>One-time changes for settings saved by an older version. True when something changed.</summary>
+    private static bool Migrate(AppSettings s)
+    {
+        bool changed = false;
+        // 1.4.2: Gamble starts hidden — on a new install and once after the update (Settings → Sidebar & online turns it on).
+        if (!s.GambleOffApplied)
+        {
+            var hidden = PrivacyState.ParseTabs(s.HiddenTabs);
+            hidden.Add("Gamble");
+            s.HiddenTabs = string.Join(",", hidden);
+            s.GambleOffApplied = true;
+            changed = true;
+        }
+        // 1.5.0: mail and videos are checked on demand — when their tab opens or on F5 — not in the background (asked for to
+        // keep the app quick). Settings → Sidebar & online can bring the background checks back.
+        if (!s.OnDemandApplied)
+        {
+            s.MailCheckMinutes = 0;
+            s.VideoCheckMinutes = 0;
+            s.OnDemandApplied = true;
+            changed = true;
+        }
+        return changed;
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)

@@ -11,6 +11,18 @@
         <ResourceDictionary Source="Dialogs/OtherDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/MoreDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/BoardDialogs.xaml" />
+        <ResourceDictionary Source="Pages/MoneyShared.xaml" />
+        <ResourceDictionary Source="Dialogs/MoneyDialogs.xaml" />
+        <ResourceDictionary Source="Pages/GambleShared.xaml" />
+        <ResourceDictionary Source="Dialogs/GambleDialogs.xaml" />
+        <ResourceDictionary Source="Pages/StocksShared.xaml" />
+        <ResourceDictionary Source="Dialogs/StockDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/CareerDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/NewTabDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/HealthSkillsDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/SoftwareDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/MusicDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/CheatDialogs.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <DataTemplate DataType="{x:Type vm:LockViewModel}">
@@ -83,6 +95,33 @@
     <DataTemplate DataType="{x:Type vm:GambleViewModel}">
         <vp:GambleView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:StocksViewModel}">
+        <vp:StocksView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:GitHubViewModel}">
+        <vp:GitHubView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LinksViewModel}">
+        <vp:LinksView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:WorldsViewModel}">
+        <vp:WorldsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:PixelStudioViewModel}">
+        <vp:PixelStudioView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SoftwareViewModel}">
+        <vp:SoftwareView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:FilesViewModel}">
+        <vp:FilesView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:CvViewModel}">
+        <vp:CvView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:PortfolioViewModel}">
+        <vp:PortfolioView />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:SheetsViewModel}">
         <vp:SheetsView />
     </DataTemplate>
@@ -103,6 +142,30 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:InsightsViewModel}">
         <vp:InsightsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SnippetsViewModel}">
+        <vp:SnippetsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:CheatSheetsViewModel}">
+        <vp:CheatSheetsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:MailViewModel}">
+        <vp:MailView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RecipesViewModel}">
+        <vp:RecipesView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:BucketViewModel}">
+        <vp:BucketView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LearningViewModel}">
+        <vp:LearningView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:HealthViewModel}">
+        <vp:HealthView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SkillsViewModel}">
+        <vp:SkillsView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
         <vp:SettingsView />

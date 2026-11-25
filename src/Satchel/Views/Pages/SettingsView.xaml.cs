@@ -10,62 +10,36 @@ namespace Satchel.Views.Pages;
 public partial class SettingsView : UserControl
 {
     private SettingsViewModel? _vm;
-    private bool _scrollingToSection;
+
+    /// <summary>Each section is its own sub-tab: only the one picked in the side list is shown.</summary>
+    private static readonly string[] Sections = { "Appearance", "General", "Bindings", "Keys", "Online", "Security", "Privacy", "Data", "Updates", "About" };
 
     public SettingsView()
     {
         InitializeComponent();
         DataContextChanged += (_, e) =>
         {
-            if (_vm != null) _vm.SectionRequested -= ScrollTo;
+            if (_vm != null) _vm.SectionRequested -= ShowSection;
             _vm = e.NewValue as SettingsViewModel;
-            if (_vm != null) _vm.SectionRequested += ScrollTo;
-            // Opened straight at a section (e.g. Key bindings from search) before this page existed.
-            if (_vm?.PendingSection is { } pending) ScrollTo(pending);
+            if (_vm != null) _vm.SectionRequested += ShowSection;
+            // Opened straight at a section (e.g. Key bindings from search), or back at the last one.
+            ShowSection(_vm?.PendingSection ?? _vm?.ActiveSection ?? "Appearance");
         };
-        Scroll.ScrollChanged += (_, _) => TrackSection();
+        ShowSection("Appearance");
     }
 
-    private void ScrollTo(string section) => ScrollTo(section, 0);
-
-    private void ScrollTo(string section, int attempt)
+    private void ShowSection(string section)
     {
-        if (FindName(section) is not FrameworkElement target)
+        if (Array.IndexOf(Sections, section) < 0) section = "Appearance";
+        foreach (var name in Sections)
+            if (FindName(name) is FrameworkElement el)
+                el.Visibility = name == section ? Visibility.Visible : Visibility.Collapsed;
+        if (_vm != null)
         {
-            _scrollingToSection = false;
-            return;
+            _vm.PendingSection = null;
+            if (_vm.ActiveSection != section) _vm.ActiveSection = section; // raises SectionRequested again; harmless
         }
-        _scrollingToSection = true; // the nav keeps showing the requested section meanwhile
-        if ((!target.IsLoaded || target.ActualHeight == 0) && attempt < 5)
-        {
-            // The page is still being laid out: scroll once it is.
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => ScrollTo(section, attempt + 1));
-            return;
-        }
-        if (_vm != null) _vm.PendingSection = null;
-        var offset = target.TranslatePoint(new Point(0, 0), (UIElement)Scroll.Content).Y;
-        Scroll.ScrollToVerticalOffset(Math.Max(0, offset - 4));
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => _scrollingToSection = false);
-    }
-
-    /// <summary>Highlights the nav item for the section currently in view.</summary>
-    private void TrackSection()
-    {
-        if (_vm == null || _scrollingToSection) return;
-        string current = "Appearance";
-        foreach (var name in new[] { "Appearance", "General", "Bindings", "Keys", "Online", "Security", "Privacy", "Data", "Updates", "About" })
-        {
-            if (FindName(name) is not FrameworkElement el) continue;
-            var y = el.TranslatePoint(new Point(0, 0), Scroll).Y;
-            if (y <= 120) current = name;
-        }
-        if (Scroll.VerticalOffset >= Scroll.ScrollableHeight - 2) current = "About";
-        if (_vm.ActiveSection != current)
-        {
-            _vm.SectionRequested -= ScrollTo;
-            _vm.ActiveSection = current;
-            _vm.SectionRequested += ScrollTo;
-        }
+        Scroll.ScrollToTop();
     }
 
     private void OnAccentClick(object sender, MouseButtonEventArgs e)

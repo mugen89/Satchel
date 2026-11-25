@@ -1,0 +1,127 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinBucketView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             xmlns:poker="clr-namespace:Satchel.Services.Poker">
+    <!-- Spin & Go → Bucket list (1.4.9): hands and moments worth having once, ticked from your games; goals of your own. -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="BucketItem" DataType="{x:Type poker:SpinBucketItem}">
+            <Grid x:Name="row" Background="Transparent" Margin="0,0,0,2">
+                <Button x:Name="open" Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" IsEnabled="{Binding HasGame}"
+                        Command="{Binding DataContext.OpenItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="The game it first happened in">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Left" Width="30" Height="30" Margin="0,0,12,0" VerticalAlignment="Top">
+                            <Ellipse x:Name="disc" Fill="{DynamicResource SegmentBrush}" />
+                            <TextBlock x:Name="glyph" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFaintBrush}" />
+                        </Grid>
+                        <StackPanel DockPanel.Dock="Right" Margin="12,0,26,0" VerticalAlignment="Center" MinWidth="120">
+                            <TextBlock x:Name="when" Text="{Binding WhenText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                            <ProgressBar Value="{Binding Fraction, Mode=OneWay}" Maximum="1" Height="4" Width="110" HorizontalAlignment="Right" Margin="0,4,0,0"
+                                         Visibility="{Binding IsCollection, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding Cards}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding HasCards, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <StackPanel x:Name="actions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,-10,0" Opacity="0">
+                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Check}" FontSize="11" ToolTip="Done / not done" Visibility="{Binding IsOwn, Converter={StaticResource BoolToVis}}"
+                            Command="{Binding DataContext.ToggleGoalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Remove}" FontSize="10" ToolTip="Take it off the list"
+                            Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Done}" Value="True">
+                    <Setter TargetName="disc" Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Check}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="White" />
+                    <Setter TargetName="title" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="when" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOwn}" Value="True">
+                    <Setter TargetName="open" Property="IsEnabled" Value="True" />
+                    <Setter TargetName="open" Property="Command" Value="{Binding DataContext.ToggleGoalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                    <Setter TargetName="open" Property="ToolTip" Value="Click: done / not done" />
+                </DataTrigger>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="actions" Property="Opacity" Value="1" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="20,16">
+            <StackPanel>
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="21" Margin="0,0,14,0" VerticalAlignment="Top"
+                            Background="{Binding Source=orange, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                        <TextBlock Text="{x:Static core:Glyphs.FlagFilled}" FontFamily="{StaticResource IconFont}" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Hand bucket list" Style="{StaticResource Title}" FontSize="20" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Hands and moments worth having once. They tick themselves from your games and hand histories, with the first time — click one for that game. Add goals of your own below." />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Margin="56,12,0,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding LatestText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding DoneText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <ProgressBar Value="{Binding Fraction, Mode=OneWay}" Maximum="1" Height="6" VerticalAlignment="Center" />
+                </DockPanel>
+                <DockPanel Margin="56,12,0,0">
+                    <Button DockPanel.Dock="Right" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddGoalCommand}" Margin="8,0,0,0" MinHeight="34" />
+                    <TextBox Text="{Binding NewGoal, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="A goal of your own — e.g. Play a $10 spin, win a live tournament"
+                             b:Ui.EnterCommand="{Binding AddGoalCommand}" MaxLength="120" />
+                </DockPanel>
+                <Button Style="{StaticResource LinkButton}" Content="{Binding HiddenText}" Command="{Binding ShowHiddenCommand}" FontSize="12" HorizontalAlignment="Left" Margin="56,8,0,0"
+                        ToolTip="Put them back on the list" Visibility="{Binding HasHidden, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- 1.5.0: the grid of every starting hand with its suits is a PDF made when you ask (on the page it slowed the app down) -->
+        <Border Style="{StaticResource GambleCard}" Padding="20,14">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="PDF report" b:Ui.Icon="{x:Static core:Glyphs.Pdf}" Command="{Binding HandReportCommand}" VerticalAlignment="Center"
+                        MinHeight="34" Margin="14,0,0,0" ToolTip="Make the report now and save it as a PDF (from every session, whatever is picked above)" />
+                <c:Spinner DockPanel.Dock="Right" Width="16" Height="16" VerticalAlignment="Center" Margin="10,0,0,0"
+                           Visibility="{Binding IsMakingReport, Converter={StaticResource BoolToVis}}" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Every starting hand, suits and all" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"
+                               Text="All 1,326 starting hands on the 13 × 13 grid with their suits: the pots won with each, how often each was dealt, and every suit's counts — from every session, as a PDF made when you ask for it." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <c:MasonryPanel MinColumnWidth="440" MaxColumns="2" Spacing="18" Entrance="False" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:SpinBucketGroup}">
+                    <Border Style="{StaticResource GambleCard}" Margin="0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding DoneText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource Subtitle}" FontSize="15" />
+                            </DockPanel>
+                            <ProgressBar Value="{Binding Fraction, Mode=OneWay}" Maximum="1" Height="4" Margin="0,0,0,10" />
+                            <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource BucketItem}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

@@ -114,6 +114,7 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
     {
         if (name.StartsWith("Reader", StringComparison.Ordinal)) RenderRequested?.Invoke();
         if (name == nameof(AppSettings.ReaderShowToc)) OnPropertyChanged(nameof(Settings));
+        if (name == nameof(AppSettings.ReaderShowNotes)) { OnPropertyChanged(nameof(Settings)); OnPropertyChanged(nameof(ShowNotesPanel)); }
     }
 
     public override async Task OnNavigatedToAsync(object? parameter)
@@ -138,21 +139,54 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
     /// <summary>Reads the documents and folders again (used by the debug tests after adding documents directly).</summary>
     public Task ReloadAsync() => LoadAsync();
 
+    /// <summary>The load under way (one at a time).</summary>
+    private Task? _loading;
+
+    /// <summary>
+    /// Reads the documents and folders. One load at a time; adding documents waits for one under way (1.5.10: a file
+    /// imported while the Library was still opening for the first time was dropped from the list when that load ended,
+    /// with what it had read before the import).
+    /// </summary>
     private async Task LoadAsync()
     {
-        var docs = await _store.ListAsync<LibraryDoc>(q => q.OrderByDescending(d => d.LastOpenedAt ?? d.CreatedAt));
-        _folders = await _store.ListAsync<LibraryFolder>(q => q.OrderBy(f => f.Id));
-        await MoveCollectionsIntoFolders(docs);
-        var current = SelectedDoc?.Id;
-        Docs.Clear();
-        foreach (var d in docs) Docs.Add(d);
-        _loaded = true;
-        RebuildFolders();
-        ApplyFilter();
-        // A reload brings new copies of the documents: keep the open one open (a hidden one closes).
-        var keep = current is int id ? Docs.FirstOrDefault(d => d.Id == id) : null;
-        if (keep == null || !ReferenceEquals(keep, SelectedDoc)) SelectedDoc = keep ?? Filtered.FirstOrDefault() ?? Docs.FirstOrDefault();
-        OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(CountText));
+        // (the wait and the start stay together, with no await between them, so two loads can't both start)
+        while (_loading is { IsCompleted: false } running)
+        {
+            try { await running; } catch { /* reported to whoever started it */ }
+        }
+        var task = LoadCoreAsync();
+        _loading = task;
+        await task;
+    }
+
+    private async Task WaitForLoadAsync()
+    {
+        while (_loading is { IsCompleted: false } running)
+        {
+            try { await running; } catch { /* reported to whoever started it */ }
+        }
+    }
+
+    private async Task LoadCoreAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var docs = await _store.ListAsync<LibraryDoc>(q => q.OrderByDescending(d => d.LastOpenedAt ?? d.CreatedAt));
+            _folders = await _store.ListAsync<LibraryFolder>(q => q.OrderBy(f => f.Id));
+            await MoveCollectionsIntoFolders(docs);
+            var current = SelectedDoc?.Id;
+            Docs.Clear();
+            foreach (var d in docs) Docs.Add(d);
+            _loaded = true;
+            RebuildFolders();
+            ApplyFilter();
+            // A reload brings new copies of the documents: keep the open one open (a hidden one closes).
+            var keep = current is int id ? Docs.FirstOrDefault(d => d.Id == id) : null;
+            if (keep == null || !ReferenceEquals(keep, SelectedDoc)) SelectedDoc = keep ?? Filtered.FirstOrDefault() ?? Docs.FirstOrDefault();
+            OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(CountText));
+        }
+        finally { IsLoading = false; }
     }
 
     /// <summary>
@@ -450,11 +484,15 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
         if (newValue == null)
         {
             Toc.Clear();
+            SetHighlights([]);
             RenderRequested?.Invoke();
             return;
         }
         var id = newValue.Id;
         _assets = await _store.ListAsync<DocAsset>(q => q.Where(a => a.DocId == id));
+        // 1.5.8: its highlights and page notes, painted when it renders
+        var highlights = await _store.ListAsync<DocHighlight>(q => q.Where(h => h.DocId == id));
+        if (ReferenceEquals(SelectedDoc, newValue)) SetHighlights(highlights);
         // Another document was picked while the pictures loaded: that one renders instead.
         if (!ReferenceEquals(SelectedDoc, newValue)) return;
         newValue.LastOpenedAt = DateTime.Now;
@@ -609,6 +647,7 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
     [RelayCommand]
     private async Task NewDoc()
     {
+        await WaitForLoadAsync(); // (as for imports: a load ending afterwards would drop it from the list)
         var doc = new LibraryDoc
         {
             Title = "Untitled document",
@@ -645,6 +684,8 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
     /// </summary>
     public async Task ImportFilesAsync(IEnumerable<string> paths)
     {
+        // the list being read right now would end without these: let it finish first
+        await WaitForLoadAsync();
         LibraryDoc? last = null;
         int count = 0;
         var notes = new List<string>();
@@ -663,6 +704,12 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
                     FolderId = CurrentFolder?.Id,
                     LastOpenedAt = DateTime.Now
                 };
+                // 1.5.8: a PDF is kept as it is (its only asset) and shown by the PDF viewer
+                if (imported.Kind == "pdf")
+                {
+                    doc.Format = "pdf";
+                    doc.PageCount = imported.Images.FirstOrDefault()?.Data is { } pdf ? Services.Import.PdfFile.PageCount(pdf) : 0;
+                }
                 await _store.AddAsync(doc);
                 var assets = imported.Images.Select(i => new DocAsset { DocId = doc.Id, Name = i.Name, Data = i.Data }).ToList();
                 if (assets.Count > 0) await _store.AddRangeAsync(assets);
@@ -697,6 +744,7 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
     [RelayCommand]
     private async Task LoadGuide()
     {
+        await WaitForLoadAsync();
         var guides = await FolderNamedAsync("Guides");
         var doc = new LibraryDoc { Title = "Markdown guide", Markdown = SampleDocs.Guide, FolderId = guides.Id, FileName = "markdown-guide.md", LastOpenedAt = DateTime.Now };
         await _store.AddAsync(doc);

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -57,6 +57,22 @@ public partial class NoteEditorView : UserControl
     }
 
     private void OnColorButton(object sender, RoutedEventArgs e) => ColorPopup.IsOpen = true;
+
+    /// <summary>Tab / Shift+Tab in the add box: the next item goes a level in or out; Backspace in an empty box comes back out.</summary>
+    private void OnNewItemKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_vm == null) return;
+        if (e.Key == Key.Tab)
+        {
+            e.Handled = true;
+            _vm.ShiftNewItemIndent(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1);
+        }
+        else if (e.Key == Key.Back && NewItemBox.Text.Length == 0 && _vm.NewItemIndent > 0)
+        {
+            e.Handled = true;
+            _vm.ShiftNewItemIndent(-1);
+        }
+    }
 
     private void OnItemKeyDown(object sender, KeyEventArgs e)
     {

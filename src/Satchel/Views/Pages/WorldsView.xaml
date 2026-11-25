@@ -1,0 +1,451 @@
+<UserControl x:Class="Satchel.Views.Pages.WorldsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             Focusable="True" FocusVisualStyle="{x:Null}">
+    <!-- Worlds (1.5.6): wikis for game ideas -->
+    <UserControl.Resources>
+        <!-- a page's card -->
+        <DataTemplate x:Key="PageCard" DataType="{x:Type m:WorldPage}">
+            <Button Style="{StaticResource CardButton}" Padding="0" HorizontalContentAlignment="Stretch" ToolTip="{Binding KindName}"
+                    Command="{Binding DataContext.OpenPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Left" Width="64" Height="64" Margin="12" VerticalAlignment="Top">
+                        <Border CornerRadius="12" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                        </Border>
+                        <Border CornerRadius="12" Visibility="{Binding HasPicture, Converter={StaticResource BoolToVis}}">
+                            <Border.Background>
+                                <ImageBrush ImageSource="{Binding CardPicture, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                            </Border.Background>
+                        </Border>
+                    </Grid>
+                    <StackPanel Margin="0,12,14,12" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                                   Visibility="{Binding Summary, Converter={StaticResource HasValueToVis}}" />
+                        <TextBlock Text="{Binding FieldsLine}" Style="{StaticResource Caption}" Opacity="0.8" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
+                                   Visibility="{Binding FieldsLine, Converter={StaticResource HasValueToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+        </DataTemplate>
+
+        <!-- a world on the shelf -->
+        <DataTemplate x:Key="WorldTile" DataType="{x:Type s:WorldCard}">
+            <Button Style="{StaticResource CardButton}" Padding="0" HorizontalContentAlignment="Stretch"
+                    Command="{Binding DataContext.OpenWorldCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <StackPanel>
+                    <Grid Height="132">
+                        <Border CornerRadius="10,10,0,0" Background="{Binding World.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                            <TextBlock Text="{Binding World.Icon}" FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding World.Color, Converter={StaticResource PaletteBrush}}" Opacity="0.85" />
+                        </Border>
+                        <Border CornerRadius="10,10,0,0" Visibility="{Binding World.HasCover, Converter={StaticResource BoolToVis}}">
+                            <Border.Background>
+                                <ImageBrush ImageSource="{Binding World.Cover, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                            </Border.Background>
+                        </Border>
+                    </Grid>
+                    <StackPanel Margin="16,12,16,14">
+                        <TextBlock Text="{Binding World.DisplayName}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding World.Pitch}" Style="{StaticResource Muted}" TextWrapping="Wrap" MaxHeight="58" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
+                                   Visibility="{Binding World.Pitch, Converter={StaticResource HasValueToVis}}" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <Border Style="{StaticResource Pill}" Margin="0,0,8,0" Visibility="{Binding World.Genre, Converter={StaticResource HasValueToVis}}">
+                                <TextBlock Text="{Binding World.Genre}" FontSize="11" />
+                            </Border>
+                            <TextBlock Text="{Binding CountsText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- ===== The shelf ===== -->
+        <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" Visibility="{Binding IsShelf, Converter={StaticResource BoolToVis}}">
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="300">
+                <StackPanel>
+                    <TextBlock Text="Worlds" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="Wikis for your game ideas — characters, places, items and lore, linked to each other" Style="{StaticResource Caption}" Margin="2,2,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Try an example" b:Ui.Icon="{x:Static core:Glyphs.Lightbulb}" Command="{Binding TryExampleCommand}" Margin="0,0,8,0"
+                            ToolTip="A small made-up world to look around in" />
+                    <Button Style="{StaticResource AccentButton}" Content="New world" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewWorldCommand}" ToolTip="Ctrl+N" />
+                </StackPanel>
+            </c:HeaderBar>
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24">
+                    <ItemsControl ItemsSource="{Binding Shelf}" ItemTemplate="{StaticResource WorldTile}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:MasonryPanel MinColumnWidth="290" Spacing="16" Entrance="True" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ScrollViewer>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" b:Motion.Enter="True"
+                            Visibility="{Binding HasWorlds, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <Border Style="{StaticResource EmptyIcon}">
+                        <TextBlock Text="{x:Static core:Glyphs.World}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="Build the world of your next game" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="Characters, places, items, factions, creatures, lore and quests — each a page with its own details and a picture, linked with [[ and with relations like “apprentice of” or “lives in”. A graph shows how it all hangs together, and a game design document keeps the plan." />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                        <Button Style="{StaticResource AccentButton}" Content="New world" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewWorldCommand}" />
+                        <Button Content="Try an example" b:Ui.Icon="{x:Static core:Glyphs.Lightbulb}" Command="{Binding TryExampleCommand}" Margin="8,0,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== A world ===== -->
+        <Grid Visibility="{Binding InWorld, Converter={StaticResource BoolToVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- side: back, the kinds -->
+            <c:SidePane Key="Worlds">
+                <DockPanel>
+                    <Button DockPanel.Dock="Top" Style="{StaticResource GhostButton}" Content="All worlds" b:Ui.Icon="{x:Static core:Glyphs.Back}" HorizontalAlignment="Left"
+                            Command="{Binding CloseWorldCommand}" ToolTip="Back to the shelf (Esc)" Margin="0,0,0,10" />
+                    <DockPanel DockPanel.Dock="Top" Margin="6,0,0,14">
+                        <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="11" Margin="0,0,10,0"
+                                Background="{Binding World.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                            <TextBlock Text="{Binding World.Icon}" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding World.Color, Converter={StaticResource PaletteBrush}}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding World.DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding WorldStats}" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:WorldKindRow}">
+                                        <RadioButton Style="{StaticResource SideItem}" Content="{Binding Name}" b:Ui.Icon="{Binding Glyph}" b:Ui.Badge="{Binding Count}" GroupName="worldkinds"
+                                                     IsChecked="{Binding IsCurrent, Mode=OneWay}"
+                                                     Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Plan" Style="{StaticResource SectionLabel}" />
+                            <RadioButton Style="{StaticResource SideItem}" Content="Design document" b:Ui.Icon="{x:Static core:Glyphs.Document}" GroupName="worldplan"
+                                         IsChecked="{Binding IsDesignView, Mode=OneWay}" Command="{Binding SetViewCommand}" CommandParameter="design" />
+                            <RadioButton Style="{StaticResource SideItem}" Content="Relations" b:Ui.Icon="{x:Static core:Glyphs.Link}" GroupName="worldplan"
+                                         IsChecked="{Binding IsRelationsView, Mode=OneWay}" Command="{Binding SetViewCommand}" CommandParameter="relations" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </c:SidePane>
+
+            <!-- the world -->
+            <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+                <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,12" MinTitleWidth="320">
+                    <StackPanel>
+                        <TextBox x:Name="WorldName" Style="{StaticResource InlineTextBox}" Text="{Binding World.Name, UpdateSourceTrigger=PropertyChanged}"
+                                 FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold" b:Ui.Placeholder="Name of the world" />
+                        <TextBox Style="{StaticResource InlineTextBox}" Text="{Binding World.Pitch, UpdateSourceTrigger=PropertyChanged}" Foreground="{DynamicResource TextMutedBrush}"
+                                 TextWrapping="Wrap" b:Ui.Placeholder="The game in a sentence" Margin="0,2,0,0" />
+                        <TextBox Style="{StaticResource InlineTextBox}" Text="{Binding World.Genre, UpdateSourceTrigger=PropertyChanged}" Foreground="{DynamicResource TextMutedBrush}"
+                                 FontSize="12" b:Ui.Placeholder="Genre" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <WrapPanel VerticalAlignment="Center">
+                        <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,6">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Tiles}" Content="Pages" Padding="12,0" GroupName="worldview"
+                                             IsChecked="{Binding IsPagesView, Mode=OneWay}" Command="{Binding SetViewCommand}" CommandParameter="pages" />
+                                <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Link}" Content="Relations" Padding="12,0" GroupName="worldview"
+                                             ToolTip="How the pages relate, as a graph" IsChecked="{Binding IsRelationsView, Mode=OneWay}" Command="{Binding SetViewCommand}" CommandParameter="relations" />
+                                <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Document}" Content="Design document" Padding="12,0" GroupName="worldview"
+                                             IsChecked="{Binding IsDesignView, Mode=OneWay}" Command="{Binding SetViewCommand}" CommandParameter="design" />
+                            </StackPanel>
+                        </Border>
+                        <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Find a page" Width="200" MinHeight="32"
+                                 b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,10,6" />
+                        <Button Style="{StaticResource AccentButton}" Content="New page" b:Ui.Icon="{x:Static core:Glyphs.Add}" Margin="0,0,0,6" b:Ui.MenuOnClick="True"
+                                ToolTip="A character, a place, an item… (Ctrl+N: a page of the kind you're looking at)">
+                            <Button.ContextMenu>
+                                <ContextMenu ItemsSource="{Binding NewKinds}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding Name}" />
+                                            <Setter Property="Icon" Value="{Binding Glyph}" />
+                                            <Setter Property="ToolTip" Value="{Binding Hint}" />
+                                            <Setter Property="Command" Value="{Binding DataContext.NewPageCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Setter Property="CommandParameter" Value="{Binding}" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" Margin="6,0,0,6" b:Ui.MenuOnClick="True" ToolTip="The world">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Export to the Library" Icon="{x:Static core:Glyphs.Library}" Command="{Binding ExportCommand}"
+                                              ToolTip="The whole world as one document in the Library's Worlds folder — the design document, then every page; exporting again updates it" />
+                                    <Separator />
+                                    <MenuItem Header="Colour" Icon="{x:Static core:Glyphs.Palette}" ItemsSource="{Binding Source={x:Static vm:WorldsViewModel.Colors}}">
+                                        <MenuItem.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="12" Height="12" Margin="0,0,8,0" Fill="{Binding Converter={StaticResource PaletteBrush}}" />
+                                                    <TextBlock Text="{Binding}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </MenuItem.ItemTemplate>
+                                        <MenuItem.ItemContainerStyle>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Command" Value="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                <Setter Property="CommandParameter" Value="{Binding}" />
+                                            </Style>
+                                        </MenuItem.ItemContainerStyle>
+                                    </MenuItem>
+                                    <MenuItem Header="Icon" Icon="{Binding World.Icon}" ItemsSource="{Binding Source={x:Static vm:WorldsViewModel.Icons}}">
+                                        <MenuItem.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" FontFamily="{StaticResource IconFont}" FontSize="16" />
+                                            </DataTemplate>
+                                        </MenuItem.ItemTemplate>
+                                        <MenuItem.ItemContainerStyle>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Command" Value="{Binding DataContext.SetIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                <Setter Property="CommandParameter" Value="{Binding}" />
+                                            </Style>
+                                        </MenuItem.ItemContainerStyle>
+                                    </MenuItem>
+                                    <MenuItem Header="Cover picture…" Icon="{x:Static core:Glyphs.Picture}" Command="{Binding ChooseCoverCommand}" ToolTip="For its card on the shelf" />
+                                    <MenuItem Header="Remove the cover" Icon="{x:Static core:Glyphs.Remove}" Command="{Binding RemoveCoverCommand}"
+                                              Visibility="{Binding World.HasCover, Converter={StaticResource BoolToVis}}" />
+                                    <Separator />
+                                    <MenuItem Header="{Binding World.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                                              Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding World}" />
+                                    <MenuItem Header="Delete world…" Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteWorldCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </WrapPanel>
+                </c:HeaderBar>
+
+                <Grid>
+                    <!-- pages, by kind -->
+                    <Grid Visibility="{Binding IsPagesView, Converter={StaticResource BoolToVis}}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24">
+                            <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:WorldPageGroup}">
+                                        <StackPanel Margin="0,0,0,18">
+                                            <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                                <TextBlock Text="{Binding Kind.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"
+                                                           Foreground="{Binding Kind.Color, Converter={StaticResource PaletteBrush}}" Margin="0,0,8,0" />
+                                                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Count}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            </StackPanel>
+                                            <ItemsControl ItemsSource="{Binding Pages}" ItemTemplate="{StaticResource PageCard}" Focusable="False">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <c:MasonryPanel MinColumnWidth="270" Spacing="12" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <!-- an empty world: start with a kind -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" Visibility="{Binding IsEmptyWorld, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="The first page" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                            <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,16"
+                                       Text="Who's in it, where it happens, what they carry. Each page has details for its kind, a picture, and text where [[ links to other pages." />
+                            <ItemsControl ItemsSource="{Binding NewKinds}" Focusable="False" HorizontalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel HorizontalAlignment="Center" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:WorldKind}">
+                                        <Button Content="{Binding Name}" b:Ui.Icon="{Binding Glyph}" Margin="0,0,8,8" ToolTip="{Binding Hint}"
+                                                Command="{Binding DataContext.NewPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <TextBlock Text="No page matches" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding NothingFound, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+
+                    <!-- relations, as a graph -->
+                    <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True" Visibility="{Binding IsRelationsView, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <c:LinkGraph x:Name="WorldGraph" Data="{Binding Graph}" SelectedKey="{Binding GraphSelected, Mode=TwoWay}" Highlight="{Binding Search}" />
+                            <TextBlock Text="Strings with a name are relations; plain ones are [[links]] in the text · double-click opens a page · drag to arrange"
+                                       Style="{StaticResource Caption}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,10" IsHitTestVisible="False" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.FullScreen}" Command="{Binding FitCommand}" ToolTip="Everything in view"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" />
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" IsHitTestVisible="False"
+                                        Visibility="{Binding GraphIsEmpty, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Nothing joined up yet" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                                           Text="Open a page and add a relation (“apprentice of”, “lives in”…), or type [[ in its text to link another page." />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- the game design document -->
+                    <Grid Visibility="{Binding IsDesignView, Converter={StaticResource BoolToVis}}">
+                        <Border Style="{StaticResource Card}" Padding="26,16,26,10" Visibility="{Binding HasDesign, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Content="Export to the Library" b:Ui.Icon="{x:Static core:Glyphs.Library}" Command="{Binding ExportCommand}"
+                                            ToolTip="The whole world as one document — this, then every page" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Game design document" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" />
+                                        <TextBlock Text="A question under each heading — answer it in place. Type [[ to link the world's pages." Style="{StaticResource Caption}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <c:Backlinks DockPanel.Dock="Bottom" Kind="page" ItemId="{Binding Design.Id}" ShowEmpty="False" Margin="0,10,0,0" />
+                                <c:RichTextEditor x:Name="DesignEditor" ContentText="{Binding Design.Content}" PlainText="{Binding Design.Text}"
+                                                  LinkSelf="{Binding Design.Id, StringFormat=page/{0}}" />
+                            </DockPanel>
+                        </Border>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Visibility="{Binding HasDesign, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <TextBlock Text="No design document yet" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,14"
+                                       Text="The plan for the game — pillars, core loop, mechanics, art, sound, scope — with a question to answer under each heading." />
+                            <Button Style="{StaticResource AccentButton}" Content="Start the design document" b:Ui.Icon="{x:Static core:Glyphs.Document}" HorizontalAlignment="Center"
+                                    Command="{Binding StartDesignCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </DockPanel>
+
+            <!-- ===== The open page ===== -->
+            <Border Grid.Column="2" Width="560" Margin="0,12,16,16" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusLarge}" Visibility="{Binding HasPage, Converter={StaticResource BoolToVis}}">
+                <DockPanel Margin="20,14,20,14" DataContext="{Binding}">
+                    <!-- kind, menu, close -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding ClosePageCommand}" ToolTip="Close (Esc)" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" Margin="0,0,4,0" b:Ui.MenuOnClick="True" ToolTip="The page">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Picture…" Icon="{x:Static core:Glyphs.Picture}" Command="{Binding ChoosePictureCommand}" />
+                                    <MenuItem Header="Remove the picture" Icon="{x:Static core:Glyphs.Remove}" Command="{Binding RemovePictureCommand}"
+                                              Visibility="{Binding Page.HasPicture, Converter={StaticResource BoolToVis}}" />
+                                    <MenuItem Header="{Binding Page.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                                              Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Page}" />
+                                    <Separator />
+                                    <MenuItem Header="Delete page" Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeletePageCommand}" CommandParameter="{Binding Page}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <ComboBox x:Name="KindBox" ItemsSource="{Binding PageKinds}" SelectedValuePath="Kind" SelectedValue="{Binding Page.Kind}" DisplayMemberPath="Name"
+                                  HorizontalAlignment="Left" MinWidth="150" ToolTip="What the page is about — its details follow" />
+                    </DockPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,0">
+                        <StackPanel>
+                            <!-- picture, title, summary -->
+                            <DockPanel Margin="0,0,0,14">
+                                <Grid x:Name="PictureSpot" DockPanel.Dock="Left" Width="96" Height="96" Margin="0,0,16,0" VerticalAlignment="Top" AllowDrop="True" Cursor="Hand"
+                                      Background="Transparent" ToolTip="A picture: click to choose one, or drop it here" MouseLeftButtonUp="OnPictureClick">
+                                    <Border CornerRadius="14" Background="{Binding Page.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                                        <TextBlock Text="{Binding Page.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="34" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{Binding Page.Color, Converter={StaticResource PaletteBrush}}" />
+                                    </Border>
+                                    <Border CornerRadius="14" Visibility="{Binding Page.HasPicture, Converter={StaticResource BoolToVis}}">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding Page.Picture, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBox x:Name="PageTitle" Style="{StaticResource InlineTextBox}" Text="{Binding Page.Title, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                                             FontFamily="{StaticResource DisplayFont}" FontSize="23" FontWeight="SemiBold" b:Ui.Placeholder="Name" />
+                                    <TextBox Style="{StaticResource InlineTextBox}" Text="{Binding Page.Summary, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                                             Foreground="{DynamicResource TextMutedBrush}" b:Ui.Placeholder="In a line: who or what it is" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- the kind's details -->
+                            <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" Visibility="{Binding HasFields, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:WorldFieldRow}">
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Style="{StaticResource Caption}" Width="120" VerticalAlignment="Center" />
+                                            <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- relations -->
+                            <TextBlock Text="Relations" Style="{StaticResource FieldLabel}" />
+                            <ItemsControl ItemsSource="{Binding Relations}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:WorldRelationRow}">
+                                        <DockPanel Margin="0,0,0,4">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9" ToolTip="Remove the relation"
+                                                    Command="{Binding DataContext.RemoveRelationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource RowButton}" Padding="8,5" Margin="-8,0,0,0" HorizontalContentAlignment="Left" ToolTip="Open the page at the other end"
+                                                    Command="{Binding DataContext.OpenRelatedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <TextBlock TextWrapping="Wrap">
+                                                    <Run Text="{Binding From.DisplayTitle, Mode=OneWay}" FontWeight="SemiBold" />
+                                                    <Run Text=" " /><Run Text="{Binding Label, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text=" " />
+                                                    <Run Text="{Binding To.DisplayTitle, Mode=OneWay}" FontWeight="SemiBold" />
+                                                </TextBlock>
+                                            </Button>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- a new relation, in the order it reads: (this page) · how · the other page -->
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="How" Style="{StaticResource Caption}" Margin="2,0,0,3" />
+                                <TextBlock Grid.Column="1" Text="The other page" Style="{StaticResource Caption}" Margin="8,0,0,3"
+                                           ToolTip="It reads as a sentence: this page · how · the other page (“Wren · apprentice of · Old Tamsin”)" />
+                                <ComboBox Grid.Row="1" IsEditable="True" ItemsSource="{Binding RelationNames}" Text="{Binding RelationLabel, UpdateSourceTrigger=PropertyChanged}"
+                                          ToolTip="How they relate — pick one or type your own (“apprentice of”, “lives in”…)" />
+                                <ComboBox Grid.Row="1" Grid.Column="1" Margin="6,0,0,0" ItemsSource="{Binding RelationTargets}" SelectedItem="{Binding RelationTarget}"
+                                          DisplayMemberPath="DisplayTitle" ToolTip="The other page" />
+                                <Button Grid.Row="1" Grid.Column="2" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddRelationCommand}" Margin="6,0,0,0" />
+                            </Grid>
+
+                            <!-- what's written, with [[links]] -->
+                            <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
+                            <c:RichTextEditor x:Name="PageEditor" MinHeight="260" ContentText="{Binding Page.Content}" PlainText="{Binding Page.Text}"
+                                              LinkSelf="{Binding Page.Id, StringFormat=page/{0}}" />
+                            <c:Backlinks Kind="page" ItemId="{Binding Page.Id}" ShowEmpty="False" Margin="0,12,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

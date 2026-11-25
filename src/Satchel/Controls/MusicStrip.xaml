@@ -1,0 +1,81 @@
+<UserControl x:Class="Satchel.Controls.MusicStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:core="clr-namespace:Satchel.Core"
+             x:Name="Root" Focusable="False">
+    <!-- 1.5.16: the music player on one line — the song, the main buttons and the volume: in the top bar, and as the slim bar of its own. Its DataContext is the MusicService. -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="Song">
+            <StackPanel Orientation="Horizontal">
+                <c:MusicCover Track="{Binding Current}" Width="40" Height="24" Radius="12" VerticalAlignment="Center" Visibility="{Binding ShowPictures, Converter={StaticResource BoolToVis}}" />
+                <Border Width="26" Height="24" CornerRadius="12" Background="{DynamicResource AccentSubtleBrush}" VerticalAlignment="Center" Visibility="{Binding ShowPictures, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <TextBlock Text="{x:Static core:Glyphs.Music}" FontFamily="{StaticResource IconFont}" FontSize="11.5" Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Margin="8,0,6,0" VerticalAlignment="Center" MaxWidth="180" Width="{Binding TitleWidth, ElementName=Root}"
+                            Visibility="{Binding ShowTitle, ElementName=Root, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <Grid Height="2" Margin="0,2,0,0">
+                        <Border Background="{DynamicResource SegmentBrush}" CornerRadius="1" />
+                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="1" HorizontalAlignment="Left">
+                            <Border.Width>
+                                <MultiBinding Converter="{StaticResource ProgressWidth}">
+                                    <Binding Path="Progress" />
+                                    <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=Grid}" />
+                                </MultiBinding>
+                            </Border.Width>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel Orientation="Horizontal">
+        <Grid x:Name="SongHost">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsLocked, ElementName=Root}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ShowSong, ElementName=Root}" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <!-- a button that opens Music, or (the slim bar) just what it says -->
+            <Button x:Name="OpenPart" Style="{StaticResource RowButton}" Padding="0" Command="{Binding OpenCommand, ElementName=Root}" CommandParameter="Music" ToolTip="{Binding Title}" Cursor="Hand"
+                    ContentTemplate="{StaticResource Song}" Content="{Binding}" Visibility="{Binding OpenCommand, ElementName=Root, Converter={StaticResource HasValueToVis}}" />
+            <ContentPresenter x:Name="SongPart" ContentTemplate="{StaticResource Song}" Content="{Binding}" ToolTip="{Binding Current.TitleTip}"
+                              Visibility="{Binding OpenCommand, ElementName=Root, Converter={StaticResource HasValueToVis}, ConverterParameter=invert}" />
+        </Grid>
+        <!-- locked: nothing of the song -->
+        <StackPanel x:Name="LockedPart" Orientation="Horizontal" Margin="8,0,6,0" Width="{Binding LockedWidth, ElementName=Root}">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsLocked, ElementName=Root}" Value="True" />
+                                <Condition Binding="{Binding ShowSong, ElementName=Root}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="{x:Static core:Glyphs.Lock}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Text="Satchel is locked" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="9,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+        <Button x:Name="PreviousPart" Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="11" Content="&#xE892;" Command="{Binding PreviousCommand}" ToolTip="Previous"
+                Visibility="{Binding ShowPrevious, ElementName=Root, Converter={StaticResource BoolToVis}}" />
+        <Button x:Name="PlayPart" Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="12" Command="{Binding PlayPauseCommand}" ToolTip="Play / pause (Ctrl+Shift+Space)"
+                Content="{Binding IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
+        <Button x:Name="NextPart" Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="11" Content="&#xE893;" Command="{Binding NextCommand}" ToolTip="Next" />
+        <Border Style="{StaticResource VDivider}" Margin="4,7" />
+        <!-- the volume is always in sight: in a narrow window its bar is shorter (and the buttons that are in the panel too step aside) -->
+        <c:VolumeBar x:Name="PillVolume" Width="{Binding VolumeWidth, ElementName=Root}" VerticalAlignment="Center" Margin="0,0,4,0" />
+    </StackPanel>
+</UserControl>

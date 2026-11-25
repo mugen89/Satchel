@@ -210,12 +210,24 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" MinWidth="320" />
+            <!-- The list keeps a readable width on very wide screens (the details sit right next to it); the board uses all of it. -->
+            <ColumnDefinition Width="*" MinWidth="320">
+                <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                        <Setter Property="MaxWidth" Value="1448" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsBoardView}" Value="True">
+                                <Setter Property="MaxWidth" Value="Infinity" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ColumnDefinition.Style>
+            </ColumnDefinition>
             <ColumnDefinition Width="{Binding HasDetail, Converter={StaticResource BoolToGridLength}, ConverterParameter=400|0}" />
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Tasks">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Tasks" Style="{StaticResource PageTitle}" Margin="10,4,0,16" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
@@ -251,7 +263,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Main ===== -->
         <Grid Grid.Column="1" Margin="24,0,24,0">

@@ -29,11 +29,17 @@
                                 <TextBlock x:Name="icon" Text="{TemplateBinding b:Ui.Icon}"
                                            FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center" />
                                 <ContentPresenter x:Name="label" Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center" />
-                                <Border x:Name="badge" Grid.Column="2" MinWidth="20" Height="18" CornerRadius="9" Padding="6,0" VerticalAlignment="Center"
-                                        Background="{DynamicResource AccentBrush}">
-                                    <TextBlock Text="{TemplateBinding b:Ui.Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <!-- a private tab (only in the sidebar while private items are shown) -->
+                                    <TextBlock x:Name="privateMark" Text="{x:Static core:Glyphs.Hide}" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                               Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed"
+                                               ToolTip="Private tab — hidden with your private items" />
+                                    <Border x:Name="badge" MinWidth="20" Height="18" CornerRadius="9" Padding="6,0" VerticalAlignment="Center"
+                                            Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="{TemplateBinding b:Ui.Badge}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </StackPanel>
                                 <Ellipse x:Name="dot" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
                                          Margin="0,7,-3,0" Visibility="Collapsed" />
                             </Grid>
@@ -42,6 +48,9 @@
                             <Trigger Property="b:Ui.Badge" Value="{x:Null}">
                                 <Setter TargetName="badge" Property="Visibility" Value="Collapsed" />
                             </Trigger>
+                            <DataTrigger Binding="{Binding IsPrivate}" Value="True">
+                                <Setter TargetName="privateMark" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
                                     <Condition Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
@@ -74,12 +83,56 @@
                             </Trigger>
                             <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                                 <Setter TargetName="label" Property="Visibility" Value="Hidden" />
+                                <Setter TargetName="privateMark" Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Right-click a tab: make it private, hide it, or open the sidebar settings. -->
+        <ContextMenu x:Key="TabMenu" x:Shared="False">
+            <MenuItem Header="{Binding PrivateMenuText}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{Binding PlacementTarget.Tag.ToggleTabPrivateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding CanBePrivate, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Header="Hide from the sidebar" Icon="{x:Static core:Glyphs.Close}"
+                      Command="{Binding PlacementTarget.Tag.HideTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding CanHide, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Header="Move to group" Icon="{x:Static core:Glyphs.Folder}" ItemsSource="{Binding GroupMoves}"
+                      Visibility="{Binding CanHide, Converter={StaticResource BoolToVis}}">
+                <MenuItem.ItemContainerStyle>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                        <Setter Property="Header" Value="{Binding Title}" />
+                        <Setter Property="Command" Value="{Binding Command}" />
+                        <Setter Property="CommandParameter" Value="{Binding}" />
+                        <Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}" />
+                    </Style>
+                </MenuItem.ItemContainerStyle>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="Private tabs…" Icon="{x:Static core:Glyphs.Lock}"
+                      Command="{Binding PlacementTarget.Tag.OpenPrivacySettingsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Sidebar settings…" Icon="{x:Static core:Glyphs.Settings}"
+                      Command="{Binding PlacementTarget.Tag.OpenSidebarSettingsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+        </ContextMenu>
+
+        <!-- Right-click a group's name: rename it, move it, add or remove a group. -->
+        <ContextMenu x:Key="GroupMenu" x:Shared="False">
+            <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Palette}"
+                      Command="{Binding PlacementTarget.Tag.EditGroupLookCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move up" Icon="{x:Static core:Glyphs.ChevronUp}"
+                      Command="{Binding PlacementTarget.Tag.MoveGroupUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move down" Icon="{x:Static core:Glyphs.ChevronDown}"
+                      Command="{Binding PlacementTarget.Tag.MoveGroupDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="New group below…" Icon="{x:Static core:Glyphs.NewFolder}"
+                      Command="{Binding PlacementTarget.Tag.NewGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Remove group (its tabs join the one above)" Icon="{x:Static core:Glyphs.Delete}"
+                      Command="{Binding PlacementTarget.Tag.RemoveGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Back to the built-in groups" Icon="{x:Static core:Glyphs.Undo}"
+                      Command="{Binding PlacementTarget.Tag.ResetGroupsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+        </ContextMenu>
 
         <!-- Sidebar section header: click to collapse / expand its tabs -->
         <Style x:Key="SectionHeader" TargetType="Button">
@@ -98,6 +151,8 @@
                                 </Border>
                                 <Ellipse x:Name="dot" DockPanel.Dock="Right" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,5,0"
                                          Visibility="Collapsed" />
+                                <TextBlock x:Name="groupIcon" DockPanel.Dock="Left" Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center"
+                                           Margin="0,0,6,0" Foreground="{DynamicResource TextMutedBrush}" Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock x:Name="label" Text="{Binding Title}" Style="{StaticResource Overline}" VerticalAlignment="Center" />
                             </DockPanel>
                             <Border x:Name="line" Height="1" Background="{DynamicResource StrokeBrush}" Margin="12,6,12,0" VerticalAlignment="Center" Visibility="Collapsed" />
@@ -109,6 +164,11 @@
                                 <Setter TargetName="chevron" Property="Opacity" Value="1" />
                                 <Setter TargetName="label" Property="Foreground" Value="{DynamicResource TextBrush}" />
                             </Trigger>
+                            <DataTrigger Binding="{Binding HasColor}" Value="True">
+                                <Setter TargetName="groupIcon" Property="Foreground" Value="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                <Setter TargetName="label" Property="Foreground" Value="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                <Setter TargetName="line" Property="Background" Value="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
                                 <Setter TargetName="chevron" Property="Text" Value="{x:Static core:Glyphs.ChevronRight}" />
                                 <Setter TargetName="chevron" Property="Opacity" Value="1" />
@@ -153,9 +213,10 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ===== Sidebar ===== -->
+        <!-- ===== Sidebar (steps aside while a video is full screen) ===== -->
         <Border x:Name="Sidebar" Width="232" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource StrokeBrush}"
-                BorderThickness="0,0,1,0" ClipToBounds="True">
+                BorderThickness="0,0,1,0" ClipToBounds="True"
+                Visibility="{Binding IsImmersive, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
             <DockPanel Margin="12,0,12,14">
                 <Grid DockPanel.Dock="Top" Height="68">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="5,6,0,0">
@@ -203,16 +264,36 @@
                         </Border>
                         <ItemsControl x:Name="NavList" ItemsSource="{Binding NavRows}" Focusable="False">
                             <ItemsControl.Resources>
+                                <!-- A tab: drag it onto another tab or a group's name to move it there (1.4.5). -->
                                 <DataTemplate DataType="{x:Type vm:NavItem}">
-                                    <RadioButton Style="{StaticResource NavItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" ToolTip="{Binding Tooltip}"
-                                                 b:Ui.Badge="{Binding Badge}" IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                                 Visibility="{Binding IsFoldedAway, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
-                                                 Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                 CommandParameter="{Binding}" />
+                                    <Border x:Name="drop" BorderThickness="0" CornerRadius="{DynamicResource RadiusSmall}" Background="Transparent"
+                                            Visibility="{Binding IsFoldedAway, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                            b:DnD.DragData="{Binding}" b:DnD.Group="navtab"
+                                            b:DnD.DropCommand="{Binding DataContext.DropOnTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <RadioButton Style="{StaticResource NavItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" ToolTip="{Binding Tooltip}"
+                                                     b:Ui.Badge="{Binding Badge}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                     Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                     CommandParameter="{Binding}"
+                                                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource TabMenu}" />
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="drop" Property="b:DnD.IsDragOver" Value="True">
+                                            <Setter TargetName="drop" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                                 <DataTemplate DataType="{x:Type vm:NavSection}">
-                                    <Button Style="{StaticResource SectionHeader}" ToolTip="{Binding Tooltip}"
-                                            Command="{Binding DataContext.ToggleSectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    <Border x:Name="drop" CornerRadius="{DynamicResource RadiusSmall}" Background="Transparent" b:DnD.Group="navtab"
+                                            b:DnD.DropCommand="{Binding DataContext.DropOnGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <Button Style="{StaticResource SectionHeader}" ToolTip="{Binding Tooltip}"
+                                                Command="{Binding DataContext.ToggleSectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource GroupMenu}" />
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="drop" Property="b:DnD.IsDragOver" Value="True">
+                                            <Setter TargetName="drop" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.Resources>
                         </ItemsControl>
@@ -224,19 +305,45 @@
         <!-- ===== Content ===== -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
-                <RowDefinition Height="46" />
+                <RowDefinition Height="{Binding IsImmersive, Converter={StaticResource BoolToGridLength}, ConverterParameter=0|46}" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Top strip (window drag area): back / forward, global search, running timer and music -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="18,6,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+            <!--
+              Top strip (window drag area): back / forward, global search, dashboard shortcuts, running timer and music.
+              A grid, so on a narrow window the search box shrinks instead of sliding under the music pill; the empty column is
+              where the window can be dragged.
+            -->
+            <Grid Grid.Row="0" Margin="18,6,150,0" VerticalAlignment="Center" Visibility="{Binding IsImmersive, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="3*" MinWidth="40" MaxWidth="340" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="16" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                <!-- 1.5.9: fold the open tab's own side panel (Ctrl+Q); its place stays on tabs without one, so nothing shifts -->
+                <Button x:Name="SidePaneButton" Command="{Binding ToggleSidePaneCommand}" ToolTip="{Binding SidePaneTip}" FontSize="13" Margin="0,0,4,0"
+                        Content="{Binding IsSidePaneFolded, Converter={StaticResource BoolToString}, ConverterParameter=&#xE8A0;|&#xE89F;}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSidePane}" Value="False">
+                                    <Setter Property="Visibility" Value="Hidden" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
                 <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Back}" Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
                         ToolTip="Back (Alt+←)" FontSize="12" />
                 <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Forward}" Command="{Binding GoForwardCommand}" IsEnabled="{Binding CanGoForward}"
                         ToolTip="Forward (Alt+→)" FontSize="12" Margin="0,0,6,0" />
             </StackPanel>
-            <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,150,0" WindowChrome.IsHitTestVisibleInChrome="True">
-                <!-- running timer / stopwatch -->
+            <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                <!-- running timer / stopwatch (each pill steps aside while its tab is private and hidden) -->
+                <Grid Visibility="{Binding IsClockHidden, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                 <Button x:Name="TimerPill" Style="{StaticResource GhostButton}" MinHeight="30" Height="30" Padding="10,0" Margin="0,0,8,0" Command="{Binding OpenPageCommand}" CommandParameter="Clock"
                         Visibility="{Binding Timers.HasActive, Converter={StaticResource BoolToVis}}" ToolTip="Clock (Ctrl+T)" FontWeight="Normal">
                     <StackPanel Orientation="Horizontal">
@@ -245,45 +352,111 @@
                         <TextBlock Text="{Binding Timers.PillText}" Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="12.5" />
                     </StackPanel>
                 </Button>
-                <!-- now playing -->
-                <Border x:Name="MusicPill" Height="32" CornerRadius="16" Padding="3,0,4,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
-                        Visibility="{Binding Music.HasTrack, Converter={StaticResource BoolToVis}}">
+                </Grid>
+                <!-- now playing (1.5.15: with the volume; ⌄ opens its settings and what's next, ↗ puts the player into a window of its own) -->
+                <Grid Visibility="{Binding IsMusicHidden, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <Border x:Name="MusicPill" Height="32" CornerRadius="16" Padding="3,0,4,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Music.HasTrack}" Value="True" />
+                                        <Condition Binding="{Binding MusicWindow.IsOpen}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource RowButton}" Padding="0" Command="{Binding OpenPageCommand}" CommandParameter="Music" ToolTip="Open Music" Cursor="Hand">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Width="40" Height="24" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SegmentBrush}" VerticalAlignment="Center">
-                                    <Image Source="{Binding Music.Thumbnail, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
-                                </Border>
-                                <StackPanel Margin="8,0,6,0" VerticalAlignment="Center" MaxWidth="190">
-                                    <TextBlock Text="{Binding Music.Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <Grid Height="2" Margin="0,2,0,0">
-                                        <Border Background="{DynamicResource SegmentBrush}" CornerRadius="1" />
-                                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="1" HorizontalAlignment="Left">
-                                            <Border.Width>
-                                                <MultiBinding Converter="{StaticResource ProgressWidth}">
-                                                    <Binding Path="Music.Progress" />
-                                                    <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=Grid}" />
-                                                </MultiBinding>
-                                            </Border.Width>
-                                        </Border>
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="11" Content="&#xE892;" Command="{Binding Music.PreviousCommand}" ToolTip="Previous" />
-                        <Button Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="12" Command="{Binding Music.PlayPauseCommand}" ToolTip="Play / pause (Ctrl+Shift+Space)"
-                                Content="{Binding Music.IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
-                        <Button Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="11" Content="&#xE893;" Command="{Binding Music.NextCommand}" ToolTip="Next" />
+                        <c:MusicStrip x:Name="PillStrip" DataContext="{Binding Music}"
+                                      OpenCommand="{Binding DataContext.OpenPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                      ShowTitle="{Binding DataContext.IsTopBarCompact, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Not}}"
+                                      ShowPrevious="{Binding DataContext.IsTopBarTight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Not}}">
+                            <c:MusicStrip.Style>
+                                <Style TargetType="c:MusicStrip">
+                                    <Setter Property="VolumeWidth" Value="100" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DataContext.IsTopBarCompact, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                            <Setter Property="VolumeWidth" Value="80" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </c:MusicStrip.Style>
+                        </c:MusicStrip>
+                        <ToggleButton x:Name="MusicMore" Style="{StaticResource ToolToggle}" Width="26" Height="26" FontSize="10" Content="{x:Static core:Glyphs.ChevronDown}" ToolTip="Settings, volume and what's next"
+                                      IsHitTestVisible="{Binding IsOpen, ElementName=MusicPanel, Converter={StaticResource Not}}" />
+                        <Button x:Name="MusicDetach" Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="12" Content="&#xEE49;" Command="{Binding MusicWindow.DetachCommand}"
+                                ToolTip="The player in a window of its own — it stays with you in other tabs and apps"
+                                Visibility="{Binding IsTopBarTight, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                     </StackPanel>
                 </Border>
+                <!-- detached: a button that brings it back -->
+                <Button x:Name="MusicDock" Height="30" MinHeight="30" Padding="10,0" Command="{Binding MusicWindow.AttachCommand}" FontWeight="Normal" ToolTip="The music player is in a window of its own — click to put it back here">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Music.HasTrack}" Value="True" />
+                                        <Condition Binding="{Binding MusicWindow.IsOpen}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{x:Static core:Glyphs.Music}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                        <TextBlock Text="&#xEE47;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+                <Popup x:Name="MusicPanel" PlacementTarget="{Binding ElementName=MusicPill}" Placement="Bottom" VerticalOffset="2" HorizontalOffset="-6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                       IsOpen="{Binding IsChecked, ElementName=MusicMore, Mode=TwoWay}">
+                    <Border Margin="8,2,12,14" Width="372" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" CornerRadius="{DynamicResource Radius}" Effect="{DynamicResource PopupShadow}"
+                            TextElement.Foreground="{DynamicResource TextBrush}" TextElement.FontFamily="{DynamicResource UiFont}">
+                        <Border.LayoutTransform>
+                            <ScaleTransform ScaleX="{Binding Preferences.UiScale}" ScaleY="{Binding Preferences.UiScale}" />
+                        </Border.LayoutTransform>
+                        <StackPanel>
+                            <c:MusicNow x:Name="PanelNow" DataContext="{Binding Music}" Margin="14,14,14,10" />
+                            <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="14,10,14,12">
+                                <c:MusicOptions DataContext="{Binding Music}" />
+                            </Border>
+                            <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="8,8,8,2">
+                                <c:MusicUpNext DataContext="{Binding Music}" MaxHeight="250" />
+                            </Border>
+                            <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="8,6">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Open Music" b:Ui.Icon="{x:Static core:Glyphs.Music}" Command="{Binding OpenPageCommand}" CommandParameter="Music" MinHeight="30" Padding="10,0" Click="OnMusicPanelAction" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                        <TextBlock Text="Own window" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,6,0" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Width="32" Height="30" FontSize="15" Content="&#xEA5F;" Command="{Binding MusicWindow.DetachAsCommand}" CommandParameter="player"
+                                                ToolTip="The player in a window of its own" Click="OnMusicPanelAction" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Width="32" Height="30" FontSize="15" Content="&#xE8F9;" Command="{Binding MusicWindow.DetachAsCommand}" CommandParameter="bar"
+                                                ToolTip="A slim bar: only the main buttons and the volume" Click="OnMusicPanelAction" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Width="32" Height="30" FontSize="15" Content="&#xE7F5;" Command="{Binding MusicWindow.DetachAsCommand}" CommandParameter="pocket"
+                                                ToolTip="A pocket player with a click wheel" Click="OnMusicPanelAction" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                </Grid>
                 <!-- podcast episode -->
+                <Grid Visibility="{Binding IsFeedsHidden, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                 <Border Height="32" CornerRadius="16" Padding="10,0,4,0" Margin="8,0,0,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
                         Visibility="{Binding Podcast.HasEpisode, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource RowButton}" Padding="0" Command="{Binding OpenPageCommand}" CommandParameter="Feeds" ToolTip="Open Feeds" Cursor="Hand">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{x:Static core:Glyphs.Feed}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" />
-                                <StackPanel Margin="8,0,6,0" VerticalAlignment="Center" MaxWidth="170">
+                                <StackPanel Margin="8,0,6,0" VerticalAlignment="Center" MaxWidth="170"
+                                            Visibility="{Binding IsTopBarCompact, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                     <TextBlock Text="{Binding Podcast.Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <Grid Height="2" Margin="0,2,0,0">
                                         <Border Background="{DynamicResource SegmentBrush}" CornerRadius="1" />
@@ -304,25 +477,32 @@
                         <Button Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="10" Content="{x:Static core:Glyphs.Close}" Command="{Binding Podcast.StopCommand}" ToolTip="Stop the episode" />
                     </StackPanel>
                 </Border>
+                </Grid>
             </StackPanel>
 
-            <Button Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="84,6,0,0" Width="340" Height="32" MinHeight="0"
+            <Button Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32" MinHeight="0"
                     Padding="12,0" HorizontalContentAlignment="Stretch" Command="{Binding OpenPaletteCommand}" FontWeight="Normal"
                     WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Search everything (Ctrl+K)">
-                <Grid>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{x:Static core:Glyphs.Search}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextFaintBrush}" />
-                        <TextBlock Text="Search or jump to…" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFaintBrush}" />
-                    </StackPanel>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="5" Padding="6,1">
+                <DockPanel>
+                    <Border x:Name="SearchKeys" DockPanel.Dock="Right" VerticalAlignment="Center" Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="5" Padding="6,1"
+                            Margin="8,0,0,0" Visibility="{Binding IsTopBarCompact, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                         <TextBlock Text="Ctrl K" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
                     </Border>
-                </Grid>
+                    <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Search}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFaintBrush}" />
+                    <TextBlock Text="Search or jump to…" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFaintBrush}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
             </Button>
 
-            <!-- Dashboard profiles with an icon: one-click shortcuts (Alt+1…9 switches between all profiles) -->
-            <ItemsControl Grid.Row="0" ItemsSource="{Binding DashboardShortcuts}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="434,6,0,0"
+            <!-- 1.5.0: refresh every tab (F5); dashboard profiles with an icon: one-click shortcuts (Alt+1…9 switches between all profiles) -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0">
+            <Grid WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Style="{StaticResource IconButtonSmall}" Width="32" Height="32" FontSize="13" Content="{x:Static core:Glyphs.Refresh}" Command="{Binding RefreshAllCommand}"
+                        WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Refresh every tab — and check mail, videos and feeds now (F5)"
+                        Visibility="{Binding IsRefreshingAll, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <c:Spinner Width="16" Height="16" Visibility="{Binding IsRefreshingAll, Converter={StaticResource BoolToVis}}" ToolTip="Refreshing every tab…" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding DashboardShortcuts}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0"
                           Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -343,6 +523,8 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
+            </Grid>
 
             <c:PageHost Grid.Row="1" Page="{Binding CurrentPage}" />
         </Grid>

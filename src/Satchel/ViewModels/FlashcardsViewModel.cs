@@ -13,6 +13,9 @@ using Satchel.Services;
 
 namespace Satchel.ViewModels;
 
+/// <summary>Opens Flashcards studying one deck (1.5.1: the dashboard widget's Study button).</summary>
+public sealed record FlashcardsStudy(int DeckId);
+
 /// <summary>Flashcards: decks of question/answer cards studied with spaced repetition.</summary>
 public sealed partial class FlashcardsViewModel : PageViewModel, IDisposable
 {
@@ -111,6 +114,11 @@ public sealed partial class FlashcardsViewModel : PageViewModel, IDisposable
     {
         await LoadAsync();
         if (parameter is "study" && SelectedDeck != null) StartStudy();
+        else if (parameter is FlashcardsStudy study && Decks.FirstOrDefault(d => d.Id == study.DeckId) is { } studyDeck)
+        {
+            SelectedDeck = studyDeck;
+            StartStudy();
+        }
         else if (parameter is ItemRef r && Decks.FirstOrDefault(d => d.Id == r.ParentId) is { } deck)
         {
             SelectedDeck = deck;

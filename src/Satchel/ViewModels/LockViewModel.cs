@@ -22,14 +22,18 @@ public sealed partial class LockViewModel : ObservableObject
     private readonly SessionService _session;
     private readonly SeedService _seed;
     private readonly ToastService _toasts;
+    private readonly DialogService _dialogs;
     private int _failedAttempts;
 
-    public LockViewModel(SessionService session, SeedService seed, ToastService toasts)
+    public LockViewModel(SessionService session, SeedService seed, ToastService toasts, DialogService dialogs)
     {
         _session = session;
         _seed = seed;
         _toasts = toasts;
+        _dialogs = dialogs;
         _mode = session.IsSetUp ? LockMode.Unlock : LockMode.Setup;
+        // 1.5.13: the folder picked last time wasn't there — the usual one opened (said once, on the first sign-in window)
+        _dataProblem = DataFolders.TakeProblem();
     }
 
     public string AppName => AppInfo.Name;
@@ -37,6 +41,24 @@ public sealed partial class LockViewModel : ObservableObject
     public string Version => $"v{AppInfo.Version}";
     public string DataLocation => AppPaths.DataDirectory;
     public string DriveText => AppPaths.DriveLabel;
+
+    // ----- 1.5.13: data folders as profiles (the gear) -----
+
+    /// <summary>"Work" — the data folder open, when it isn't the usual one.</summary>
+    public string DataFolderName => DataFolders.CurrentName;
+    public bool IsOtherDataFolder => !DataFolders.IsDefault;
+    public string DataFolderTip => (DataFolders.IsDefault ? "The usual data folder" : $"“{DataFolders.CurrentName}”") + $"\n{AppPaths.DataDirectory}\nThe gear opens another one";
+
+    /// <summary>Why the folder picked last time didn't open (null: nothing to say).</summary>
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(HasDataProblem))] private string? _dataProblem;
+    public bool HasDataProblem => DataProblem != null;
+
+    /// <summary>The gear: which data folder Satchel opens — the usual one, another (a profile), a new one.</summary>
+    [RelayCommand]
+    private Task OpenDataFolders() => _dialogs.ShowAsync(new Dialogs.DataFolderDialogViewModel(_dialogs));
+
+    [RelayCommand]
+    private void DismissDataProblem() => DataProblem = null;
     public string? PasswordHint => _session.Hint;
     public bool HasHint => !string.IsNullOrWhiteSpace(PasswordHint);
     public string Greeting => Format.Greeting();
@@ -59,7 +81,11 @@ public sealed partial class LockViewModel : ObservableObject
         Error = null;
         Password = "";
         Confirm = "";
+        OnPropertyChanged(nameof(ShowDataFolderGear));
     }
+
+    /// <summary>1.5.13: the gear is there while signing in or making a vault (not while a new vault's recovery key is shown).</summary>
+    public bool ShowDataFolderGear => Mode is LockMode.Unlock or LockMode.Setup;
 
     partial void OnPasswordChanged(string value) => Error = null;
 

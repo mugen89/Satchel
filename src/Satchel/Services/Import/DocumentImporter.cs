@@ -20,8 +20,10 @@ public static class DocumentImporter
     public static readonly string[] MarkdownExtensions = [".md", ".markdown", ".mdown", ".mkd"];
     public static readonly string[] TextExtensions = [".txt", ".text", ".log"];
     public static readonly string[] WordExtensions = [".docx", ".docm", ".dotx", ".doc", ".dot", ".rtf"];
+    /// <summary>1.5.8: e-books (read as Markdown) and PDFs (kept as they are, shown by the PDF viewer).</summary>
+    public static readonly string[] BookExtensions = [".epub", ".pdf"];
 
-    public static IEnumerable<string> Extensions => MarkdownExtensions.Concat(TextExtensions).Concat(WordExtensions).Concat(SpreadsheetIO.Extensions);
+    public static IEnumerable<string> Extensions => MarkdownExtensions.Concat(TextExtensions).Concat(WordExtensions).Concat(BookExtensions).Concat(SpreadsheetIO.Extensions);
 
     /// <summary>For open-file dialogs.</summary>
     public const string DialogFilter =
@@ -39,10 +41,18 @@ public static class DocumentImporter
         var info = new FileInfo(path);
         if (!info.Exists) throw new InvalidDataException("The file isn't there any more.");
         if (info.Length > MaxFileSize) throw new InvalidDataException("This file is too big to bring into the Library (over 200 MB).");
-        var bytes = File.ReadAllBytes(path);
-        var ext = info.Extension.ToLowerInvariant();
-        var fileName = info.Name;
-        var fallbackTitle = Path.GetFileNameWithoutExtension(path).Replace('_', ' ').Replace('-', ' ').Trim();
+        return Import(File.ReadAllBytes(path), info.Name, Path.GetDirectoryName(path) ?? "");
+    }
+
+    /// <summary>
+    /// Converts a file that's already in memory (the File vault's previews). <paramref name="folder"/> is where a Markdown
+    /// file's pictures are looked for; null = nowhere.
+    /// </summary>
+    public static ImportedDocument Import(byte[] bytes, string fileName, string? folder = null)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        var path = fileName;
+        var fallbackTitle = Path.GetFileNameWithoutExtension(fileName).Replace('_', ' ').Replace('-', ' ').Trim();
         if (fallbackTitle.Length == 0) fallbackTitle = "Untitled document";
 
         // Spreadsheets first: .xlsx and .docx are both zip files, so the extension decides between them.
@@ -54,9 +64,18 @@ public static class DocumentImporter
             return new ImportedDocument(fallbackTitle, md, [], fileName, "spreadsheet", notes);
         }
 
+        // 1.5.8: a PDF comes in whole (the viewer shows it); an e-book becomes Markdown
+        if (PdfFile.IsPdf(bytes))
+            return new ImportedDocument(PdfFile.Title(bytes) ?? fallbackTitle, "", [new DocImage(PdfFile.AssetName, bytes)], fileName, "pdf", []);
+
         ConvertedDoc converted;
         string kind;
-        if (bytes.Length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && WordExtensions.Contains(ext))
+        if (EpubConverter.IsEpub(bytes))
+        {
+            converted = EpubConverter.Convert(bytes);
+            kind = "epub";
+        }
+        else if (bytes.Length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && WordExtensions.Contains(ext))
         {
             converted = DocxConverter.Convert(bytes);
             kind = "word";
@@ -76,7 +95,7 @@ public static class DocumentImporter
         else if (MarkdownExtensions.Contains(ext))
         {
             var text = TextFiles.Decode(bytes);
-            return new ImportedDocument(LibraryTitle(text, fallbackTitle), text.Replace("\r\n", "\n"), LocalImages(text, Path.GetDirectoryName(path) ?? ""), fileName, "markdown", []);
+            return new ImportedDocument(LibraryTitle(text, fallbackTitle), text.Replace("\r\n", "\n"), folder == null ? [] : LocalImages(text, folder), fileName, "markdown", []);
         }
         else if (TextExtensions.Contains(ext) || IsMostlyText(bytes))
         {

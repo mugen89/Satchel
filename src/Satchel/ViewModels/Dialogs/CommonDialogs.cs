@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Satchel.Core;
 using Satchel.Services;
@@ -24,14 +24,22 @@ public sealed partial class ConfirmDialogViewModel : DialogViewModel
     public string Glyph => IsDanger ? Glyphs.Warning : Glyphs.Info;
     public override double DialogWidth => 420;
 
+    /// <summary>1.5.15: "Don't ask again in Videos" — a tick for windows that can be turned off; null = there's none.</summary>
+    public string? DontAskText { get; init; }
+    public bool HasDontAsk => !string.IsNullOrEmpty(DontAskText);
+    [ObservableProperty] private bool _dontAsk;
+
     [RelayCommand]
     private void Confirm() => Close(true);
 }
 
 public sealed partial class PromptDialogViewModel : DialogViewModel
 {
-    public PromptDialogViewModel(string title, string? message, string initial, string placeholder, string confirmText)
+    private readonly bool _allowEmpty;
+
+    public PromptDialogViewModel(string title, string? message, string initial, string placeholder, string confirmText, bool allowEmpty = false)
     {
+        _allowEmpty = allowEmpty;
         Title = title;
         Message = message;
         Placeholder = placeholder;
@@ -50,7 +58,7 @@ public sealed partial class PromptDialogViewModel : DialogViewModel
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private string _value;
 
-    private bool CanConfirm => !string.IsNullOrWhiteSpace(Value);
+    private bool CanConfirm => _allowEmpty || !string.IsNullOrWhiteSpace(Value);
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private void Confirm() => Close(Value.Trim());

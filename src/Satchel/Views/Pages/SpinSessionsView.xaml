@@ -1,0 +1,74 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinSessionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <!-- Spin & Go → Sessions (1.4.9): games close together, newest first; logging by hand. -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="SessionRow" DataType="{x:Type vm:SpinSessionRow}">
+            <Grid x:Name="row" Background="Transparent">
+                <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open: every game of the session"
+                        Command="{Binding DataContext.OpenSessionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Margin="0,0,12,0" VerticalAlignment="Center"
+                                Background="{Binding Source=orange, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                            <TextBlock Text="{x:Static core:Glyphs.Lightning}" FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" />
+                        </Border>
+                        <StackPanel DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center" MinWidth="96">
+                            <TextBlock x:Name="amount" Text="{Binding AmountText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding DayText}" Style="{StaticResource Caption}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button x:Name="delete" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" ToolTip="Delete the session and its games" Opacity="0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-14,0"
+                        Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsUp}" Value="True">
+                    <Setter TargetName="amount" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                    <Setter TargetName="amount" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMouseOver, ElementName=row}" Value="True" />
+                        <Condition Binding="{Binding IsRunning}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="delete" Property="Opacity" Value="1" />
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,18" />
+        <Border Style="{StaticResource GambleCard}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Log a past session" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogPastCommand}" Margin="0,0,8,0" ToolTip="Game by game, after you played" />
+                        <Button Content="Start a session" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding StartCommand}" ToolTip="Log each game by hand as it ends (keys 1–8)" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Sessions" Style="{StaticResource Subtitle}" />
+                        <TextBlock Text="Games close together make a session (the files' games by themselves). Open one for every game in it." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock Text="No sessions in this view." Style="{StaticResource Muted}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource SessionRow}" Focusable="False" />
+                <Button Style="{StaticResource LinkButton}" Content="Show all" Command="{Binding ShowAllCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                        Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

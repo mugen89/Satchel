@@ -35,12 +35,16 @@ public partial class LibraryView : UserControl
                 _vm.RenderRequested -= OnRenderRequested;
                 _vm.FindRequested -= OnFindRequested;
                 _vm.PropertyChanged -= OnVmChanged;
+                _vm.HighlightsChanged -= OnHighlightsChanged;
+                _vm.HighlightJumpRequested -= JumpTo;
             }
             _vm = e.NewValue as LibraryViewModel;
             if (_vm == null) return;
             _vm.RenderRequested += OnRenderRequested;
             _vm.FindRequested += OnFindRequested;
             _vm.PropertyChanged += OnVmChanged;
+            _vm.HighlightsChanged += OnHighlightsChanged;
+            _vm.HighlightJumpRequested += JumpTo;
             DropZone.Title = _vm.DropTitle;
             Render(restore: true);
             UpdateLayoutMode();
@@ -55,6 +59,10 @@ public partial class LibraryView : UserControl
             ProgressFill.Width = ProgressTrack.ActualWidth * p;
         };
         Reader.Loaded += (_, _) => HookScroll();
+        // 1.5.8: words selected in the reader → the highlight bar (after the selection settles)
+        Reader.AddHandler(UIElement.MouseLeftButtonUpEvent, new MouseButtonEventHandler((_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, UpdateSelectionBar)), true);
+        Reader.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler((_, _) => UpdateSelectionBar()), true);
+        Unloaded += (_, _) => { PdfView.Clear(); _pdfFor = 0; };
         Loaded += (_, _) => { HookScroll(); UpdateLayoutMode(); };
         ThemeState.Instance.PropertyChanged += OnThemeChanged;
         Unloaded += (_, _) => ThemeState.Instance.PropertyChanged -= OnThemeChanged;
@@ -243,16 +251,47 @@ public partial class LibraryView : UserControl
     private void RenderCore(bool restore)
     {
 #endif
+        SelectionBar.Visibility = Visibility.Collapsed;
         if (_vm?.SelectedDoc is not { } doc)
         {
             Reader.Document = null;
             Pager.Document = null;
+            HidePdf();
             return;
         }
+        // 1.5.8: a PDF shows in the built-in viewer (opened once per document)
+        if (doc.IsPdf)
+        {
+            Reader.Document = null;
+            Pager.Document = null;
+            Reader.Visibility = Visibility.Collapsed;
+            Pager.Visibility = Visibility.Collapsed;
+            PdfView.Visibility = Visibility.Visible;
+            _vm.SetToc([]);
+            UpdateLayoutMode();
+            if (_pdfFor != doc.Id && _vm.PdfBytes is { } pdf)
+            {
+                _pdfFor = doc.Id;
+                PdfView.ShowFile(pdf, "application/pdf", Services.Import.PdfFile.AssetName);
+            }
+            return;
+        }
+        HidePdf();
         var style = BuildStyle();
         Paper.Background = style.Background;
         var markdown = _vm.IsEditing ? _vm.EditText : doc.Markdown;
-        var flow = MarkdownRenderer.Render(markdown, style, _vm.ResolveImage, url => UiCommands.OpenUrl.Execute(url), out var toc);
+        // 1.5.5: [[Title]] links to the note, project, book, board or document of that title (read the titles once, then again)
+        if (markdown.Contains("[[", StringComparison.Ordinal) && App.Services.GetService(typeof(LinkService)) is LinkService links)
+        {
+            if (links.CachedItems is { } items) markdown = LinkService.ResolveWikiLinks(markdown, items);
+            else if (!_titlesLoading)
+            {
+                _titlesLoading = true;
+                _ = links.ItemsAsync().ContinueWith(_ => Dispatcher.BeginInvoke(() => { _titlesLoading = false; Render(true); }), TaskScheduler.Default);
+            }
+        }
+        var flow = MarkdownRenderer.Render(markdown, style, _vm.ResolveImage, OpenReaderLink, out var toc);
+        PaintHighlights(flow, style.IsDark);
         if (_vm.Settings.ReaderLayout == "pages" && !_vm.IsEditing)
         {
             // Page view: pages on a slightly darker "desk".
@@ -346,6 +385,103 @@ public partial class LibraryView : UserControl
         var desk = style.IsDark ? Core.ColorUtil.Darken(paper, 0.35) : Core.ColorUtil.Darken(paper, 0.07);
         return new SolidColorBrush(desk);
     }
+
+    // ----- 1.5.8: PDFs, highlights -----
+
+    private int _pdfFor;
+    private readonly Dictionary<Models.DocHighlight, TextPointer> _highlightAt = [];
+
+    private void HidePdf()
+    {
+        if (PdfView.Visibility != Visibility.Visible) return;
+        PdfView.Visibility = Visibility.Collapsed;
+        PdfView.Clear();
+        _pdfFor = 0;
+    }
+
+    /// <summary>Each highlight's words get its colour (found by their words, near where they were).</summary>
+    private void PaintHighlights(FlowDocument flow, bool dark)
+    {
+        _highlightAt.Clear();
+        if (_vm == null || _vm.Highlights.Count == 0) return;
+        var map = new HighlightText(flow);
+        // every place first, then the colours: colouring splits runs, and the places must be read before that
+        var places = new List<(Models.DocHighlight H, TextPointer Start, TextPointer End)>();
+        foreach (var h in _vm.Highlights.Where(h => !h.IsPageNote))
+        {
+            int at = map.Find(h);
+            h.IsLost = at < 0;
+            if (at < 0 || map.PointerAt(at) is not { } start || map.PointerAt(at + h.Quote.Length) is not { } end) continue;
+            places.Add((h, start, end));
+        }
+        foreach (var (h, start, end) in places)
+        {
+            var c = Core.Palettes.TagColor(h.Color, dark);
+            var brush = new SolidColorBrush(Color.FromArgb(dark ? (byte)96 : (byte)110, c.R, c.G, c.B));
+            brush.Freeze();
+            new TextRange(start, end).ApplyPropertyValue(TextElement.BackgroundProperty, brush);
+            _highlightAt[h] = start;
+        }
+    }
+
+    private void OnHighlightsChanged() => Render(restore: false);
+
+    private void UpdateSelectionBar()
+    {
+        var selection = Reader.Selection;
+        bool show = _vm?.SelectedDoc is { IsText: true } && !_vm.IsEditing && Reader.Visibility == Visibility.Visible
+                    && selection is { IsEmpty: false } && selection.Text.Trim().Length > 0;
+        SelectionBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnHighlightColor(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if ((sender as FrameworkElement)?.Tag is string color) await HighlightSelectionAsync(color);
+    }
+
+    private async void OnHighlightWithNote(object sender, RoutedEventArgs e)
+    {
+        if (await HighlightSelectionAsync("amber") is not { } h) return;
+        // the caret in its note, once the list has it
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+        if (NotesList.ItemContainerGenerator.ContainerFromItem(h) is FrameworkElement row && FindChild<TextBox>(row) is { } box)
+        {
+            box.BringIntoView();
+            box.Focus();
+        }
+    }
+
+    /// <summary>The words selected in the reader become a highlight (the tests call this too).</summary>
+    public async Task<Models.DocHighlight?> HighlightSelectionAsync(string color)
+    {
+        if (_vm == null || Reader.Document is not { } flow || Reader.Selection is not { IsEmpty: false } selection) return null;
+        if (new HighlightText(flow).Describe(selection.Start, selection.End) is not { } d) return null;
+        SelectionBar.Visibility = Visibility.Collapsed;
+        return await _vm.AddHighlightAsync(d.Quote, d.Before, d.Offset, color);
+    }
+
+    /// <summary>Shows a highlight (or a PDF's page).</summary>
+    private void JumpTo(Models.DocHighlight h)
+    {
+        if (_vm?.SelectedDoc is { IsPdf: true } && _vm.PdfBytes is { } pdf)
+        {
+            PdfView.ShowFile(pdf, "application/pdf", Services.Import.PdfFile.AssetName, fragment: $"#page={Math.Max(1, h.Page)}");
+            return;
+        }
+        if (!_highlightAt.TryGetValue(h, out var at)) return;
+        if (Pager.Visibility == Visibility.Visible)
+        {
+            Pager.ShowContent(at);
+            return;
+        }
+        var rect = at.GetCharacterRect(LogicalDirection.Forward);
+        if (_scroll != null && !rect.IsEmpty) _scroll.ScrollToVerticalOffset(Math.Max(0, _scroll.VerticalOffset + rect.Top - 80));
+        else at.Paragraph?.BringIntoView();
+    }
+
+    /// <summary>Where a highlight starts in the shown document (tests).</summary>
+    public TextPointer? HighlightStart(Models.DocHighlight h) => _highlightAt.GetValueOrDefault(h);
 
     private void OnTocClick(object sender, RoutedEventArgs e)
     {
@@ -461,6 +597,15 @@ public partial class LibraryView : UserControl
     // ----- options, print, drop -----
 
     private void OnStyleMenu(object sender, RoutedEventArgs e) => StylePopup.IsOpen = true;
+
+    private bool _titlesLoading;
+
+    /// <summary>A link in the reader: Satchel's own opens its item here, a web link opens in the browser (1.5.5).</summary>
+    private static void OpenReaderLink(string url)
+    {
+        if (url.StartsWith(LinkService.Scheme, StringComparison.OrdinalIgnoreCase)) (App.Services.GetService(typeof(LinkService)) as LinkService)?.Open(url);
+        else UiCommands.OpenUrl.Execute(url);
+    }
 
     private void OnPrint(object sender, RoutedEventArgs e)
     {

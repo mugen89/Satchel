@@ -1,0 +1,429 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:m="clr-namespace:Satchel.Models"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <Style x:Key="StockDialogTitle" TargetType="TextBlock" BasedOn="{StaticResource Title}">
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- a search result: badge, ticker and name, what it is -->
+    <DataTemplate x:Key="SearchHitTemplate" DataType="{x:Type dvm:SearchHit}">
+        <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch"
+                Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+            <DockPanel>
+                <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Margin="0,0,12,0" Background="{DynamicResource AccentSubtleBrush}">
+                    <TextBlock Text="{Binding Initials}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                </Border>
+                <TextBlock DockPanel.Dock="Right" Text="on your watchlist" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0"
+                           Visibility="{Binding Have, Converter={StaticResource BoolToVis}}" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Symbol, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </DockPanel>
+        </Button>
+    </DataTemplate>
+
+    <!-- ===== Find a stock ===== -->
+    <DataTemplate DataType="{x:Type dvm:StockSearchDialogViewModel}">
+        <DockPanel MaxHeight="620">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource StockDialogTitle}" />
+                <TextBlock Text="A company or a fund: its name, or its ticker." Style="{StaticResource Caption}" Margin="0,2,0,10" />
+                <Grid>
+                    <TextBox Style="{StaticResource SearchBox}" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" b:Ui.FocusOnLoad="True"
+                             b:Ui.Placeholder="Apple, Vanguard All-World, ASML, VWCE.DE…" b:Ui.EnterCommand="{Binding AcceptCommand}" />
+                    <TextBlock Text="searching…" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"
+                               Visibility="{Binding IsSearching, Converter={StaticResource BoolToVis}}" />
+                </Grid>
+                <Button Style="{StaticResource LinkButton}" Content="{Binding UseTypedText}" Command="{Binding UseTypedCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                        Visibility="{Binding CanUseTyped, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding Message}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Message, Converter={StaticResource HasValueToVis}}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,-14,0" Padding="0,0,14,0" Focusable="False">
+                <StackPanel>
+                    <!-- empty box: a few broad funds -->
+                    <StackPanel Visibility="{Binding ShowExamples, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,6"
+                                   Text="Index funds (ETFs) hold hundreds or thousands of companies in one buy — the usual first step. In the EU you can buy UCITS funds like these (US-listed ones such as SPY usually aren't sold to you). Examples to look at, not advice:" />
+                        <ItemsControl ItemsSource="{Binding Examples}" ItemTemplate="{StaticResource SearchHitTemplate}" Focusable="False" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Results}" ItemTemplate="{StaticResource SearchHitTemplate}" Focusable="False" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== A trade ===== -->
+    <DataTemplate DataType="{x:Type dvm:TradeDialogViewModel}">
+        <DockPanel MaxHeight="760">
+            <StackPanel DockPanel.Dock="Top">
+                <DockPanel>
+                    <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Portfolios}" SelectedItem="{Binding Portfolio}" MinWidth="170" MinHeight="32" VerticalAlignment="Center"
+                              Visibility="{Binding HasPortfolioChoice, Converter={StaticResource BoolToVis}}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:StockPortfolio}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource StockDialogTitle}" VerticalAlignment="Center" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False" Margin="0,10,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" Margin="0,0,6,6" MinHeight="28" Padding="11,0"
+                                         Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <RadioButton.IsChecked>
+                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                        <Binding Path="Value" />
+                                        <Binding Path="DataContext.Kind" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </RadioButton.IsChecked>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+                <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        Visibility="{Binding IsEdit, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="92" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,12,0,0"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding MoneyNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0"
+                       Visibility="{Binding MoneyNote, Converter={StaticResource HasValueToVis}}" />
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-14,0" Padding="0,0,14,0" Focusable="False">
+                <StackPanel>
+                    <!-- the stock -->
+                    <StackPanel Visibility="{Binding HasStock, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Stock or fund" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Find…" b:Ui.Icon="{x:Static core:Glyphs.Search}" Command="{Binding FindCommand}" Margin="8,0,0,0"
+                                    ToolTip="One that isn't in the list" />
+                            <ComboBox ItemsSource="{Binding StockChoices}" SelectedItem="{Binding PickedStock}" MinHeight="34" IsEnabled="{Binding IsFinding, Converter={StaticResource Not}}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:Stock}">
+                                        <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Symbol, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding DisplayName, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </DockPanel>
+                        <TextBlock Text="{Binding HeldText}" Style="{StaticResource Caption}" Margin="0,6,0,0" Visibility="{Binding HeldText, Converter={StaticResource HasValueToVis}}" />
+                    </StackPanel>
+
+                    <!-- shares, price, fee, rate -->
+                    <Grid Visibility="{Binding HasShares, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{Binding SharesLabel}" Style="{StaticResource FieldLabel}" TextWrapping="Wrap" />
+                            <TextBox Text="{Binding SharesText, UpdateSourceTrigger=PropertyChanged}" FontSize="17" FontWeight="SemiBold" MinHeight="38" b:Ui.SelectAllOnFocus="True"
+                                     b:Ui.EnterCommand="{Binding SaveCommand}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Day" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding Date}" AllowClear="False" KeepTime="False" MinHeight="38" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Visibility="{Binding HasPrice, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding PriceLabel}" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.SelectAllOnFocus="True" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Broker's fee (" /><Run Text="{Binding CurrencySymbol, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                                <TextBox Text="{Binding FeeText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="0" b:Ui.SelectAllOnFocus="True" />
+                            </StackPanel>
+                        </Grid>
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Last price" Command="{Binding UseLastPriceCommand}" />
+                            <TextBlock Text="{Binding PriceHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <StackPanel Visibility="{Binding IsForeign, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Exchange rate: 1 " /><Run Text="{Binding StockCurrency, Mode=OneWay}" /><Run Text=" in " /><Run Text="{Binding Currency, Mode=OneWay}" /></TextBlock>
+                            <TextBox Text="{Binding FxText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.SelectAllOnFocus="True" />
+                            <TextBlock Text="{Binding FxHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding HasShares, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <TextBlock Text="Day" Style="{StaticResource FieldLabel}" />
+                        <c:DateBox SelectedDate="{Binding Date}" AllowClear="False" KeepTime="False" MinHeight="34" />
+                    </StackPanel>
+
+                    <!-- the money -->
+                    <StackPanel Visibility="{Binding HasTotal, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding TotalLabel}" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding TotalText, UpdateSourceTrigger=PropertyChanged}" FontSize="17" FontWeight="SemiBold" MinHeight="38" b:Ui.SelectAllOnFocus="True"
+                                 b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding DividendHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding DividendHint, Converter={StaticResource HasValueToVis}}" />
+                    <TextBlock Text="{Binding SplitHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding SplitHint, Converter={StaticResource HasValueToVis}}" />
+                    <StackPanel Visibility="{Binding HasAccountPick, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding AccountLabel}" Style="{StaticResource FieldLabel}" />
+                        <ComboBox ItemsSource="{Binding Accounts}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding AccountId}" MinHeight="34" />
+                    </StackPanel>
+
+                    <!-- what it means -->
+                    <Border Margin="0,12,0,0" Padding="12,10" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding CashText}" Style="{StaticResource Caption}" />
+                            <TextBlock x:Name="impact" Text="{Binding ImpactText}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ImpactText, Converter={StaticResource HasValueToVis}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOverLimit}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding ResultText}" FontWeight="SemiBold" Margin="0,4,0,0" Visibility="{Binding ResultText, Converter={StaticResource HasValueToVis}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ResultUp}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ResultDown}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <StackPanel Visibility="{Binding NeedsTopUp, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
+                                <TextBlock Text="{Binding TopUpText}" TextWrapping="Wrap" />
+                                <ComboBox ItemsSource="{Binding Accounts}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding TopUpAccountId}" MinHeight="32" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- your rules, before a real buy -->
+                    <StackPanel Visibility="{Binding ShowChecklist, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
+                        <TextBlock Text="Your rules — tick each one" Style="{StaticResource FieldLabel}" />
+                        <ItemsControl ItemsSource="{Binding Rules}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type dvm:RuleCheck}">
+                                    <CheckBox IsChecked="{Binding IsChecked}" Margin="0,3">
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <TextBlock Text="Why" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource MultilineTextBox}" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="58" b:Ui.Placeholder="{Binding NotePlaceholder}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== A portfolio ===== -->
+    <DataTemplate DataType="{x:Type dvm:PortfolioDialogViewModel}">
+        <StackPanel>
+            <DockPanel>
+                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentHost}" VerticalAlignment="Center" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" Content="Real money" GroupName="portfolioKind" IsChecked="{Binding IsReal, Mode=OneWay}"
+                                     Command="{Binding SetPracticeCommand}" CommandParameter="real" />
+                        <RadioButton Style="{StaticResource Segment}" Content="Practice" GroupName="portfolioKind" IsChecked="{Binding IsPractice, Mode=OneWay}"
+                                     Command="{Binding SetPracticeCommand}" CommandParameter="practice" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource StockDialogTitle}" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Text="{Binding Hint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="Your broker's name — Trading 212, XTB, Revolut, IBKR…"
+                     b:Ui.EnterCommand="{Binding SaveCommand}" />
+            <StackPanel Visibility="{Binding IsPractice, Converter={StaticResource BoolToVis}}">
+                <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Play money to start with (" /><Run Text="{Binding CurrencySymbol, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                <TextBox Text="{Binding StartingCashText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                <TextBlock Text="Pick about what you'd really invest, so the numbers feel real." Style="{StaticResource Caption}" Margin="0,4,0,0" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsReal, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="In Money" Style="{StaticResource FieldLabel}" />
+                <ComboBox ItemsSource="{Binding AccountChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding AccountChoice}" MinHeight="34" />
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="Its account in Money holds the cash plus what the shares cost; Money's net worth adds what they're worth today. Shares you already have: add them as buys, with the money from “Outside Satchel”." />
+            </StackPanel>
+            <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+            <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Margin="0,0,4,4" ToolTip="{Binding Name}"
+                                Command="{Binding DataContext.PickColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                            <Grid>
+                                <Ellipse x:Name="ring" Width="26" Height="26" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                <Ellipse Width="18" Height="18" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                            </Grid>
+                        </Button>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource AllEqual}">
+                                        <Binding Path="Key" />
+                                        <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter TargetName="ring" Property="Opacity" Value="1" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Optional" />
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <DockPanel Margin="0,22,0,0">
+                <StackPanel Orientation="Horizontal" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}" />
+                    <Button Style="{StaticResource GhostButton}" Content="{Binding ArchiveText}" b:Ui.Icon="{x:Static core:Glyphs.Archive}" Command="{Binding ArchiveCommand}" Margin="6,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="92" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ===== A stock's notes, target, alerts, date ===== -->
+    <DataTemplate DataType="{x:Type dvm:StockEditDialogViewModel}">
+        <StackPanel>
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding PriceHint}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Symbol}" Style="{StaticResource StockDialogTitle}" />
+            </DockPanel>
+            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+            <TextBlock Text="Your notes" Style="{StaticResource FieldLabel}" />
+            <TextBox Style="{StaticResource MultilineTextBox}" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" b:Ui.Placeholder="Why you follow it, what would change your mind" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Tell me above (" /><Run Text="{Binding Currency, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                    <TextBox Text="{Binding AlertAboveText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="no alert" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Tell me below (" /><Run Text="{Binding Currency, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                    <TextBox Text="{Binding AlertBelowText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="no alert" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Your target (" /><Run Text="{Binding Currency, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                    <TextBox Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="none" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="An alert tells you once, while Satchel is open, then switches itself off. The target is a dashed line on the chart." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="A date to watch" Style="{StaticResource FieldLabel}" />
+                    <c:DateBox SelectedDate="{Binding EventDate}" AllowClear="True" KeepTime="False" MinHeight="34" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="What happens then" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding EventLabel, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Results, a meeting, ex-dividend…" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="It goes on the calendar (Stock dates). Companies list their results days on their investor-relations page." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+            <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Margin="0,0,4,4" ToolTip="{Binding Name}"
+                                Command="{Binding DataContext.PickColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                            <Grid>
+                                <Ellipse x:Name="ring" Width="26" Height="26" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                <Ellipse Width="18" Height="18" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                            </Grid>
+                        </Button>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource AllEqual}">
+                                        <Binding Path="Key" />
+                                        <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter TargetName="ring" Property="Opacity" Value="1" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel Margin="0,10,0,0">
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding IsWatched}" VerticalAlignment="Center" />
+                <TextBlock Text="On the watchlist" VerticalAlignment="Center" />
+            </DockPanel>
+            <DockPanel Margin="0,8,0,0">
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding NewsOff}" VerticalAlignment="Center" />
+                <TextBlock Text="No headlines for this one" VerticalAlignment="Center" />
+            </DockPanel>
+            <DockPanel Margin="0,22,0,0">
+                <Button Style="{StaticResource DangerGhostButton}" Content="Remove" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        ToolTip="Off the watchlist (deleted when it has no trades)" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="92" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

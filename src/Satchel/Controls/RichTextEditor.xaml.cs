@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -86,6 +86,8 @@ public partial class RichTextEditor : UserControl
         Unloaded += (_, _) => Flush();
         BuildColorButtons();
         Load(ContentText);
+        // 1.5.5: links first — Enter in the link picker isn't a new line, a Ctrl+click on a link isn't a checkbox
+        InitLinks();
         Rtb.PreviewKeyDown += OnEditorKeyDown;
         Rtb.PreviewTextInput += OnEditorTextInput;
         Rtb.PreviewMouseLeftButtonDown += OnEditorMouseDown;
@@ -109,6 +111,36 @@ public partial class RichTextEditor : UserControl
     private static readonly Color DoneTextColor = Color.FromRgb(0x8A, 0x8F, 0x98);
     private static readonly Color DoneBoxColor = Color.FromRgb(0x1E, 0x9E, 0x5A);
     private const double IndentStep = 24;
+    private const int MaxLevel = 6;
+
+    /// <summary>A line's checklist level: its left indent in steps (Tab / Shift+Tab).</summary>
+    private static int Level(Paragraph p) => double.IsNaN(p.Margin.Left) ? 0 : (int)Math.Round(p.Margin.Left / IndentStep);
+
+    private static void SetLevel(Paragraph p, int level)
+    {
+        var m = p.Margin;
+        static double Safe(double v) => double.IsNaN(v) ? 0 : v;
+        p.Margin = new Thickness(Math.Clamp(level, 0, MaxLevel) * IndentStep, Safe(m.Top), Safe(m.Right), Safe(m.Bottom));
+    }
+
+    /// <summary>The lines under a line: the paragraphs right after it that are indented deeper (its sub-items).</summary>
+    private static List<Paragraph> Descendants(Paragraph p)
+    {
+        var list = new List<Paragraph>();
+        int level = Level(p);
+        for (var block = p.NextBlock; block is Paragraph next && Level(next) > level; block = block.NextBlock) list.Add(next);
+        return list;
+    }
+
+    /// <summary>The checklist line this one sits under, if any.</summary>
+    private static Paragraph? ParentItem(Paragraph p)
+    {
+        int level = Level(p);
+        if (level == 0) return null;
+        for (var block = p.PreviousBlock; block is Paragraph previous; block = block.PreviousBlock)
+            if (Level(previous) < level) return BoxStart(previous) != null ? previous : null;
+        return null;
+    }
 
     /// <summary>The position just before the box of a checklist line, or null when the paragraph isn't one.</summary>
     private static TextPointer? BoxStart(Paragraph? p)
@@ -202,23 +234,45 @@ public partial class RichTextEditor : UserControl
         p.ClearValue(Block.MarginProperty);
     }
 
-    /// <summary>Ticks or unticks a checklist line: the box changes and the text is struck through.</summary>
+    /// <summary>
+    /// Ticks or unticks a checklist line (the box changes and the text is struck through). The lines under it follow,
+    /// and a line above is done exactly when everything under it is.
+    /// </summary>
     public void ToggleCheck(Paragraph p)
     {
-        if (BoxStart(p) is not { } box || box.GetNextInsertionPosition(LogicalDirection.Forward) is not { } boxEnd) return;
-        bool done = IsDone(box);
-        var boxRange = new TextRange(box, boxEnd) { Text = (done ? OpenBox : DoneBox).ToString() };
-        boxRange.ApplyPropertyValue(TextElement.ForegroundProperty, new SolidColorBrush(done ? SentinelColor : DoneBoxColor));
-        if (ItemTextStart(p) is { } textStart && textStart.CompareTo(p.ContentEnd) < 0)
-        {
-            var rest = new TextRange(textStart, p.ContentEnd);
-            rest.ApplyPropertyValue(Inline.TextDecorationsProperty, done ? new TextDecorationCollection() : TextDecorations.Strikethrough);
-            rest.ApplyPropertyValue(TextElement.ForegroundProperty, new SolidColorBrush(done ? SentinelColor : DoneTextColor));
-        }
+        if (BoxStart(p) is not { } box) return;
+        bool done = !IsDone(box);
+        SetChecked(p, done);
+        foreach (var child in Descendants(p)) SetChecked(child, done);
+        UpdateParentItems(p);
         CleanSentinels(Rtb.Document);
         _dirty = true;
         _debounce.Stop();
         _debounce.Start();
+    }
+
+    private static void SetChecked(Paragraph p, bool done)
+    {
+        if (BoxStart(p) is not { } box || IsDone(box) == done || box.GetNextInsertionPosition(LogicalDirection.Forward) is not { } boxEnd) return;
+        var boxRange = new TextRange(box, boxEnd) { Text = (done ? DoneBox : OpenBox).ToString() };
+        boxRange.ApplyPropertyValue(TextElement.ForegroundProperty, new SolidColorBrush(done ? DoneBoxColor : SentinelColor));
+        if (ItemTextStart(p) is { } textStart && textStart.CompareTo(p.ContentEnd) < 0)
+        {
+            var rest = new TextRange(textStart, p.ContentEnd);
+            rest.ApplyPropertyValue(Inline.TextDecorationsProperty, done ? TextDecorations.Strikethrough : new TextDecorationCollection());
+            rest.ApplyPropertyValue(TextElement.ForegroundProperty, new SolidColorBrush(done ? DoneTextColor : SentinelColor));
+        }
+    }
+
+    /// <summary>Each checklist line above <paramref name="p"/> becomes done when all the checklist lines under it are, open otherwise.</summary>
+    private static void UpdateParentItems(Paragraph p)
+    {
+        for (var parent = ParentItem(p); parent != null; parent = ParentItem(parent))
+        {
+            var under = Descendants(parent).Where(d => BoxStart(d) != null).ToList();
+            if (under.Count == 0) break;
+            SetChecked(parent, under.All(d => IsDone(BoxStart(d)!)));
+        }
     }
 
     /// <summary>Checklist lines in this editor (for tests and counts).</summary>
@@ -244,15 +298,110 @@ public partial class RichTextEditor : UserControl
     private void OnEditorMouseMove(object sender, MouseEventArgs e)
     {
         bool onBox = !Rtb.IsReadOnly && BoxAt(e.GetPosition(Rtb)) != null;
-        if (onBox) Rtb.Cursor = Cursors.Hand;
+        // 1.5.5: a link opens with Ctrl+click (a plain click where the text is read-only)
+        bool onLink = (Rtb.IsReadOnly || (Keyboard.Modifiers & ModifierKeys.Control) != 0) && LinkAt(e.GetPosition(Rtb)) != null;
+        if (onBox || onLink) Rtb.Cursor = Cursors.Hand;
         else if (Rtb.ReadLocalValue(CursorProperty) != DependencyProperty.UnsetValue) Rtb.ClearValue(CursorProperty);
     }
 
-    /// <summary>Typing never lands in front of (or inside) a box.</summary>
+    /// <summary>
+    /// Typing never lands in front of (or inside) a box. "[] ", "[ ] ", "[x] " or "- [ ] " typed at the start of a line
+    /// turns it into a checklist line (like Ctrl+Shift+C).
+    /// </summary>
     private void OnEditorTextInput(object sender, TextCompositionEventArgs e)
     {
-        if (!Rtb.Selection.IsEmpty || Rtb.CaretPosition.Paragraph is not { } p || ItemTextStart(p) is not { } textStart) return;
-        if (Rtb.CaretPosition.CompareTo(textStart) < 0) Rtb.CaretPosition = textStart;
+        if (!Rtb.Selection.IsEmpty || Rtb.CaretPosition.Paragraph is not { } p) return;
+        if (ItemTextStart(p) is { } textStart)
+        {
+            if (Rtb.CaretPosition.CompareTo(textStart) < 0) Rtb.CaretPosition = textStart;
+            return;
+        }
+        if (e.Text != " " || p.Parent is ListItem) return;
+        var typed = new TextRange(p.ContentStart, Rtb.CaretPosition);
+        bool? done = typed.Text switch
+        {
+            "[]" or "[ ]" or "-[]" or "- []" or "- [ ]" or "* [ ]" => false,
+            "[x]" or "[X]" or "- [x]" or "- [X]" or "* [x]" => true,
+            _ => null
+        };
+        if (done is not { } ticked) return;
+        e.Handled = true;
+        typed.Text = "";
+        AddBox(p);
+        if (ticked) SetChecked(p, true);
+        UpdateParentItems(p);
+        Rtb.CaretPosition = ItemTextStart(p) ?? p.ContentEnd;
+        CleanSentinels(Rtb.Document);
+        if (ticked)
+        {
+            // What's typed next looks done (struck through), not like the green box it follows.
+            Rtb.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, new SolidColorBrush(DoneTextColor));
+            Rtb.Selection.ApplyPropertyValue(Inline.TextDecorationsProperty, TextDecorations.Strikethrough);
+        }
+        MarkDirty();
+    }
+
+    // ----- outlines (a board turned into a checklist reads its notes with this) -----
+
+    /// <summary>One line of a note: its text, whether it has a box (and is ticked), and its level.</summary>
+    public readonly record struct OutlineLine(string Text, bool IsItem, bool Done, int Level);
+
+    /// <summary>The lines of a rich-text note (or of its plain text when it has none), with checklist boxes and levels.</summary>
+    public static List<OutlineLine> Outline(string? content, string? plain)
+    {
+        var lines = new List<OutlineLine>();
+        FlowDocument? doc = null;
+        if (!string.IsNullOrEmpty(content))
+        {
+            try { doc = LoadDocument(content); }
+            catch (Exception) { doc = null; }
+        }
+        if (doc != null && doc.Blocks.Count > 0) WalkOutline(doc.Blocks.ToList(), 0, lines);
+        else
+            foreach (var raw in (plain ?? "").Replace("\r\n", "\n").Split('\n'))
+                AddOutlineLine(lines, raw, 0);
+        return lines;
+    }
+
+    private static void WalkOutline(IEnumerable<Block> blocks, int baseLevel, List<OutlineLine> lines)
+    {
+        foreach (var block in blocks)
+        {
+            switch (block)
+            {
+                case Paragraph p:
+                    int level = baseLevel + Level(p);
+                    foreach (var part in new TextRange(p.ContentStart, p.ContentEnd).Text.Replace("\r\n", "\n").Split('\n'))
+                        AddOutlineLine(lines, part, level);
+                    break;
+                case List list:
+                    foreach (var item in list.ListItems)
+                        foreach (var inner in item.Blocks.ToList())
+                            WalkOutline([inner], inner is List ? baseLevel + 1 : baseLevel, lines);
+                    break;
+                case Section section:
+                    WalkOutline(section.Blocks.ToList(), baseLevel, lines);
+                    break;
+                case Table table:
+                    foreach (var group in table.RowGroups)
+                        foreach (var row in group.Rows)
+                            foreach (var cell in row.Cells)
+                                WalkOutline(cell.Blocks.ToList(), baseLevel, lines);
+                    break;
+            }
+        }
+    }
+
+    private static void AddOutlineLine(List<OutlineLine> lines, string raw, int level)
+    {
+        var text = raw.Trim();
+        if (text.Length == 0) return;
+        if (text[0] is OpenBox or DoneBox)
+        {
+            var body = text[1..].Trim();
+            if (body.Length > 0) lines.Add(new OutlineLine(body, true, text[0] == DoneBox, level));
+        }
+        else lines.Add(new OutlineLine(text, false, false, level));
     }
 
     /// <summary>Enter, Backspace, Tab and Home inside checklist lines. Returns true when handled.</summary>
@@ -265,15 +414,23 @@ public partial class RichTextEditor : UserControl
         {
             case Key.Enter when mods == ModifierKeys.None:
                 if (new TextRange(textStart, p.ContentEnd).Text.Trim().Length == 0) RemoveBox(p);   // Enter on an empty item ends the list
-                else NewCheckItem();
+                else NewCheckItem(asFirstChild: Descendants(p).Count > 0 && Rtb.CaretPosition.CompareTo(p.ContentEnd.GetInsertionPosition(LogicalDirection.Backward)) >= 0);
                 break;
             case Key.Back when mods == ModifierKeys.None && atTextStart:
                 RemoveBox(p);
                 break;
             case Key.Tab when mods is ModifierKeys.None or ModifierKeys.Shift:
-                var m = p.Margin;
-                p.Margin = new Thickness(Math.Clamp(m.Left + (mods == ModifierKeys.Shift ? -IndentStep : IndentStep), 0, 6 * IndentStep), m.Top, m.Right, m.Bottom);
+            {
+                // A line moves in or out together with the lines under it; at most one level under the line above.
+                int level = Level(p), delta = mods == ModifierKeys.Shift ? -1 : 1;
+                int max = p.PreviousBlock is Paragraph previous ? Math.Min(MaxLevel, Level(previous) + 1) : 0;
+                if (level + delta < 0 || (delta > 0 && level + delta > max)) break;
+                var under = Descendants(p);
+                SetLevel(p, level + delta);
+                foreach (var d in under) SetLevel(d, Level(d) + delta);
+                UpdateParentItems(p);
                 break;
+            }
             case Key.Home when mods == ModifierKeys.None && Rtb.CaretPosition.GetLineStartPosition(0) is { } lineStart && lineStart.CompareTo(textStart) <= 0:
                 Rtb.CaretPosition = textStart;
                 return true;
@@ -288,8 +445,9 @@ public partial class RichTextEditor : UserControl
         return true;
     }
 
-    private void NewCheckItem()
+    private void NewCheckItem(bool asFirstChild = false)
     {
+        int level = Rtb.CaretPosition.Paragraph is { } current ? Level(current) : 0;
         EditingCommands.EnterParagraphBreak.Execute(null, Rtb);
         if (Rtb.CaretPosition.Paragraph is not { } next) return;
         // The new line starts open, whatever the line above was.
@@ -297,6 +455,8 @@ public partial class RichTextEditor : UserControl
         all.ApplyPropertyValue(Inline.TextDecorationsProperty, new TextDecorationCollection());
         all.ApplyPropertyValue(TextElement.ForegroundProperty, new SolidColorBrush(SentinelColor));
         AddBox(next);
+        if (asFirstChild) SetLevel(next, level + 1); // Enter at the end of a line with sub-items: a new first sub-item
+        UpdateParentItems(next);
         Rtb.CaretPosition = ItemTextStart(next) ?? next.ContentEnd;
     }
 
@@ -451,6 +611,7 @@ public partial class RichTextEditor : UserControl
                 }
             }
             _lastValue = content ?? "";
+            DecorateLinks();
         }
         finally
         {

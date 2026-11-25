@@ -19,7 +19,7 @@
         </Grid.RowDefinitions>
 
         <!-- ===== Feeds ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Feeds">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Feeds" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
@@ -97,7 +97,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Items ===== -->
         <DockPanel Grid.Column="1" Margin="20,0,16,0">

@@ -26,6 +26,14 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     private List<TaskItem> _tasks = [];
     private List<Contact> _contacts = [];
     private bool _loaded;
+    // Dates from the other tabs (bills, loans, episodes…), loaded for a window around the month shown.
+    private List<DatedItem> _feed = [];
+    private DateTime _feedFrom = DateTime.MaxValue, _feedTo = DateTime.MinValue;
+    private int _feedVersion;
+
+    /// <summary>Tasks and birthdays, listed with the other tabs' layers (they keep their own settings).</summary>
+    private static readonly CalendarLayer TasksLayer = new("tasks", "Tasks", Glyphs.Checkbox, "slate", "Tasks", false, "Tasks with a due date (drag them to another day)");
+    private static readonly CalendarLayer BirthdaysLayer = new("birthdays", "Birthdays", Glyphs.Heart, "rose", "Contacts", false, "Birthdays from Contacts");
 
     public CalendarViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings)
     {
@@ -48,6 +56,10 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     public ObservableCollection<WeekColumn> WeekColumns { get; } = [];
     public ObservableCollection<AgendaGroup> Agenda { get; } = [];
     public ObservableCollection<CalendarFilter> Calendars { get; } = [];
+    /// <summary>Dates from the other tabs, each shown or hidden.</summary>
+    public ObservableCollection<LayerFilter> Layers { get; } = [];
+    /// <summary>What you did (journal, workouts…): off until turned on.</summary>
+    public ObservableCollection<LayerFilter> HistoryLayers { get; } = [];
     public ObservableCollection<Occurrence> Upcoming { get; } = [];
     public ObservableCollection<DateTime> MarkedDates { get; } = [];
     public List<string> WeekdayNames { get; private set; }
@@ -96,6 +108,42 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     {
         if (MiniSelected?.Date != value.Date) MiniSelected = value.Date;
         Rebuild();
+        // Moved past the dates loaded from the other tabs: load the new window, then draw again.
+        var (from, to) = NeededRange();
+        if (_loaded && (from < _feedFrom || to > _feedTo)) _ = LoadFeedAsync();
+    }
+
+    /// <summary>The days the views can show around the anchor (month grid, 60-day agenda, the week after today).</summary>
+    private (DateTime From, DateTime To) NeededRange()
+    {
+        var first = new DateTime(Anchor.Year, Anchor.Month, 1);
+        var from = Format.StartOfWeek(first).AddDays(-7);
+        var to = new[] { from.AddDays(57), Anchor.Date.AddDays(61), Format.StartOfWeek(Anchor).AddDays(8) }.Max();
+        if (DateTime.Today < from) from = DateTime.Today;
+        if (DateTime.Today.AddDays(9) > to) to = DateTime.Today.AddDays(9);
+        return (from, to);
+    }
+
+    private HashSet<string> EnabledLayers() => CalendarFeed.Enabled(_settings.Current.CalendarLayers);
+
+    /// <summary>Loads the other tabs' dates for a window around what's shown (a few months, so paging is instant).</summary>
+    private async Task LoadFeedAsync()
+    {
+        int version = ++_feedVersion;
+        var (need, needTo) = NeededRange();
+        var from = need.AddDays(-35);
+        var to = needTo.AddDays(70);
+        var available = CalendarFeed.Available(_settings.Current.HiddenTabs).Select(l => l.Key).ToHashSet();
+        var layers = EnabledLayers().Where(available.Contains).ToHashSet();
+        var currency = _settings.Current.Currency;
+        List<DatedItem> items;
+        try { items = layers.Count == 0 ? [] : await _store.RunAsync(db => CalendarFeed.Collect(db, from, to, layers, currency)); }
+        catch (Exception ex) { App.Log("Calendar layers", ex); items = []; }
+        if (version != _feedVersion) return;
+        _feed = items;
+        _feedFrom = from;
+        _feedTo = to;
+        Rebuild();
     }
 
     partial void OnMiniSelectedChanged(DateTime? value)
@@ -129,13 +177,78 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
 
             Calendars.Clear();
             foreach (var c in categories) Calendars.Add(new CalendarFilter(c, c.Name, c.Color, c.IsVisible));
+            BuildLayerFilters();
             _loaded = true;
             Rebuild();
+            await LoadFeedAsync();
         }
         finally
         {
             IsLoading = false;
         }
+    }
+
+    private void BuildLayerFilters()
+    {
+        var enabled = EnabledLayers();
+        var available = CalendarFeed.Available(_settings.Current.HiddenTabs).ToList();
+        var hidden = PrivacyState.ParseTabs(_settings.Current.HiddenTabs);
+        Layers.Clear();
+        HistoryLayers.Clear();
+        if (!hidden.Contains("Tasks") && !PrivacyState.IsTabHidden("Tasks")) Layers.Add(new LayerFilter(TasksLayer, _settings.Current.ShowTasksInCalendar));
+        if (!hidden.Contains("Contacts") && !PrivacyState.IsTabHidden("Contacts")) Layers.Add(new LayerFilter(BirthdaysLayer, _settings.Current.ShowBirthdaysInCalendar));
+        foreach (var l in available) (l.IsHistory ? HistoryLayers : Layers).Add(new LayerFilter(l, enabled.Contains(l.Key)));
+    }
+
+    /// <summary>A layer switched on or off in the side panel.</summary>
+    [RelayCommand]
+    private async Task ToggleLayer(LayerFilter? filter)
+    {
+        if (filter == null) return;
+        await ApplyLayersAsync();
+    }
+
+    /// <summary>Only this layer from the other tabs (the calendars of your own events stay as they are).</summary>
+    [RelayCommand]
+    private async Task SoloLayer(LayerFilter? filter)
+    {
+        if (filter == null) return;
+        foreach (var l in Layers.Concat(HistoryLayers)) l.IsVisible = ReferenceEquals(l, filter);
+        await ApplyLayersAsync();
+    }
+
+    [RelayCommand]
+    private async Task ShowAllLayers()
+    {
+        foreach (var l in Layers) l.IsVisible = true;
+        await ApplyLayersAsync();
+    }
+
+    [RelayCommand]
+    private async Task HideAllLayers()
+    {
+        foreach (var l in Layers.Concat(HistoryLayers)) l.IsVisible = false;
+        await ApplyLayersAsync();
+    }
+
+    /// <summary>Saves the layer switches and loads what they show.</summary>
+    private async Task ApplyLayersAsync()
+    {
+        var s = _settings.Current;
+        bool tasksBefore = s.ShowTasksInCalendar, birthdaysBefore = s.ShowBirthdaysInCalendar;
+        var all = Layers.Concat(HistoryLayers).ToList();
+        if (all.FirstOrDefault(l => l.Key == "tasks") is { } t) s.ShowTasksInCalendar = t.IsVisible;
+        if (all.FirstOrDefault(l => l.Key == "birthdays") is { } b) s.ShowBirthdaysInCalendar = b.IsVisible;
+        // Layers not listed (their tab is hidden) keep their setting.
+        var enabled = EnabledLayers();
+        foreach (var l in all.Where(l => l.Key is not ("tasks" or "birthdays")))
+            if (l.IsVisible) enabled.Add(l.Key); else enabled.Remove(l.Key);
+        s.CalendarLayers = CalendarFeed.Choices(enabled);
+        _settings.ScheduleSave();
+        if (s.ShowTasksInCalendar != tasksBefore) _tasks = s.ShowTasksInCalendar ? await _store.ListAsync<TaskItem>(q => q.Where(x => x.DueDate != null)) : [];
+        if (s.ShowBirthdaysInCalendar != birthdaysBefore) _contacts = s.ShowBirthdaysInCalendar ? await _store.ListAsync<Contact>(q => q.Where(c => c.Birthday != null)) : [];
+        Rebuild();
+        await LoadFeedAsync();
     }
 
     private Dictionary<int, CalendarCategory> CategoryMap() =>
@@ -174,7 +287,15 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
             }
         }
 
-        return list.OrderBy(o => o.IsAllDay ? 0 : 1).ThenBy(o => o.Start).ThenBy(o => o.Title).ToList();
+        // The other tabs' dates (their layers were chosen when they were loaded).
+        foreach (var item in _feed)
+        {
+            if (item.IsAllDay ? item.Start.Date < from.Date || item.Start.Date >= to : item.End <= from || item.Start >= to) continue;
+            list.Add(new Occurrence { Kind = OccurrenceKind.Item, Item = item, Start = item.Start, End = item.End, IsAllDay = item.IsAllDay, Title = item.Title, ColorKey = item.Color });
+        }
+
+        // Your own events first, then things to do, then what happened.
+        return list.OrderBy(o => o.IsAllDay ? 0 : 1).ThenBy(o => o.Start.Date).ThenBy(o => o.IsHistory ? 1 : 0).ThenBy(o => o.Start).ThenBy(o => o.Title).ToList();
     }
 
     public void Rebuild()
@@ -288,7 +409,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     private void BuildUpcoming()
     {
         Upcoming.Clear();
-        foreach (var o in Collect(DateTime.Today, DateTime.Today.AddDays(8)).Where(o => o.Kind != OccurrenceKind.Task || !o.IsDone)
+        foreach (var o in Collect(DateTime.Today, DateTime.Today.AddDays(8)).Where(o => !o.IsDone)
                      .Where(o => o.IsAllDay || o.End >= DateTime.Now).Take(8))
             Upcoming.Add(o);
         OnPropertyChanged(nameof(HasUpcoming));
@@ -373,6 +494,9 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
                 break;
             case OccurrenceKind.Event when o.Event != null:
                 await EditAsync(o.Event, o);
+                break;
+            case OccurrenceKind.Item when o.Item != null:
+                _nav.NavigateTo(o.Item.Page, o.Item.Parameter);
                 break;
         }
     }

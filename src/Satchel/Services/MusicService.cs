@@ -1,19 +1,26 @@
 using System.Collections.ObjectModel;
+using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using Satchel.Controls;
 using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
 using Satchel.Security;
+using Satchel.ViewModels;
 
 namespace Satchel.Services;
 
 /// <summary>
 /// The background music player: a queue of YouTube / YouTube Music tracks played by a hidden player that lives in the main
-/// window, so music keeps going while you switch pages — and even while Satchel is locked.
+/// window, so music keeps going while you switch pages — and even while Satchel is locked. Its controls are in the top bar,
+/// on the Music page, or (1.5.15) in a window of their own (<see cref="MusicWindowService"/>). What's kept about a song
+/// (its names, tags, the playlists it's in) is in <c>MusicService.Library.cs</c>.
 /// </summary>
 public sealed partial class MusicService : ObservableObject
 {
@@ -21,64 +28,203 @@ public sealed partial class MusicService : ObservableObject
     private readonly SettingsService _settings;
     private readonly ToastService _toasts;
     private readonly WebService _web;
+    private readonly PrivacyService _privacy;
     private YouTubePlayer? _player;
-    private List<MusicTrack> _order = [];
-    private int _index = -1;
-    private DateTime _lastSave;
+    /// <summary>The tracks in playing order. Every entry is an object of its own, so a song may be in it twice.</summary>
+    private List<MusicTrack> _queue = [];
+    /// <summary>The same entries in the order they were put in: what shuffle off goes back to.</summary>
+    private List<MusicTrack> _listOrder = [];
     private int _failuresInRow;
+    private readonly DispatcherTimer _sleepTimer;
 
-    public MusicService(DataStore store, SettingsService settings, ToastService toasts, WebService web)
+    public MusicService(DataStore store, SettingsService settings, ToastService toasts, WebService web, PrivacyService privacy)
     {
         _store = store;
         _settings = settings;
         _toasts = toasts;
         _web = web;
+        _privacy = privacy;
+        _sleepTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _sleepTimer.Tick += (_, _) => OnSleepTick();
+        // 1.5.15: a song that's just been hidden (private, or in a private playlist) leaves the queue — its name must not stay on screen.
+        _settings.Changed += OnSettingChanged;
+        _privacy.VisibilityChanged += OnPrivacyChanged;
+        _privacy.ItemChanged += item => { if (item is MusicTrack or MusicPlaylist) OnPrivacyChanged(); };
     }
 
     /// <summary>The tracks in playing order (shuffled when shuffle is on).</summary>
-    public ObservableCollection<MusicTrack> Queue { get; } = [];
+    public IReadOnlyList<MusicTrack> Queue => _queue;
+
+    /// <summary>The queue changed (other tracks, another order).</summary>
+    public event Action? QueueChanged;
+
+    /// <summary>What plays after the current track, nearest first (the first 50).</summary>
+    public ObservableCollection<MusicTrack> UpNext { get; } = [];
+
+    [ObservableProperty] private int _queueCount;
+    [ObservableProperty] private string _upNextText = "";
+
+    // ----- the player's list (1.5.16) -----
+
+    /// <summary>What the player's list shows: the whole queue, with the songs before the one playing — or only what's up next.</summary>
+    [ObservableProperty] private IReadOnlyList<MusicTrack> _playerList = [];
+    [ObservableProperty] private string _listTitle = "Up next";
+    [ObservableProperty] private string _listText = "";
+
+    /// <summary>The songs before the one playing stay in the player's list.</summary>
+    public bool ShowPlayed
+    {
+        get => _settings.Current.MusicShowPlayed;
+        set => _settings.Current.MusicShowPlayed = value;
+    }
+
+    /// <summary>Pictures in the player (the top bar, its panel, its own window, the dashboard's and the board's).</summary>
+    public bool ShowPictures
+    {
+        get => _settings.Current.MusicPlayerPictures;
+        set => _settings.Current.MusicPlayerPictures = value;
+    }
+
+    /// <summary>A row's height in the player's list.</summary>
+    public double ListRowHeight => ShowPictures ? 40 : 38;
+
+    private void OnSettingChanged(string name)
+    {
+        switch (name)
+        {
+            case nameof(AppSettings.MusicShowPlayed):
+                OnPropertyChanged(nameof(ShowPlayed));
+                RaiseList();
+                break;
+            case nameof(AppSettings.MusicPlayerPictures):
+                OnPropertyChanged(nameof(ShowPictures));
+                OnPropertyChanged(nameof(ListRowHeight));
+                break;
+        }
+    }
+
+    private void RaiseList()
+    {
+        int at = Index;
+        IReadOnlyList<MusicTrack> list = ShowPlayed ? _queue.ToArray() : _queue.Skip(at + 1).Take(50).ToArray();
+        // the same entries in the same order: nothing to show anew (the rows follow their songs by themselves)
+        if (!list.SequenceEqual(PlayerList, ReferenceEqualityComparer.Instance)) PlayerList = list;
+        ListTitle = ShowPlayed ? "Queue" : "Up next";
+        double left = _queue.Skip(at + 1).Sum(t => t.Duration);
+        ListText = !ShowPlayed ? UpNextText
+            : _queue.Count == 0 ? ""
+            : (at >= 0 ? $"{at + 1:#,0} of {_queue.Count:#,0}" : _queue.Count == 1 ? "1 song" : $"{_queue.Count:#,0} songs") + (left > 0 ? $" · {LengthText(left)} left" : "");
+    }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTrack), nameof(Title), nameof(Artist), nameof(Thumbnail))]
+    [NotifyPropertyChangedFor(nameof(HasTrack), nameof(Title), nameof(Artist), nameof(CurrentTags), nameof(HasArtist))]
     private MusicTrack? _current;
 
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private bool _isBuffering;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PositionText), nameof(Progress))]
+    [NotifyPropertyChangedFor(nameof(PositionText), nameof(Progress), nameof(LeftText))]
     private double _position;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationText), nameof(Progress))]
+    [NotifyPropertyChangedFor(nameof(DurationText), nameof(Progress), nameof(LeftText))]
     private double _duration;
 
     [ObservableProperty] private string _sourceName = "";
 
     public bool HasTrack => Current != null;
     public string Title => Current?.DisplayTitle ?? "";
-    public string Artist => Current?.Artist ?? "";
-    public byte[]? Thumbnail => Current?.Thumbnail;
+    public string Artist => Current?.DisplayArtist ?? "";
+    public bool HasArtist => Artist.Length > 0;
+    public IReadOnlyList<string> CurrentTags => Current?.TagList ?? [];
     public string PositionText => YouTube.FormatTime(Position);
     public string DurationText => YouTube.FormatTime(Duration);
+    public string LeftText => Duration > 0 ? "-" + YouTube.FormatTime(Math.Max(0, Duration - Position)) : "";
     public double Progress => Duration > 0 ? Math.Clamp(Position / Duration, 0, 1) : 0;
-    public bool HasNext => _order.Count > 1 || RepeatMode == "one";
+    public bool HasNext => _queue.Count > 1 || RepeatMode == "one";
+
+    // ----- volume -----
+
+    private bool _isMuted;
+    /// <summary>1 normally; less while the sleep timer fades the music out.</summary>
+    private double _fade = 1;
 
     public double Volume
     {
         get => _settings.Current.MusicVolume;
         set
         {
-            value = Math.Clamp(value, 0, 100);
-            if (Math.Abs(_settings.Current.MusicVolume - value) < 0.01) return;
+            value = Math.Clamp(Math.Round(value), 0, 100);
+            bool wasMuted = _isMuted;
+            // moving the slider is asking to hear it
+            if (wasMuted && value > 0) _isMuted = false;
+            if (Math.Abs(_settings.Current.MusicVolume - value) < 0.01 && wasMuted == _isMuted) return;
             _settings.Current.MusicVolume = value;
-            _player?.SetVolume(value);
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(VolumeGlyph));
+            SendVolume();
+            RaiseVolume();
         }
     }
 
-    public string VolumeGlyph => Volume <= 0 ? "" : Volume < 34 ? "" : Volume < 67 ? "" : "";
+    /// <summary>Silent, with the volume kept for when it's turned on again.</summary>
+    public bool IsMuted
+    {
+        get => _isMuted;
+        set
+        {
+            if (_isMuted == value) return;
+            _isMuted = value;
+            SendVolume();
+            RaiseVolume();
+        }
+    }
+
+    /// <summary>The volume as 0 – 1 (the bars).</summary>
+    public double VolumeFraction => Volume / 100;
+
+    [RelayCommand]
+    private void SetVolumeFraction(double fraction) => Volume = fraction * 100;
+
+    /// <summary>What's heard: the volume, 0 while muted.</summary>
+    public double HeardVolume => _isMuted ? 0 : Volume;
+    public string VolumeText => _isMuted ? "Muted" : $"{Volume:0}";
+    public string VolumeTip => _isMuted ? "Muted — click to hear it again" : $"Volume {Volume:0} — click to mute, scroll to change it";
+    public string VolumeGlyph => HeardVolume <= 0 ? "" : HeardVolume < 34 ? "" : HeardVolume < 67 ? "" : "";
+
+    private void SendVolume() => _player?.SetVolume(HeardVolume * _fade);
+
+    private void RaiseVolume()
+    {
+        OnPropertyChanged(nameof(Volume));
+        OnPropertyChanged(nameof(VolumeFraction));
+        OnPropertyChanged(nameof(IsMuted));
+        OnPropertyChanged(nameof(HeardVolume));
+        OnPropertyChanged(nameof(VolumeText));
+        OnPropertyChanged(nameof(VolumeTip));
+        OnPropertyChanged(nameof(VolumeGlyph));
+    }
+
+    [RelayCommand]
+    private void ToggleMute()
+    {
+        // Muted with the slider at nothing: there'd be nothing to hear when it's turned on again.
+        if (_isMuted && Volume < 1) _settings.Current.MusicVolume = 40;
+        else if (!_isMuted && Volume < 1) { Volume = 40; return; }
+        IsMuted = !IsMuted;
+    }
+
+    public void ChangeVolume(double delta) => Volume += delta;
+
+    /// <summary>Changed in YouTube's own controls (the video on the Music page): the sliders follow; nothing is sent back.</summary>
+    private void OnPlayerVolume(double volume, bool muted)
+    {
+        if (_fade < 1) return;
+        _isMuted = muted;
+        if (volume > 0 || !muted) _settings.Current.MusicVolume = Math.Clamp(Math.Round(volume), 0, 100);
+        RaiseVolume();
+    }
+
+    // ----- shuffle, repeat, speed -----
 
     public bool Shuffle
     {
@@ -102,12 +248,39 @@ public sealed partial class MusicService : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(RepeatGlyph));
             OnPropertyChanged(nameof(RepeatOn));
+            OnPropertyChanged(nameof(RepeatTip));
             OnPropertyChanged(nameof(HasNext));
         }
     }
 
     public bool RepeatOn => RepeatMode != "off";
     public string RepeatGlyph => RepeatMode == "one" ? "" : "";
+    public string RepeatTip => RepeatMode switch { "one" => "Repeating this song — click for no repeat", "all" => "Repeating the whole queue — click to repeat one song", _ => "No repeat — click to repeat the queue" };
+
+    public static IReadOnlyList<double> Speeds { get; } = [0.5, 0.75, 1, 1.25, 1.5, 2];
+    public static string SpeedLabel(double s) => s == 1 ? "1×" : $"{s:0.##}×";
+
+    /// <summary>Playback speed (1.5.15).</summary>
+    public double Speed
+    {
+        get => _settings.Current.MusicSpeed;
+        set
+        {
+            _settings.Current.MusicSpeed = Math.Clamp(value, 0.25, 2);
+            _player?.SetRate(_settings.Current.MusicSpeed);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SpeedText));
+        }
+    }
+
+    public string SpeedText => SpeedLabel(Speed);
+
+    [RelayCommand]
+    private void SetSpeed(object? value)
+    {
+        if (value is double d) Speed = d;
+        else if (value is string s && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p)) Speed = p;
+    }
 
     /// <summary>The main window hands over the hidden player once it's loaded.</summary>
     public void Attach(YouTubePlayer player)
@@ -117,6 +290,16 @@ public sealed partial class MusicService : ObservableObject
         player.TimeChanged += OnTime;
         player.ErrorOccurred += OnError;
         player.VideoInfo += OnInfo;
+        player.VolumeChanged += OnPlayerVolume;
+        player.RateChanged += rate =>
+        {
+            // the speed was changed in YouTube's own menu
+            _settings.Current.MusicSpeed = rate;
+            OnPropertyChanged(nameof(Speed));
+            OnPropertyChanged(nameof(SpeedText));
+        };
+        SendVolume();
+        if (Speed != 1) player.SetRate(Speed);
     }
 
     /// <summary>The visible "Show video" surface (Music page) — the same hidden player, shown over a slot on the page.</summary>
@@ -124,48 +307,81 @@ public sealed partial class MusicService : ObservableObject
 
     // ----- playing -----
 
+    private int Index => Current == null ? -1 : _queue.IndexOf(Current);
+
+    /// <summary>Plays these tracks, from <paramref name="start"/> (one of them), as the new queue.</summary>
     public void PlayList(IEnumerable<MusicTrack> tracks, MusicTrack? start, string sourceName)
     {
-        var list = tracks.Where(t => !string.IsNullOrEmpty(t.YoutubeId)).ToList();
-        if (list.Count == 0) return;
+        var entries = new List<MusicTrack>();
+        MusicTrack? first = null;
+        foreach (var t in tracks)
+        {
+            if (string.IsNullOrEmpty(t.YoutubeId)) continue;
+            var entry = t.Copy();
+            entries.Add(entry);
+            if (first == null && start != null && ReferenceEquals(t, start)) first = entry;
+        }
+        if (entries.Count == 0) return;
         SourceName = sourceName;
-        _order = list;
+        _listOrder = entries;
+        _queue = [.. entries];
         if (Shuffle)
         {
-            var rest = list.Where(t => !ReferenceEquals(t, start)).OrderBy(_ => Random.Shared.Next()).ToList();
-            _order = start != null ? [start, .. rest] : rest;
+            var rest = entries.Where(t => !ReferenceEquals(t, first)).ToList();
+            Mix(rest);
+            _queue = first != null ? [first, .. rest] : rest;
         }
-        _index = start != null ? Math.Max(0, _order.IndexOf(start)) : 0;
-        RebuildQueue();
-        PlayCurrent();
+        _failuresInRow = 0;
+        PlayEntry(first ?? _queue[0]);
     }
 
     public void PlayOne(MusicTrack track) => PlayList([track], track, track.DisplayTitle);
 
+    private static void Mix<T>(List<T> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = Random.Shared.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
     /// <summary>Adds tracks after the current one (or starts playing when nothing is).</summary>
     public void PlayNext(IEnumerable<MusicTrack> tracks)
     {
-        var list = tracks.ToList();
-        if (Current == null) { PlayList(list, list.FirstOrDefault(), "Queue"); return; }
-        _order.InsertRange(_index + 1, list);
-        RebuildQueue();
-        _toasts.Success(list.Count == 1 ? "Plays next" : $"{list.Count} tracks play next");
+        var list = tracks.Where(t => !string.IsNullOrEmpty(t.YoutubeId)).Select(t => t.Copy()).ToList();
+        if (list.Count == 0) return;
+        if (Current == null) { PlayList(list, list[0], "Queue"); return; }
+        _queue.InsertRange(Index + 1, list);
+        _listOrder.InsertRange(_listOrder.IndexOf(Current) + 1, list);
+        RaiseQueue();
+        _toasts.Success(list.Count == 1 ? "Plays next" : $"{list.Count:#,0} tracks play next");
     }
 
-    private void PlayCurrent()
+    /// <summary>Adds tracks at the end of the queue (or starts playing when nothing is).</summary>
+    public void AddToQueue(IEnumerable<MusicTrack> tracks)
     {
-        if (_index < 0 || _index >= _order.Count) return;
-        var track = _order[_index];
-        foreach (var t in _order) t.IsCurrent = ReferenceEquals(t, track);
-        Current = track;
+        var list = tracks.Where(t => !string.IsNullOrEmpty(t.YoutubeId)).Select(t => t.Copy()).ToList();
+        if (list.Count == 0) return;
+        if (Current == null) { PlayList(list, list[0], "Queue"); return; }
+        _queue.AddRange(list);
+        _listOrder.AddRange(list);
+        RaiseQueue();
+        _toasts.Success(list.Count == 1 ? "Added to the queue" : $"{list.Count:#,0} tracks added to the queue");
+    }
+
+    private void PlayEntry(MusicTrack entry)
+    {
+        foreach (var t in _queue) t.IsCurrent = ReferenceEquals(t, entry);
+        Current = entry;
         Position = 0;
-        Duration = track.Duration;
+        Duration = entry.Duration;
         IsBuffering = true;
+        RaiseQueue();
         if (_player == null) { _toasts.Warning("The music player isn't ready yet"); return; }
-        _player.SetVolume(Volume);
-        _player.Load(track.YoutubeId, 0, autoplay: true);
+        SendVolume();
+        _player.Load(entry.YoutubeId, 0, autoplay: true);
         IsPlaying = true;
-        OnPropertyChanged(nameof(HasNext));
     }
 
     [RelayCommand]
@@ -174,7 +390,7 @@ public sealed partial class MusicService : ObservableObject
         if (_player == null) return;
         if (Current == null)
         {
-            if (_order.Count > 0) { _index = Math.Max(0, _index); PlayCurrent(); }
+            if (_queue.Count > 0) PlayEntry(_queue[0]);
             return;
         }
         if (IsPlaying) _player.Pause();
@@ -183,29 +399,36 @@ public sealed partial class MusicService : ObservableObject
     }
 
     [RelayCommand]
-    public void Next() => Step(+1, userAction: true);
+    public void Next() => Step(+1);
 
     [RelayCommand]
     public void Previous()
     {
-        if (Position > 4 && Current != null) { _player?.Seek(0); return; }
-        Step(-1, userAction: true);
+        if (Position > 4 && Current != null) { _player?.Seek(0); Position = 0; return; }
+        Step(-1);
     }
 
-    private void Step(int delta, bool userAction)
+    /// <summary>To the next (or previous) track; past the end the queue starts again, unless it ended by itself with repeat off.</summary>
+    private void Step(int delta, bool byItself = false)
     {
-        if (_order.Count == 0) return;
-        if (!userAction && RepeatMode == "one") { _player?.Seek(0); return; }
-        int next = _index + delta;
-        if (next >= _order.Count)
+        if (_queue.Count == 0) return;
+        int next = Index + delta;
+        if (next >= _queue.Count)
         {
-            if (RepeatMode == "off" && !userAction) { Stopped(); return; }
-            if (Shuffle) Reshuffle();
+            if (byItself && RepeatMode == "off") { Stopped(); return; }
+            if (Shuffle && _queue.Count > 1)
+            {
+                // Another order for the next round — not starting with the song that has just been heard.
+                var last = Current;
+                var again = _queue.ToList();
+                Mix(again);
+                if (ReferenceEquals(again[0], last)) (again[0], again[^1]) = (again[^1], again[0]);
+                _queue = again;
+            }
             next = 0;
         }
-        if (next < 0) next = _order.Count - 1;
-        _index = next;
-        PlayCurrent();
+        if (next < 0) next = _queue.Count - 1;
+        PlayEntry(_queue[next]);
     }
 
     private void Stopped()
@@ -219,15 +442,16 @@ public sealed partial class MusicService : ObservableObject
     public void Stop()
     {
         _player?.Halt();
-        foreach (var t in _order) t.IsCurrent = false;
+        foreach (var t in _queue) t.IsCurrent = false;
         Current = null;
-        _order.Clear();
-        _index = -1;
-        Queue.Clear();
+        _queue = [];
+        _listOrder = [];
         IsPlaying = false;
         IsBuffering = false;
         Position = Duration = 0;
         SourceName = "";
+        SetSleep("");
+        RaiseQueue();
     }
 
     public void Seek(double seconds)
@@ -244,30 +468,76 @@ public sealed partial class MusicService : ObservableObject
     }
 
     [RelayCommand]
+    private void SeekTo(double fraction) => SeekFraction(fraction);
+
+    /// <summary>Forward (or back) by some seconds.</summary>
+    public void Skip(double seconds)
+    {
+        if (Current == null) return;
+        double to = Math.Max(0, Position + seconds);
+        if (Duration > 1) to = Math.Min(to, Duration - 0.5);
+        Seek(to);
+    }
+
+    [RelayCommand]
     private void JumpTo(MusicTrack? track)
     {
-        if (track == null) return;
-        int i = _order.IndexOf(track);
-        if (i < 0) return;
-        _index = i;
-        PlayCurrent();
+        if (track == null || !_queue.Contains(track)) return;
+        PlayEntry(track);
     }
 
     [RelayCommand]
     private void RemoveFromQueue(MusicTrack? track)
     {
-        if (track == null) return;
-        int i = _order.IndexOf(track);
-        if (i < 0) return;
-        _order.RemoveAt(i);
-        if (i < _index) _index--;
-        else if (i == _index)
+        if (track != null) RemoveFromQueue([track]);
+    }
+
+    /// <summary>Takes entries out of the queue; the one playing goes on to what's left after it.</summary>
+    public void RemoveFromQueue(IReadOnlyCollection<MusicTrack> entries)
+    {
+        var out_ = entries.Where(_queue.Contains).ToHashSet();
+        if (out_.Count == 0) return;
+        bool current = Current != null && out_.Contains(Current);
+        int at = Index;
+        var after = current ? _queue.Skip(at + 1).FirstOrDefault(t => !out_.Contains(t)) ?? _queue.FirstOrDefault(t => !out_.Contains(t)) : null;
+        _queue.RemoveAll(out_.Contains);
+        _listOrder.RemoveAll(out_.Contains);
+        if (current)
         {
-            if (_order.Count == 0) { Stop(); return; }
-            _index = Math.Min(_index, _order.Count - 1);
-            PlayCurrent();
+            if (after == null) { Stop(); return; }
+            if (IsPlaying) { PlayEntry(after); return; }
+            // paused: it stays paused, on the next one
+            foreach (var t in _queue) t.IsCurrent = ReferenceEquals(t, after);
+            Current = after;
+            Position = 0;
+            Duration = after.Duration;
+            _player?.Load(after.YoutubeId, 0, autoplay: false);
         }
-        RebuildQueue();
+        RaiseQueue();
+    }
+
+    /// <summary>Everything after the current track leaves the queue.</summary>
+    [RelayCommand]
+    private void ClearUpNext()
+    {
+        if (Current == null) return;
+        int at = Index;
+        if (at < 0 || at == _queue.Count - 1) return;
+        var gone = _queue.Skip(at + 1).ToList();
+        _queue.RemoveRange(at + 1, _queue.Count - at - 1);
+        _listOrder.RemoveAll(gone.Contains);
+        RaiseQueue();
+    }
+
+    /// <summary>The queue in another order (dragged on the Music page); the same entries.</summary>
+    public void SetQueueOrder(IEnumerable<MusicTrack> order)
+    {
+        var list = order.Where(_queue.Contains).ToList();
+        if (list.Count != _queue.Count) return;
+        _queue = list;
+        // dragged while not shuffled, that's the order shuffle off goes back to too
+        if (!Shuffle) _listOrder = [.. list];
+        RaiseQueue();
     }
 
     [RelayCommand]
@@ -276,35 +546,121 @@ public sealed partial class MusicService : ObservableObject
     [RelayCommand]
     private void CycleRepeat() => RepeatMode = RepeatMode switch { "all" => "one", "one" => "off", _ => "all" };
 
-    public void ChangeVolume(double delta) => Volume += delta;
-
     private void Reorder()
     {
-        if (_order.Count < 2 || Current == null) return;
-        if (Shuffle) Reshuffle();
-        else
+        if (_queue.Count < 2) return;
+        if (Shuffle)
         {
-            // Back to list order: the original playlist order is the tracks' SortOrder.
-            _order = _order.OrderBy(t => t.PlaylistId).ThenBy(t => t.SortOrder).ToList();
-            _index = _order.IndexOf(Current);
+            var rest = _queue.Where(t => !ReferenceEquals(t, Current)).ToList();
+            Mix(rest);
+            _queue = Current != null ? [Current, .. rest] : rest;
         }
-        RebuildQueue();
+        else _queue = [.. _listOrder];
+        RaiseQueue();
     }
 
-    private void Reshuffle()
+    private void RaiseQueue()
     {
-        var current = Current;
-        var rest = _order.Where(t => !ReferenceEquals(t, current)).OrderBy(_ => Random.Shared.Next()).ToList();
-        _order = current != null ? [current, .. rest] : rest;
-        _index = current != null ? 0 : -1;
-        RebuildQueue();
-    }
-
-    private void RebuildQueue()
-    {
-        Queue.Clear();
-        foreach (var t in _order) Queue.Add(t);
+        QueueCount = _queue.Count;
+        int at = Index;
+        for (int i = 0; i < _queue.Count; i++) _queue[i].IsPast = i < at;
+        var next = _queue.Skip(at + 1).Take(50).ToList();
+        if (!next.SequenceEqual(UpNext))
+        {
+            UpNext.Clear();
+            foreach (var t in next) UpNext.Add(t);
+        }
+        int left = Math.Max(0, _queue.Count - at - 1);
+        double seconds = _queue.Skip(at + 1).Sum(t => t.Duration);
+        UpNextText = left == 0 ? "Nothing after this song" : $"{left:#,0} after this song{(seconds > 0 ? " · " + LengthText(seconds) : "")}";
+        RaiseList();
         OnPropertyChanged(nameof(HasNext));
+        OnPropertyChanged(nameof(Queue));
+        QueueChanged?.Invoke();
+    }
+
+    /// <summary>"3 h 20 min", "42 min", "50 s".</summary>
+    public static string LengthText(double seconds)
+    {
+        if (seconds <= 0) return "";
+        int minutes = (int)Math.Round(seconds / 60);
+        if (minutes >= 60) return minutes % 60 == 0 ? $"{minutes / 60:#,0} h" : $"{minutes / 60:#,0} h {minutes % 60} min";
+        return minutes >= 1 ? $"{minutes} min" : $"{Math.Round(seconds):0} s";
+    }
+
+    // ----- sleep timer (1.5.15) -----
+
+    public static IReadOnlyList<Choice<string>> SleepChoices { get; } =
+    [
+        new("", "Off"), new("song", "At the end of this song"), new("15", "In 15 minutes"), new("30", "In 30 minutes"), new("45", "In 45 minutes"), new("60", "In an hour"), new("90", "In an hour and a half"),
+        new("120", "In two hours")
+    ];
+
+    private string _sleepMode = "";
+    private DateTime? _sleepAt;
+
+    /// <summary>"" (off), "song", or minutes.</summary>
+    public string SleepMode
+    {
+        get => _sleepMode;
+        set => SetSleep(value ?? "");
+    }
+
+    public bool IsSleeping => _sleepMode.Length > 0;
+
+    public string SleepText
+    {
+        get
+        {
+            if (_sleepMode == "song") return "Stops after this song";
+            if (_sleepAt is not { } at) return "";
+            double left = Math.Max(0, (at - DateTime.Now).TotalSeconds);
+            return left >= 60 ? $"Stops in {Math.Ceiling(left / 60):0} min" : $"Stops in {Math.Ceiling(left):0} s";
+        }
+    }
+
+    [RelayCommand]
+    private void SetSleep(string? mode)
+    {
+        mode ??= "";
+        _sleepMode = mode;
+        _sleepAt = double.TryParse(mode, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var minutes) ? DateTime.Now.AddMinutes(minutes) : null;
+        if (_sleepAt != null) _sleepTimer.Start();
+        else _sleepTimer.Stop();
+        if (_fade < 1) { _fade = 1; SendVolume(); }
+        RaiseSleep();
+    }
+
+    private void RaiseSleep()
+    {
+        OnPropertyChanged(nameof(SleepMode));
+        OnPropertyChanged(nameof(IsSleeping));
+        OnPropertyChanged(nameof(SleepText));
+    }
+
+    private void OnSleepTick()
+    {
+        if (_sleepAt is not { } at) { _sleepTimer.Stop(); return; }
+        double left = (at - DateTime.Now).TotalSeconds;
+        OnPropertyChanged(nameof(SleepText));
+        if (left <= 0) { FallAsleep(); return; }
+        // the last ten seconds get quieter
+        if (left <= 10 && IsPlaying)
+        {
+            _fade = Math.Clamp(left / 10, 0.05, 1);
+            SendVolume();
+        }
+    }
+
+    private void FallAsleep()
+    {
+        if (IsPlaying && _player != null)
+        {
+            _player.Pause();
+            IsPlaying = false;
+            _toasts.Info("Sleep timer: the music is paused");
+        }
+        SetSleep("");
     }
 
     // ----- player events -----
@@ -315,7 +671,14 @@ public sealed partial class MusicService : ObservableObject
         {
             case 0: // ended
                 MarkPlayed();
-                Step(+1, userAction: false);
+                if (_sleepMode == "song")
+                {
+                    SetSleep("");
+                    Stopped();
+                    _toasts.Info("Sleep timer: the music stopped after that song");
+                }
+                else if (RepeatMode == "one") _player?.Seek(0);
+                else Step(+1, byItself: true);
                 break;
             case 1:
                 IsPlaying = true;
@@ -330,36 +693,45 @@ public sealed partial class MusicService : ObservableObject
                 IsBuffering = true;
                 break;
         }
-        if (duration > 0) Duration = duration;
+        // playing: the length is this song's (before that it can still be the last one's)
+        if (state == 1) LearnLength(duration);
+        else if (duration > 0) Duration = duration;
         if (time >= 0 && state != 0) Position = time;
     }
 
     private void OnTime(double time, double duration)
     {
         Position = time;
-        if (duration > 0 && Math.Abs(Duration - duration) > 0.5)
-        {
-            Duration = duration;
-            if (Current is { } t && Math.Abs(t.Duration - duration) > 1)
-            {
-                t.Duration = Math.Round(duration);
-                _ = SaveTrackAsync(t);
-            }
-        }
+        LearnLength(duration);
+    }
+
+    /// <summary>How long the song is, as the player says: kept for the lists (a song added by its link comes without a length).</summary>
+    private void LearnLength(double duration)
+    {
+        if (duration <= 0) return;
+        if (Math.Abs(Duration - duration) > 0.5) Duration = duration;
+        if (Current is not { } t || Math.Abs(t.Duration - duration) <= 1) return;
+        double length = t.Duration = Math.Round(duration);
+        SaveNumbers(t, s => s.SetProperty(x => x.Duration, length));
     }
 
     private void OnInfo(string id, string title, string author)
     {
         if (Current is not { } t || t.YoutubeId != id) return;
-        bool changed = false;
-        if ((t.Title.Length == 0 || t.Title == "YouTube track") && title.Length > 0) { t.Title = title; changed = true; }
-        if (t.Artist.Length == 0 && author.Length > 0) { t.Artist = author; changed = true; }
-        if (changed)
-        {
-            OnPropertyChanged(nameof(Title));
-            OnPropertyChanged(nameof(Artist));
-            _ = SaveTrackAsync(t);
-        }
+        var changed = new List<string>();
+        if ((t.Title.Length == 0 || t.Title == "YouTube track") && title.Length > 0) { t.Title = title; changed.Add(nameof(MusicTrack.Title)); }
+        if (t.Artist.Length == 0 && author.Length > 0) { t.Artist = CleanArtist(author); changed.Add(nameof(MusicTrack.Artist)); }
+        if (changed.Count == 0) return;
+        RaiseCurrent();
+        SaveText(t, changed);
+    }
+
+    private void RaiseCurrent()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Artist));
+        OnPropertyChanged(nameof(HasArtist));
+        OnPropertyChanged(nameof(CurrentTags));
     }
 
     private void OnError(int code)
@@ -369,11 +741,12 @@ public sealed partial class MusicService : ObservableObject
         if (code is 101 or 150 or 152 or 153 && !t.CannotEmbed)
         {
             t.CannotEmbed = true;
-            _ = SaveTrackAsync(t);
+            SaveNumbers(t, s => s.SetProperty(x => x.CannotEmbed, true));
         }
         _toasts.Warning($"Skipped “{t.DisplayTitle}” — {YouTubePlayer.ErrorText(code).TrimEnd('.').ToLowerInvariant()}.");
-        if (_failuresInRow >= Math.Min(_order.Count, 5)) { Stopped(); return; }
-        Step(+1, userAction: false);
+        // A song that can't be played is never repeated, and a queue of them doesn't go round and round.
+        if (_failuresInRow >= Math.Min(_queue.Count, 5)) { Stopped(); return; }
+        Step(+1, byItself: true);
     }
 
     private void MarkPlayed()
@@ -381,16 +754,74 @@ public sealed partial class MusicService : ObservableObject
         if (Current is not { } t) return;
         t.PlayCount++;
         t.LastPlayedAt = DateTime.Now;
-        _ = SaveTrackAsync(t);
+        var at = t.LastPlayedAt;
+        SaveNumbers(t, s => s.SetProperty(x => x.PlayCount, x => x.PlayCount + 1).SetProperty(x => x.LastPlayedAt, at));
     }
 
-    private async Task SaveTrackAsync(MusicTrack t)
+    // ----- what playing learns about a track -----
+    // Only what changed is written, never the whole row: the queue's copy may be older than the stored one (it was renamed,
+    // tagged or moved meanwhile), and writing all of it back undid that.
+
+    /// <summary>A track's numbers as the player learned them (its length, how often it was played).</summary>
+    public event Action<MusicTrack>? TrackPlayed;
+
+    private async void SaveNumbers(MusicTrack t, Expression<Func<SetPropertyCalls<MusicTrack>, SetPropertyCalls<MusicTrack>>> set)
     {
-        // Tracks are encrypted: only save while unlocked (music keeps playing on the lock screen).
+        if (t.Id == 0) return;
+        int id = t.Id;
+        TrackPlayed?.Invoke(t);
+        try { await _store.RunAsync(db => { db.MusicTracks.IgnoreQueryFilters().Where(x => x.Id == id).ExecuteUpdate(set); }); }
+        catch { /* best effort: the music goes on */ }
+    }
+
+    private async void SaveText(MusicTrack t, IReadOnlyList<string> columns)
+    {
+        // Titles are encrypted: only while unlocked (music keeps playing on the lock screen).
         if (t.Id == 0 || !Crypto.IsUnlocked) return;
-        if ((DateTime.Now - _lastSave).TotalMilliseconds < 300) await Task.Delay(300);
-        _lastSave = DateTime.Now;
-        try { await _store.UpdateAsync(t); } catch { /* best effort */ }
+        TrackPlayed?.Invoke(t);
+        int id = t.Id;
+        var (title, artist) = (t.Title, t.Artist);
+        try
+        {
+            await _store.RunAsync(db =>
+            {
+                var row = db.MusicTracks.IgnoreQueryFilters().AsTracking().FirstOrDefault(x => x.Id == id);
+                if (row == null) return;
+                if (columns.Contains(nameof(MusicTrack.Title))) row.Title = title;
+                if (columns.Contains(nameof(MusicTrack.Artist))) row.Artist = artist;
+                db.SaveChanges();
+            });
+        }
+        catch { /* best effort */ }
+    }
+
+    // ----- privacy -----
+
+    private async void OnPrivacyChanged()
+    {
+        try { await DropHiddenAsync(); }
+        catch { /* locked meanwhile */ }
+    }
+
+    /// <summary>Tracks that can't be seen any more leave the queue; the music stops when that's the one playing.</summary>
+    public async Task DropHiddenAsync()
+    {
+        if (_queue.Count == 0 || _privacy.ShowPrivate || !Crypto.IsUnlocked || PrivacyState.IsTabHidden("Music")) return;
+        var ids = _queue.Select(t => t.Id).Where(id => id != 0).Distinct().ToList();
+        var (all, seen) = await _store.RunAsync(db => (db.MusicTracks.IgnoreQueryFilters().Where(t => ids.Contains(t.Id)).Select(t => t.Id).ToHashSet(),
+            db.MusicTracks.Where(t => ids.Contains(t.Id)).Select(t => t.Id).ToHashSet()));
+        var hidden = _queue.Where(t => all.Contains(t.Id) && !seen.Contains(t.Id)).ToList();
+        if (hidden.Count == 0) return;
+        if (Current is { } c && hidden.Contains(c))
+        {
+            var rest = _queue.Where(t => !hidden.Contains(t)).ToList();
+            var listOrder = _listOrder.Where(t => !hidden.Contains(t)).ToList();
+            Stop();
+            _queue = rest;
+            _listOrder = listOrder;
+            RaiseQueue();
+        }
+        else RemoveFromQueue(hidden);
     }
 
     // ----- adding tracks from links -----
@@ -420,71 +851,17 @@ public sealed partial class MusicService : ObservableObject
         return track;
     }
 
-    /// <summary>The videos of a YouTube (or YouTube Music) playlist, read from its public page — the first 100 or so.</summary>
-    public async Task<(string Title, List<MusicTrack> Tracks)?> FetchPlaylistAsync(string listId)
+    /// <summary>
+    /// Every video of a YouTube (or YouTube Music) playlist, in order — the whole list, read page by page
+    /// (<see cref="YouTubePlaylists"/>). <paramref name="progress"/> gets the count read so far.
+    /// </summary>
+    public async Task<(string Title, List<MusicTrack> Tracks, bool Partial)?> FetchPlaylistAsync(string listId, IProgress<int>? progress = null, CancellationToken ct = default)
     {
         if (!_web.IsAvailable) return null;
-        var html = await _web.GetStringAsync($"https://www.youtube.com/playlist?list={listId}&hl=en");
-        if (html == null) return null;
-        var start = html.IndexOf("ytInitialData", StringComparison.Ordinal);
-        if (start < 0) return null;
-        start = html.IndexOf('{', start);
-        var end = html.IndexOf(";</script>", start, StringComparison.Ordinal);
-        if (start < 0 || end < 0) return null;
-        try
-        {
-            using var doc = JsonDocument.Parse(html[start..end]);
-            var tracks = new List<MusicTrack>();
-            var seen = new HashSet<string>();
-            string title = "";
-            Walk(doc.RootElement, el =>
-            {
-                if (el.TryGetProperty("playlistVideoRenderer", out var r) && r.TryGetProperty("videoId", out var id) && id.GetString() is { } vid && seen.Add(vid))
-                {
-                    var t = new MusicTrack { YoutubeId = vid, Title = Runs(r, "title"), Artist = CleanArtist(Runs(r, "shortBylineText")) };
-                    if (r.TryGetProperty("lengthSeconds", out var len) && double.TryParse(len.GetString(), out var secs)) t.Duration = secs;
-                    tracks.Add(t);
-                }
-                if (title.Length == 0 && el.TryGetProperty("playlistMetadataRenderer", out var meta) && meta.TryGetProperty("title", out var mt))
-                    title = mt.GetString() ?? "";
-            });
-            return tracks.Count == 0 ? null : (title, tracks);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    public async Task FillThumbnailsAsync(IEnumerable<MusicTrack> tracks, CancellationToken ct = default)
-    {
-        foreach (var t in tracks.Where(t => t.Thumbnail == null).ToList())
-        {
-            if (ct.IsCancellationRequested) return;
-            t.Thumbnail = await _web.GetImageAsync(YouTube.ThumbnailUrl(t.YoutubeId), 320, ct);
-        }
-    }
-
-    private static string Runs(JsonElement r, string name)
-    {
-        if (!r.TryGetProperty(name, out var node)) return "";
-        if (node.TryGetProperty("simpleText", out var s)) return s.GetString() ?? "";
-        if (node.TryGetProperty("runs", out var runs)) return string.Concat(runs.EnumerateArray().Select(x => x.TryGetProperty("text", out var tx) ? tx.GetString() : ""));
-        return "";
-    }
-
-    private static void Walk(JsonElement el, Action<JsonElement> visit)
-    {
-        switch (el.ValueKind)
-        {
-            case JsonValueKind.Object:
-                visit(el);
-                foreach (var p in el.EnumerateObject()) Walk(p.Value, visit);
-                break;
-            case JsonValueKind.Array:
-                foreach (var item in el.EnumerateArray()) Walk(item, visit);
-                break;
-        }
+        var list = await YouTubePlaylists.FetchAsync(_web, listId, ct, progress);
+        if (list == null || list.Items.Count == 0) return null;
+        var tracks = list.Items.Select(i => new MusicTrack { YoutubeId = i.Id, Title = i.Title.Length > 0 ? i.Title : "YouTube track", Artist = CleanArtist(i.Author), Duration = i.Duration }).ToList();
+        return (list.Title, tracks, list.Partial);
     }
 
     /// <summary>"Artist - Topic" (YouTube Music auto channels) → "Artist".</summary>

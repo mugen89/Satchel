@@ -1,4 +1,4 @@
-<UserControl x:Class="Satchel.Views.Pages.NoteEditorView"
+﻿<UserControl x:Class="Satchel.Views.Pages.NoteEditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Satchel.Controls"
@@ -108,17 +108,39 @@
             <Run Text="{Binding StatsText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{x:Static core:Glyphs.Lock}" FontFamily="{StaticResource IconFont}" FontSize="10" /><Run Text=" encrypted" />
         </TextBlock>
 
+        <!-- 1.5.5: what links to this note -->
+        <c:Backlinks x:Name="LinkedFrom" DockPanel.Dock="Bottom" Kind="note" ItemId="{Binding Note.Id}" ShowEmpty="False" Margin="0,12,0,0" />
+
         <!-- Body -->
         <Grid>
             <!-- Rich text -->
-            <c:RichTextEditor x:Name="Rich" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"
-                              ContentText="{Binding Note.Content}" PlainText="{Binding Note.PlainText}" />
+            <c:RichTextEditor x:Name="Rich" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" LinkSelf="{Binding Note.Id, StringFormat=note/{0}}">
+                <c:RichTextEditor.Style>
+                    <Style TargetType="c:RichTextEditor">
+                        <Style.Triggers>
+                            <!-- 1.5.0: only a text note's content. A checklist's or a code note's was loaded into this hidden editor on every
+                                 change (as one long line of text, after a failed attempt to read it as rich text): ~200 ms a key, and ticking
+                                 an item in a long checklist took a minute. -->
+                            <DataTrigger Binding="{Binding IsText}" Value="True">
+                                <Setter Property="ContentText" Value="{Binding Note.Content}" />
+                                <Setter Property="PlainText" Value="{Binding Note.PlainText}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </c:RichTextEditor.Style>
+            </c:RichTextEditor>
 
             <!-- Checklist / list -->
             <DockPanel Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="{Binding IsChecklist, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,14,0" Visibility="{Binding HasFoldable, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource LinkButton}" Content="Fold all" Command="{Binding FoldAllCommand}" CommandParameter="fold" FontSize="12" VerticalAlignment="Center"
+                                        ToolTip="Show only the top items (click a ▸ to open one)" />
+                                <TextBlock Text="  ·  " Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource LinkButton}" Content="Unfold all" Command="{Binding FoldAllCommand}" CommandParameter="unfold" FontSize="12" VerticalAlignment="Center" />
+                            </StackPanel>
                             <CheckBox Content="Move done to bottom" IsChecked="{Binding MoveCheckedToBottom}" FontSize="12" Margin="0,0,12,0" Foreground="{DynamicResource TextMutedBrush}" />
                             <Button Style="{StaticResource LinkButton}" Content="Clear done" Command="{Binding ClearCompletedCommand}" FontSize="12" VerticalAlignment="Center" />
                         </StackPanel>
@@ -127,15 +149,19 @@
                     <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Margin="0,8,0,0" />
                 </StackPanel>
 
-                <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="10,0" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}"
-                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" MinHeight="38">
-                    <DockPanel>
-                        <TextBlock Text="{x:Static core:Glyphs.Add}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource AccentTextBrush}" Margin="2,0,10,0" />
-                        <TextBox x:Name="NewItemBox" Style="{StaticResource InlineTextBox}" Text="{Binding NewItemText, UpdateSourceTrigger=PropertyChanged}"
-                                 b:Ui.Placeholder="Add an item and press Enter (paste several lines to add many)" VerticalAlignment="Center"
-                                 b:Ui.EnterCommand="{Binding AddItemCommand}" />
-                    </DockPanel>
+                <!-- the add box moves in a level per Tab: the next item goes under the last one -->
+                <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="{Binding NewItemIndent, Converter={StaticResource Indent}}">
+                    <Border Padding="10,0" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}"
+                            BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" MinHeight="38">
+                        <DockPanel>
+                            <TextBlock Text="{x:Static core:Glyphs.Add}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextBrush}" Margin="2,0,10,0" />
+                            <TextBox x:Name="NewItemBox" Style="{StaticResource InlineTextBox}" Text="{Binding NewItemText, UpdateSourceTrigger=PropertyChanged}"
+                                     b:Ui.Placeholder="Add an item · Enter adds it · Tab makes it a sub-item · paste a whole list to add many" VerticalAlignment="Center"
+                                     b:Ui.EnterCommand="{Binding AddItemCommand}" PreviewKeyDown="OnNewItemKeyDown"
+                                     ToolTip="Tab / Shift+Tab: a level in or out. Pasted lines keep their indents, and - [ ] / [x] / ☐ / ☑ in front are understood." />
+                        </DockPanel>
+                    </Border>
                 </Border>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -155,13 +181,23 @@
                                         <TextBlock x:Name="handle" DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Gripper}" FontFamily="{StaticResource IconFont}" FontSize="12"
                                                    Width="22" TextAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextFaintBrush}" Opacity="0"
                                                    Cursor="SizeAll" b:DnD.IsHandle="True" Background="Transparent" Padding="0,8" ToolTip="Drag to reorder" />
+                                        <Grid DockPanel.Dock="Left" Width="20" Margin="-2,0,2,0">
+                                            <Button x:Name="fold" Style="{StaticResource IconButtonSmall}" Width="20" Height="20" FontSize="9" Focusable="False"
+                                                    Content="{x:Static core:Glyphs.ChevronDown}" Visibility="{Binding HasChildren, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.ToggleFoldCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    ToolTip="Fold the items under it" />
+                                        </Grid>
                                         <CheckBox x:Name="check" DockPanel.Dock="Left" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,10,0"
                                                   Visibility="{Binding DataContext.IsChecklist, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
                                         <Ellipse x:Name="bullet" DockPanel.Dock="Left" Width="6" Height="6" Fill="{DynamicResource TextMutedBrush}" Margin="6,0,14,0" VerticalAlignment="Center"
                                                  Visibility="{Binding DataContext.IsChecklist, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                                         <Button x:Name="remove" DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9"
                                                 Opacity="0" Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}" ToolTip="Remove" Focusable="False" />
+                                                CommandParameter="{Binding}" ToolTip="Remove (the items under it move up a level)" Focusable="False" />
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Padding="7,0" Margin="6,0,4,0" VerticalAlignment="Center"
+                                                Visibility="{Binding SubProgress, Converter={StaticResource HasValueToVis}}" ToolTip="Sub-items done · ticking this ticks all of them">
+                                            <TextBlock Text="{Binding SubProgress}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </Border>
                                         <TextBox x:Name="text" Style="{StaticResource InlineTextBox}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
                                                  TextWrapping="Wrap" VerticalAlignment="Center" FontSize="14.5" PreviewKeyDown="OnItemKeyDown" b:Ui.Placeholder="List item" />
                                     </DockPanel>
@@ -175,6 +211,13 @@
                                     <DataTrigger Binding="{Binding IsChecked}" Value="True">
                                         <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough" />
                                         <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                        <Setter TargetName="fold" Property="Content" Value="{x:Static core:Glyphs.ChevronRight}" />
+                                        <Setter TargetName="fold" Property="ToolTip" Value="Show the items under it" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsFolded}" Value="True">
+                                        <Setter TargetName="row" Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Satchel.Core;
@@ -15,6 +15,8 @@ public sealed class PaletteItem
     public string? ColorKey { get; init; }
     public required Func<Task> Run { get; init; }
     public string Keywords { get; init; } = "";
+    /// <summary>The tab the command opens (commands for a hidden private tab are left out).</summary>
+    public string? Page { get; init; }
     public bool HasSubtitle => !string.IsNullOrWhiteSpace(Subtitle);
 }
 
@@ -88,14 +90,14 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 
     private List<PaletteItem> BuildCommands()
     {
-        PaletteItem Go(string page, string glyph, string keywords = "") => new()
+        PaletteItem Go(string page, string glyph, string keywords = "", string? title = null) => new()
         {
-            Title = $"Go to {page}", Glyph = glyph, Kind = "Page", Keywords = keywords, Subtitle = _keys.Text(KeyBindingService.PageAction(page)) ?? "",
-            Run = () => { _shell.NavigateTo(page); return Task.CompletedTask; }
+            Title = $"Go to {title ?? page}", Glyph = glyph, Kind = "Page", Keywords = keywords, Subtitle = _keys.Text(KeyBindingService.PageAction(page)) ?? "",
+            Page = page, Run = () => { _shell.NavigateTo(page); return Task.CompletedTask; }
         };
         PaletteItem Nav(string title, string glyph, string page, object param, string keywords = "") => new()
         {
-            Title = title, Glyph = glyph, Kind = "Create", Keywords = keywords,
+            Title = title, Glyph = glyph, Kind = "Create", Keywords = keywords, Page = page,
             Run = () => { _shell.NavigateTo(page, param); return Task.CompletedTask; }
         };
 
@@ -115,6 +117,13 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Nav("Add a book", Glyphs.Book, "Reading", "new", "reading list"),
             Nav("Add a game", Glyphs.Game, "Games", "new", "backlog"),
             Nav("New sketch", Glyphs.Pen, "Sketch", "new", "draw doodle"),
+            Nav("New sprite", Glyphs.Grid, "Pixels", "new", "pixel art sprite draw game animation"),
+            // 1.5.10
+            Nav("New program (Software)", Glyphs.AppIcon, "Software", "new-program", "software program app install must have winget"),
+            Nav("New library (Software)", Glyphs.Puzzle, "Software", "new-library", "software library package pip npm nuget module"),
+            Nav("New script (Software)", Glyphs.Terminal, "Software", "new-script", "software script powershell python batch run"),
+            Nav("Scan this PC for programs", Glyphs.Search, "Software", "scan", "software installed programs scan pc apps"),
+            Nav("New software list (what a task needs)", Glyphs.Checklist, "Software", "new-list", "software list task template setup needs install kit"),
             Nav("Add to the board from Satchel", Glyphs.Import, "Board", "insert", "insert board note photo video game book show bookmark pull"),
             Nav("New spreadsheet", Glyphs.Sheet, "Sheets", "new", "new spreadsheet sheet table budget excel calc"),
             Nav("Import a spreadsheet (Excel, CSV)", Glyphs.Import, "Sheets", "import", "import excel xlsx xls csv spreadsheet open"),
@@ -123,12 +132,69 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Nav("Follow a YouTube channel", Glyphs.AddPerson, "Videos", "follow", "subscribe"),
             Nav("Add a bookmark", Glyphs.Bookmark, "Bookmarks", "add", "link url save website"),
             Nav("Add a subscription or bill", Glyphs.Card, "Money", "new", "payment rent netflix spotify"),
+            Nav("Add an expense", Glyphs.Card, "Money", "expense", "money spent spending paid bought ledger cost"),
+            Nav("Add income", Glyphs.Card, "Money", "income", "money earned salary refund received ledger"),
+            Nav("Add a basket of things", Glyphs.Cart, "Money", "basket", "shopping receipt groceries several items dailies"),
+            Nav("Move money between accounts", Glyphs.Transfer, "Money", "transfer", "withdraw atm savings transfer account"),
+            Nav("Money: entries", Glyphs.List, "Money", "Entries", "ledger transactions expenses income history"),
+            Nav("Money: budgets", Glyphs.PieChart, "Money", "Budgets", "budget cap limit category"),
+            Nav("Money: accounts and net worth", Glyphs.Bank, "Money", "Accounts", "balance net worth bank cash"),
+            Nav("Money: goals", Glyphs.Flag, "Money", "Goals", "saving savings goal planned purchase"),
+            Nav("Money: loans", Glyphs.Bank, "Money", "Loans", "loan credit debt mortgage lent"),
+            Nav("Money: reports", Glyphs.AreaChart, "Money", "Reports", "report compare period spending trend"),
             Nav("Add a show or movie", Glyphs.Monitor, "Watching", "new", "series film tv episode"),
             Nav("Add photos", Glyphs.Photo, "Photos", "import", "pictures images screenshots gallery"),
             Nav("Follow a site or podcast", Glyphs.Feed, "Feeds", "add", "rss atom news blog subscribe"),
             Nav("Add music from YouTube", Glyphs.Music, "Music", "add", "song playlist youtube music"),
-            Nav("New countdown", Glyphs.Timer, "Clock", "countdown", "days until event birthday"),
+            Nav("New countdown", Glyphs.CalendarClock, "Bucket", "countdown", "days until event birthday trip"),
+            Nav("Write an email", Glyphs.Mail, "Mail", "compose", "mail gmail compose send message new"),
+            Nav("Connect Gmail", Glyphs.Mail, "Mail", "setup", "mail gmail google account sign in add"),
+            Nav("New snippet", Glyphs.Braces, "Snippets", "new", "code snippet command"),
+            Nav("New AI prompt", Glyphs.Sparkle, "Snippets", "new-prompt", "prompt ai chatgpt claude template"),
+            Nav("New shell command", Glyphs.Terminal, "Snippets", "new-command", "powershell bash command snippet"),
+            Nav("New recipe", Glyphs.Food, "Recipes", "new", "recipe cook food meal dish"),
+            Nav("Recipe from a web page", Glyphs.Food, "Recipes", "import", "recipe import url web cook"),
+            Nav("New cheat sheet", Glyphs.CheatSheet, "Cheats", "new", "cheat sheet reference keys commands"),
+            Nav("Import a cheat sheet", Glyphs.Import, "Cheats", "import", "cheat sheet import file markdown csv excel bring in"),
+            Nav("Paste a cheat sheet", Glyphs.CheatSheet, "Cheats", "paste", "cheat sheet import paste text ai answer"),
+            Nav("Satchel's keyboard cheat sheet", Glyphs.CheatSheet, "Cheats", "satchel", "keys shortcuts sheet print"),
+            Nav("Add to the bucket list", Glyphs.FlagFilled, "Bucket", "new", "bucket list goal dream once"),
+            Nav("New course", Glyphs.Learn, "Learning", "new", "course learn study class"),
+            Nav("Log your weight", Glyphs.AreaChart, "Health", "weight", "health weight scale kg lb body"),
+            Nav("Log a night's sleep", Glyphs.Moon, "Health", "sleep", "health sleep night bed hours"),
+            Nav("Log a workout", Glyphs.Pulse, "Health", "workout", "health workout exercise run gym walk sport"),
+            Nav("New medicine", Glyphs.Drop, "Health", "medicine", "health medicine pill tablet medication supplement vitamin reminder"),
+            Nav("New doctor visit", Glyphs.ContactCard, "Health", "visit", "health doctor appointment dentist test checkup vaccination"),
+            Nav("New skill", Glyphs.Target, "Skills", "new", "skill tree level practice learn hobby"),
+            Nav("New world", Glyphs.World, "Worlds", "new", "world game idea wiki characters places lore design document gdd"),
+            Nav("Video downloads", Glyphs.Download, "Videos", "Downloads", "download offline youtube video yt-dlp"),
             Nav("Study flashcards", Glyphs.Education, "Flashcards", "study", "review cards learn"),
+            Nav("Add files to the vault", Glyphs.ProtectedDocument, "Files", "add", "file vault encrypt document vpn profile key certificate store keep upload"),
+            Nav("Paste files into the vault", Glyphs.ProtectedDocument, "Files", "paste", "file vault clipboard"),
+            Nav("New CV", Glyphs.ContactInfo, "CV", "new", "cv resume curriculum vitae job application"),
+            Nav("Add work to the portfolio", Glyphs.Work, "Portfolio", "new", "portfolio project case study showcase"),
+            Nav("Buy shares", Glyphs.Market, "Stocks", "buy", "stocks buy shares invest etf fund trade"),
+            Nav("Add a stock to the watchlist", Glyphs.View, "Stocks", "watch", "stocks watchlist follow ticker etf fund"),
+            Nav("Practice trading with play money", Glyphs.Education, "Stocks", "practice", "stocks paper trading practice learn demo"),
+            Nav("Stock news", Glyphs.Feed, "Stocks", "News", "stocks news headlines market feed"),
+            Nav("Connect GitHub", Glyphs.Code, "GitHub", "connect", "github connect profile token repositories"),
+            Nav("Follow a project on GitHub", Glyphs.View, "GitHub", "following", "github follow track watch other people projects releases updates new version"),
+            Nav("Spin & Go: a withdrawal", Glyphs.Upload, "Gamble", "spins-withdraw", "spin go poker bankroll withdraw cash out money"),
+            Nav("Spin & Go: a deposit", Glyphs.Download, "Gamble", "spins-deposit", "spin go poker bankroll deposit money in"),
+            Nav("Spin & Go: bankroll", Glyphs.Bank, "Gamble", "spins-bankroll", "spin go poker bankroll balance withdrawals deposits"),
+            Nav("Spin & Go: days", Glyphs.CalendarDay, "Gamble", "spins-days", "spin go poker days daily calendar best worst day"),
+            Nav("Spin & Go: streaks", Glyphs.Flame, "Gamble", "spins-streaks", "spin go poker streaks runs downswing upswing"),
+            Nav("Spin & Go: hand bucket list", Glyphs.FlagFilled, "Gamble", "spins-bucket", "spin go poker bucket list royal flush hands goals every starting hand 1326 suits"),
+            Nav("Spin & Go: heads-up", Glyphs.People, "Gamble", "spins-headsup", "spin go poker heads up chips knockouts knocked out exits game length records"),
+            Nav("Spin & Go: cards", Glyphs.Card, "Gamble", "spins-cards", "spin go poker cards dealt luck pocket pairs aces premiums sets flops odds card dead"),
+            Nav("Add a bet", Glyphs.Target, "Gamble", "bet", "gamble sports bet betting odds football"),
+            Nav("Log a poker session", Glyphs.Diamond, "Gamble", "poker", "gamble poker cash game tournament"),
+            Nav("Start a Spin & Go session", Glyphs.Lightning, "Gamble", "spins-start", "gamble poker spin go spins jackpot sit multiplier pokerstars"),
+            Nav("Log a Spin & Go session", Glyphs.Lightning, "Gamble", "spins-log", "gamble poker spin go spins games past"),
+            Nav("Bring in Spin & Go files", Glyphs.Import, "Gamble", "spins-import", "gamble poker spin go import hand history histories tournament summary pokerstars files"),
+            Nav("Pull in new Spin & Go files", Glyphs.Sync, "Gamble", "spins-pull", "gamble poker spin go pull fresh new files folders pokerstars refresh"),
+            Nav("Spin & Go head to head", Glyphs.Contact, "Gamble", "spins-rivals", "gamble poker spin go opponent rival versus vs head to head regular player between us"),
+            Nav("Log a slots session", Glyphs.Seven, "Gamble", "slots", "gamble slots casino"),
             new() { Title = "Start a timer", Glyph = Glyphs.Timer, Kind = "Tool", Keywords = "countdown pomodoro focus alarm", Subtitle = "Ctrl+Shift+T",
                     Run = () => _main.StartTimerPromptAsync() },
             new() { Title = _timers.StopwatchRunning ? "Stop the stopwatch" : "Start the stopwatch", Glyph = Glyphs.Clock, Kind = "Tool", Keywords = "lap time",
@@ -149,28 +215,41 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Go("Calendar", Glyphs.Calendar),
             Go("Vault", Glyphs.Shield, "passwords"),
             Go("Board", Glyphs.Tiles, "sticky"),
+            Go("Worlds", Glyphs.World, "worlds wiki game ideas characters places items factions creatures lore quests relations design document gdd"),
             Go("Contacts", Glyphs.People),
             Go("Projects", Glyphs.Projects, "plans goals"),
             Go("Sketch", Glyphs.Pen, "draw"),
+            Go("Pixels", Glyphs.Grid, "pixel studio pixel art sprites animation frames layers palette sprite sheet gif"),
+            Go("Software", Glyphs.Package, "software programs apps libraries packages scripts installed must have setup pc winget pip npm home work"),
             Go("Library", Glyphs.Library, "markdown documents read word"),
             Go("Sheets", Glyphs.Sheet, "spreadsheets excel table budget formulas calc csv"),
             Go("Reading", Glyphs.Book, "books"),
             Go("Games", Glyphs.Game, "backlog play"),
             Go("Videos", Glyphs.Video, "youtube channels"),
             Go("Today", Glyphs.CalendarDay, "diary day weather"),
-            Go("Money", Glyphs.Card, "subscriptions bills payments"),
-            Go("Gamble", Glyphs.Market, "stocks trading invest shares bets betting"),
+            Go("Money", Glyphs.Card, "ledger expenses income budgets accounts subscriptions bills payments"),
+            Go("Stocks", Glyphs.Market, "stocks shares investing portfolio watchlist etf trading dividends broker"),
+            Go("GitHub", Glyphs.Code, "github repositories repos projects code stars issues pull requests releases actions commits"),
+            Go("Links", Glyphs.Link, "links graph backlinks linked from wiki connections map notes projects books boards documents"),
+            Go("Gamble", Glyphs.Dice, "bets betting poker sports slots casino"),
+            Go("Files", Glyphs.ProtectedDocument, "file vault documents vpn keys encrypted", "File vault"),
+            Go("CV", Glyphs.ContactInfo, "cv resume curriculum vitae", "CV builder"),
+            Go("Portfolio", Glyphs.Work, "portfolio work projects showcase website"),
             Go("Bookmarks", Glyphs.Bookmark, "links websites read later"),
             Go("Photos", Glyphs.Photo, "pictures gallery screenshots albums"),
             Go("Watching", Glyphs.Monitor, "shows movies tv series"),
             Go("Collections", Glyphs.Grid9, "trackers lists inventory"),
             Go("Music", Glyphs.Music, "songs playlists youtube"),
+            new() { Title = "All tracks", Glyph = "\uE93C", Kind = "Music", Page = "Music", Keywords = "music songs every playlist tags filter library",
+                    Run = () => { _shell.NavigateTo("Music", "all"); return Task.CompletedTask; } },
             Go("Feeds", Glyphs.Feed, "rss news podcasts"),
             Go("Flashcards", Glyphs.Education, "cards decks study learn"),
             Go("Clock", Glyphs.Timer, "timer stopwatch world clocks countdowns"),
             Go("Insights", Glyphs.Pulse, "charts stats statistics activity"),
             Go("Settings", Glyphs.Settings, "preferences options"),
             new() { Title = "Lock now", Glyph = Glyphs.Lock, Kind = "Security", Keywords = "lock sign out", Run = () => _session.LockAsync() },
+            new() { Title = "Refresh every tab", Subtitle = "F5", Glyph = Glyphs.Refresh, Kind = "Tool", Keywords = "reload refresh check mail videos feeds sync update",
+                    Run = () => _shell.RefreshAllAsync() },
             new() { Title = "Back up now", Glyph = Glyphs.Save, Kind = "Data", Keywords = "backup save copy",
                     Run = async () => { await _backups.CreateBackupAsync(); _settings.Current.LastBackupAt = DateTime.Now; _toasts.Success("Backup created"); } },
             new() { Title = "Toggle compact sidebar", Glyph = Glyphs.Menu, Kind = "View", Keywords = "collapse expand",
@@ -188,6 +267,27 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
                 Title = "Next song", Glyph = Glyphs.Music, Kind = "Music", Keywords = "skip track",
                 Run = () => { _music.Next(); return Task.CompletedTask; }
             });
+            var player = _shell.MusicWindow;
+            list.Add(new PaletteItem
+            {
+                Title = player.IsOpen ? "Music player back into the top bar" : "Music player in its own window", Glyph = player.IsOpen ? "\uEE47" : "\uEE49", Kind = "Music",
+                Keywords = "detach attach float mini player window pop out music", Run = () => { player.ToggleCommand.Execute(null); return Task.CompletedTask; }
+            });
+            foreach (var look in MusicWindowService.Looks)
+            {
+                if (player.IsOpen && look.Value == player.Look) continue;
+                list.Add(new PaletteItem
+                {
+                    Title = look.Value switch { MusicWindowService.BarLook => "Music as a slim bar", MusicWindowService.PocketLook => "Music as a pocket player", _ => "Music as the whole player" },
+                    Subtitle = "In a window of its own", Glyph = MusicWindowService.LookGlyph(look.Value), Kind = "Music", Keywords = "detach look minimal mini tiny ipod click wheel window float",
+                    Run = () => { player.DetachAsCommand.Execute(look.Value); return Task.CompletedTask; }
+                });
+            }
+            list.Add(new PaletteItem
+            {
+                Title = _music.IsMuted ? "Unmute the music" : "Mute the music", Glyph = "\uE74F", Kind = "Music", Keywords = "volume silent sound",
+                Run = () => { _music.ToggleMuteCommand.Execute(null); return Task.CompletedTask; }
+            });
         }
         var profiles = _dashboards.All;
         if (profiles.Count > 1)
@@ -204,7 +304,12 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             }
         // Pages hidden in Settings stay out of "Go to" (their data is kept).
         list.RemoveAll(item => item.Kind == "Page" && item.Title.StartsWith("Go to ", StringComparison.Ordinal) && item.Title != "Go to Settings"
-                               && !_shell.IsVisible(item.Title[6..]));
+                               && !_shell.IsVisible(item.Page ?? item.Title[6..]));
+        // A private tab, while private items are hidden, leaves no trace here at all.
+        list.RemoveAll(item => item.Page != null && !_shell.CanOpen(item.Page));
+        if (!_shell.CanOpen("Music")) list.RemoveAll(item => item.Kind == "Music");
+        if (!_shell.CanOpen("Clock")) list.RemoveAll(item => item.Title is "Start a timer" || item.Title.EndsWith("the stopwatch", StringComparison.Ordinal));
+        if (!_shell.CanOpen("Vault")) list.RemoveAll(item => item.Title == "Password generator");
         foreach (var t in ThemeService.Themes)
             list.Add(new PaletteItem
             {
@@ -227,7 +332,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             var terms = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             foreach (var c in _commands.Where(c => terms.All(t => c.Title.Contains(t, StringComparison.OrdinalIgnoreCase) || c.Keywords.Contains(t, StringComparison.OrdinalIgnoreCase))).Take(6))
                 Results.Add(c);
-            foreach (var r in SearchService.Filter(_index, q, 30))
+            foreach (var r in SearchService.Filter(_index, q, 30).Where(r => _shell.CanOpen(r.Page)))
             {
                 var result = r;
                 Results.Add(new PaletteItem

@@ -42,6 +42,9 @@ public sealed partial class WebService
         // Skip YouTube's cookie-consent interstitial (shown to EU visitors without cookies).
         if (url.Contains("youtube.com", StringComparison.OrdinalIgnoreCase))
             request.Headers.TryAddWithoutValidation("Cookie", "SOCS=CAI; CONSENT=YES+1");
+        // Wikimedia (Wikidata, Wikipedia) refuses browser identities from scripts and asks for a descriptive name instead.
+        if (url.Contains("wikidata.org", StringComparison.OrdinalIgnoreCase) || url.Contains("wikipedia.org", StringComparison.OrdinalIgnoreCase))
+            request.Headers.TryAddWithoutValidation("User-Agent", $"Satchel/{Core.AppInfo.Version} (portable personal organizer)");
         return request;
     }
 
@@ -51,6 +54,25 @@ public sealed partial class WebService
         try
         {
             using var response = await Http.SendAsync(Request(url), ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return null;
+            return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Posts a JSON body and gives back the answer's text (null offline or on an error), like <see cref="GetStringAsync"/>.</summary>
+    public async Task<string?> PostJsonAsync(string url, string json, CancellationToken ct = default)
+    {
+        if (!IsAvailable) return null;
+        try
+        {
+            using var request = Request(url);
+            request.Method = HttpMethod.Post;
+            request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            using var response = await Http.SendAsync(request, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return null;
             return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         }

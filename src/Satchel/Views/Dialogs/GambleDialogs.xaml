@@ -1,0 +1,1072 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs"
+                    xmlns:vm="clr-namespace:Satchel.ViewModels">
+
+    <!-- A money box with the currency at its end. Tag = the currency symbol. -->
+    <Style x:Key="GambleAmountBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="b:Ui.SelectAllOnFocus" Value="True" />
+    </Style>
+
+    <!-- ===== A sports bet ===== -->
+    <DataTemplate DataType="{x:Type dvm:BetDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="Decimal odds (like 1.85). Settle it now, or later from the list when the result is in." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <Border Margin="0,14,0,0" Padding="12,9" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}"
+                        Visibility="{Binding PayoutText, Converter={StaticResource HasValueToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding PayoutText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ValueText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding HasValueText, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <DockPanel Margin="0,16,0,0">
+                    <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                            Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                        <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="92" Margin="10,0,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0" Padding="0,0,14,0" Focusable="False">
+                <StackPanel>
+                    <!-- single or multiple -->
+                    <ItemsControl ItemsSource="{Binding BetTypes}" Focusable="False" Margin="0,14,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ToggleButton Style="{StaticResource Chip}" Content="{Binding}" Margin="0,0,6,0" MinHeight="28"
+                                              Command="{Binding DataContext.SetBetTypeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <ToggleButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding />
+                                            <Binding Path="DataContext.BetType" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </ToggleButton.IsChecked>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Sport" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding Sport, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Sports}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Competition" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding Competition, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Competitions}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- a single -->
+                    <StackPanel Visibility="{Binding IsMultiple, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <TextBlock Text="Match or event" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Event, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Arsenal v Chelsea" MinHeight="34" b:Ui.FocusOnLoad="True" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Market" Style="{StaticResource FieldLabel}" />
+                                <ComboBox IsEditable="True" Text="{Binding Market, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Markets}" MinHeight="34" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Selection" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Selection, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Over 2.5, Arsenal, Yes…" MinHeight="34" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- an accumulator: its legs -->
+                    <StackPanel Visibility="{Binding IsMultiple, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Name (optional)" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Event, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Saturday treble" MinHeight="34" />
+                        <TextBlock Text="Legs" Style="{StaticResource FieldLabel}" />
+                        <ItemsControl ItemsSource="{Binding Legs}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type dvm:LegRow}">
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Text="{Binding Event, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Match" MinHeight="32" />
+                                        <TextBox Grid.Column="2" Text="{Binding Selection, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Pick" MinHeight="32" />
+                                        <TextBox Grid.Column="4" Text="{Binding OddsText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Odds" MinHeight="32" b:Ui.SelectAllOnFocus="True" />
+                                        <Button Grid.Column="6" Content="{Binding ResultText}" Command="{Binding CycleResultCommand}" MinHeight="32" Padding="8,0" MinWidth="58"
+                                                ToolTip="Open → won → lost → void (click to change)" />
+                                        <Button Grid.Column="7" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" ToolTip="Remove this leg"
+                                                Command="{Binding DataContext.RemoveLegCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource LinkButton}" Content="Add a leg" Command="{Binding AddLegCommand}" HorizontalAlignment="Left" />
+                        <TextBlock Text="The odds multiply; when every leg has its result, the bet's result follows." Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="1.3*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Odds" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding OddsText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" b:Ui.Placeholder="1.85" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Stake " /><Run Text="{Binding CurrencySymbol, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                            <TextBox Text="{Binding StakeText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" b:Ui.Placeholder="10" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Bookmaker" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding Bookmaker, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Bookmakers}" MinHeight="38" />
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel Margin="0,10,0,0">
+                        <ToggleButton Style="{StaticResource Chip}" Content="Free bet" IsChecked="{Binding FreeBet}" Margin="0,0,6,0" MinHeight="28" ToolTip="The bookmaker's money: the stake doesn't come back and doesn't count as a cost" />
+                        <ToggleButton Style="{StaticResource Chip}" Content="Live (in-play)" IsChecked="{Binding Live}" Margin="0,0,6,0" MinHeight="28" />
+                    </WrapPanel>
+
+                    <!-- the result -->
+                    <TextBlock Text="Result" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{x:Static dvm:BetDialogViewModel.Statuses}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type dvm:StatusChoice}">
+                                <ToggleButton Style="{StaticResource Chip}" Content="{Binding Label}" Margin="0,0,6,6" MinHeight="28"
+                                              Command="{Binding DataContext.SetStatusCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <ToggleButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Status" />
+                                            <Binding Path="DataContext.Status" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </ToggleButton.IsChecked>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Visibility="{Binding IsCashOut, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Cash-out paid " /><Run Text="{Binding CurrencySymbol, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                        <TextBox Text="{Binding ReturnText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" Width="160" HorizontalAlignment="Left" b:Ui.Placeholder="0.00" />
+                    </StackPanel>
+
+                    <DockPanel Margin="0,12,0,0">
+                        <c:DateBox DockPanel.Dock="Right" SelectedDate="{Binding Date}" AllowClear="False" KeepTime="True" Width="190" MinHeight="32" />
+                        <TextBlock Text="Placed" VerticalAlignment="Center" Style="{StaticResource Muted}" />
+                    </DockPanel>
+
+                    <!-- more: value, notes -->
+                    <ToggleButton Style="{StaticResource Chip}" Content="Your odds, closing odds, notes" b:Ui.Icon="{x:Static core:Glyphs.ChevronDown}" IsChecked="{Binding ShowMore}"
+                                  HorizontalAlignment="Left" Margin="0,12,0,0" MinHeight="28" />
+                    <StackPanel Visibility="{Binding ShowMore, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Your odds" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding FairOddsText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="From your model or research" MinHeight="34" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Closing odds" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding ClosingOddsText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Just before the start" MinHeight="34" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Tipster or source" Style="{StaticResource FieldLabel}" />
+                        <ComboBox IsEditable="True" Text="{Binding Tipster, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Tipsters}" MinHeight="34" />
+                        <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="54" b:Ui.Placeholder="Why you took it" />
+                        <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" MinHeight="34" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== A poker or slots session ===== -->
+    <DataTemplate DataType="{x:Type dvm:SessionDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Hint, Converter={StaticResource HasValueToVis}}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <Border Margin="0,14,0,0" Padding="12,9" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}"
+                        Visibility="{Binding ResultText, Converter={StaticResource HasValueToVis}}">
+                    <TextBlock x:Name="result" Text="{Binding ResultText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <DockPanel Margin="0,16,0,0">
+                    <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                            Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                        <Button Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="92" Margin="10,0,0,0">
+                            <Button.Content>
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="Save" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsStart}" Value="True">
+                                                    <Setter Property="Text" Value="Start" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsEnd}" Value="True">
+                                                    <Setter Property="Text" Value="End session" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button.Content>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-14,0" Padding="0,0,14,0" Focusable="False">
+                <StackPanel>
+                    <!-- ending: only what you left with -->
+                    <StackPanel Visibility="{Binding IsEnd, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource FieldLabel}"><Run Text="{Binding OutLabel, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding CurrencySymbol, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                        <TextBox Text="{Binding OutText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="0.00"
+                                 b:Ui.EnterCommand="{Binding SaveCommand}" />
+                        <StackPanel Visibility="{Binding IsSlots, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Biggest win (optional)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding BiggestWinText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="0.00" />
+                        </StackPanel>
+                        <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="54" b:Ui.Placeholder="How it went" />
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding ShowAll, Converter={StaticResource BoolToVis}}">
+                        <!-- poker: the format -->
+                        <StackPanel Visibility="{Binding IsPoker, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding Formats}" Focusable="False" Margin="0,14,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ToggleButton Style="{StaticResource Chip}" Content="{Binding}" Margin="0,0,6,0" MinHeight="28"
+                                                      Command="{Binding DataContext.SetFormatCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                            <ToggleButton.IsChecked>
+                                                <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                    <Binding />
+                                                    <Binding Path="DataContext.Format" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                </MultiBinding>
+                                            </ToggleButton.IsChecked>
+                                        </ToggleButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.4*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="0.8*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Game" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox IsEditable="True" Text="{Binding Game, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Games}" MinHeight="34" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Stakes" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox IsEditable="True" Text="{Binding Stakes, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding StakesUsed}" MinHeight="34"
+                                              ToolTip="As you'd say it: 0.05/0.10, 1/2, a €20 buy-in" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Big blind" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding BigBlindText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="0.10" MinHeight="34" ToolTip="With the number of hands, gives big blinds per 100 hands" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- slots: the game -->
+                        <Grid Visibility="{Binding IsSlots, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Slot" Style="{StaticResource FieldLabel}" />
+                                <ComboBox IsEditable="True" Text="{Binding Game, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Games}" MinHeight="34" b:Ui.FocusOnLoad="True" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Provider" Style="{StaticResource FieldLabel}" />
+                                <ComboBox IsEditable="True" Text="{Binding Provider, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Providers}" MinHeight="34" />
+                            </StackPanel>
+                        </Grid>
+
+                        <DockPanel>
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Online" IsChecked="{Binding Online}" Margin="10,0,0,0" MinHeight="34" VerticalAlignment="Bottom" />
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Where" />
+                                <ComboBox IsEditable="True" Text="{Binding Venue, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Venues}" MinHeight="34" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}"><Run Text="{Binding InLabel, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding CurrencySymbol, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                                <TextBox Text="{Binding InText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" b:Ui.Placeholder="0.00" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Visibility="{Binding ShowResult, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource FieldLabel}"><Run Text="{Binding OutLabel, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding CurrencySymbol, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                                <TextBox Text="{Binding OutText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" b:Ui.Placeholder="0.00" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- when and how long -->
+                        <Grid Visibility="{Binding ShowResult, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="110" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Day" Style="{StaticResource FieldLabel}" />
+                                <c:DateBox SelectedDate="{Binding Date}" AllowClear="False" KeepTime="False" MinHeight="34" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Started" Style="{StaticResource FieldLabel}" />
+                                <c:TimeBox Time="{Binding StartTime, Mode=TwoWay}" MinHeight="34" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="How long" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding DurationText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="1:30" MinHeight="34" ToolTip="Hours:minutes (1:30) or minutes (90)" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- tournament -->
+                        <Grid Visibility="{Binding IsTournament, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Players" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding EntrantsText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Entrants" MinHeight="34" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Finished" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding PositionText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Place" MinHeight="34" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Visibility="{Binding IsPoker, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Hands played (optional)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding HandsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Width="160" HorizontalAlignment="Left" />
+                        </StackPanel>
+
+                        <!-- slots: spins -->
+                        <StackPanel Visibility="{Binding IsSlots, Converter={StaticResource BoolToVis}}">
+                            <Grid Visibility="{Binding ShowResult, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Total wagered" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding WageredText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="All spins" MinHeight="34"
+                                             ToolTip="The game or the casino's history shows it — it gives the real return-to-player" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Spins" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding SpinsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Biggest win" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding BiggestWinText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                                </StackPanel>
+                            </Grid>
+                            <DockPanel Margin="0,10,0,0">
+                                <TextBox DockPanel.Dock="Right" Text="{Binding BetSizeText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Bet size" Width="110" MinHeight="30" />
+                                <ToggleButton Style="{StaticResource Chip}" Content="Free spins or bonus money" IsChecked="{Binding Bonus}" HorizontalAlignment="Left" MinHeight="30" />
+                            </DockPanel>
+                        </StackPanel>
+
+                        <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="54" b:Ui.Placeholder="Anything worth remembering" />
+                        <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" MinHeight="34" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsResultUp}" Value="True">
+                <Setter TargetName="result" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsResultDown}" Value="True">
+                <Setter TargetName="result" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- ===== Spin & Go: a session with its games ===== -->
+    <DataTemplate DataType="{x:Type dvm:SpinSessionDialogViewModel}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding CancelCommand}" ToolTip="Close (Esc)"
+                        VerticalAlignment="Top" />
+                <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="18" Margin="0,0,12,0" VerticalAlignment="Top"
+                        Background="{Binding Source=orange, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                    <TextBlock Text="{x:Static core:Glyphs.Lightning}" FontFamily="{StaticResource IconFont}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" />
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Text="Each game: its buy-in, the prize pool it drew, then where you finished. The session adds them up." Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <Button Style="{StaticResource DangerGhostButton}" Content="Delete session" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteSessionCommand}"
+                        Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveCommand}" MinWidth="110" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- the session -->
+            <WrapPanel DockPanel.Dock="Top">
+                <StackPanel Margin="0,0,14,8" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <TextBlock Text="Day" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                    <c:DateBox SelectedDate="{Binding Date, Mode=TwoWay}" Width="150" />
+                </StackPanel>
+                <StackPanel Margin="0,0,14,8" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <TextBlock Text="Started" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}" Width="76" MinHeight="32" b:Ui.Placeholder="14:00" />
+                </StackPanel>
+                <StackPanel Margin="0,0,14,8" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <TextBlock Text="Played for" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding DurationText, UpdateSourceTrigger=PropertyChanged}" Width="90" MinHeight="32" b:Ui.Placeholder="1:30"
+                             ToolTip="Hours:minutes (1:30) or minutes (90) — for games an hour" />
+                </StackPanel>
+                <StackPanel Margin="0,0,14,8">
+                    <TextBlock Text="Site" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                    <ComboBox IsEditable="True" Text="{Binding Venue, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Venues}" Width="170" MinHeight="32" />
+                </StackPanel>
+                <StackPanel Margin="0,0,14,8">
+                    <TextBlock Text="Tables at once" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                    <StackPanel Orientation="Horizontal" MinHeight="32">
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Remove}" FontSize="10" Command="{Binding FewerTablesCommand}" ToolTip="Fewer" />
+                        <TextBlock Text="{Binding Tables}" FontWeight="SemiBold" MinWidth="26" TextAlignment="Center" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" FontSize="10" Command="{Binding MoreTablesCommand}" ToolTip="More" />
+                    </StackPanel>
+                </StackPanel>
+                <CheckBox Content="Spin &amp; Go Max (3–8 players)" IsChecked="{Binding IsMax}" VerticalAlignment="Bottom" Margin="0,0,0,15" />
+            </WrapPanel>
+
+            <!-- the logger -->
+            <Border DockPanel.Dock="Top" Padding="14,12,14,8" Margin="0,4,0,0" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}">
+                <ContentPresenter Content="{Binding Logger}" />
+            </Border>
+
+            <!-- how it adds up -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding NetText}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <TextBox DockPanel.Dock="Bottom" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Margin="0,10,0,0" MinHeight="34"
+                     b:Ui.Placeholder="Note: how it went, tilt, what to work on…" />
+
+            <!-- the games -->
+            <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Height="210">
+                <Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,6,8,6">
+                        <ItemsControl ItemsSource="{Binding Games}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SpinGameRow}">
+                                    <Grid x:Name="row" Background="Transparent" MinHeight="34">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="44" />
+                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="86" />
+                                            <ColumnDefinition Width="74" />
+                                            <ColumnDefinition Width="56" />
+                                            <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="32" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Number, StringFormat=#{0}}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding TimeText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding BuyInText}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" x:Name="pool" Text="{Binding MultiplierText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="4" Text="{Binding PlaceText}" VerticalAlignment="Center" />
+                                        <DockPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="The prize: type it for a shared pool">
+                                            <TextBlock DockPanel.Dock="Left" Text="Prize" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBox Text="{Binding PrizeEdit, UpdateSourceTrigger=LostFocus}" MinHeight="28" Padding="6,0" />
+                                        </DockPanel>
+                                        <TextBlock Grid.Column="6" x:Name="net" Text="{Binding NetText}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
+                                        <Button Grid.Column="7" x:Name="remove" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" Opacity="0.35"
+                                                Command="{Binding DataContext.DeleteGameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                ToolTip="Remove this game" />
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                            <Setter TargetName="net" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                            <Setter TargetName="net" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsBigPool}" Value="True">
+                                            <Setter TargetName="pool" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                        </DataTrigger>
+                                        <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="remove" Property="Opacity" Value="1" />
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="The games you log show up here." Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding HasGames, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                </Grid>
+            </Border>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Spin & Go: goals and pay tables ===== -->
+    <DataTemplate DataType="{x:Type dvm:SpinSettingsDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.8}">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="Spin &amp; Go goals and pay tables" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="Leave a box empty for no goal." Style="{StaticResource Caption}" Margin="0,4,0,0" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Games a day" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding PerDay, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. 50" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Games a week" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding PerWeek, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. 300" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Stop-loss a session" Style="{StaticResource FieldLabel}" ToolTip="When a session is down this much, you're asked whether it's time to stop" />
+                            <TextBox Text="{Binding StopLoss, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="{Binding Currency}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="6">
+                            <TextBlock Text="A break every" Style="{StaticResource FieldLabel}" ToolTip="A short-break reminder after this many games in a session" />
+                            <TextBox Text="{Binding BreakEvery, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="games, e.g. 40" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Games from files" Style="{StaticResource Subtitle}" Margin="0,22,0,0" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="New session after (minutes)" Style="{StaticResource FieldLabel}"
+                                       ToolTip="Games brought in from files that are further apart than this start a new session (for the next import)" />
+                            <TextBox Text="{Binding Gap, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="30" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Your screen names" Style="{StaticResource FieldLabel}" ToolTip="Found in the files you bring in; left out of the opponents. Separate several with commas." />
+                            <TextBox Text="{Binding Names, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="found in your files" />
+                        </StackPanel>
+                    </Grid>
+
+                    <DockPanel Margin="0,22,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Add a site" Command="{Binding AddTableCommand}" VerticalAlignment="Bottom" FontSize="12.5" />
+                        <StackPanel>
+                            <TextBlock Text="Pay tables" Style="{StaticResource Subtitle}" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,12,0"
+                                       Text="Each site's fee, for the real break-even, and how it shares the big prize pools — then a 2nd or 3rd place in a shared pool fills its prize in. A table without a site is for every site without its own." />
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Tables}" Focusable="False" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type dvm:PayTableEdit}">
+                                <Border Padding="14,12" Margin="0,0,0,10" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" ToolTip="Remove this pay table"
+                                                    Command="{Binding DataContext.RemoveTableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <StackPanel>
+                                                    <TextBlock Text="Site" Style="{StaticResource Caption}" />
+                                                    <ComboBox IsEditable="True" Text="{Binding Site, UpdateSourceTrigger=PropertyChanged}" Width="200" MinHeight="32" Margin="0,4,14,0"
+                                                              ItemsSource="{Binding DataContext.Sites, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <TextBlock Text="Fee %" Style="{StaticResource Caption}" />
+                                                    <TextBox Text="{Binding Fee, UpdateSourceTrigger=PropertyChanged}" Width="80" MinHeight="32" Margin="0,4,0,0" b:Ui.Placeholder="7" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding BreakEvenText}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{Binding Splits}" Focusable="False" Margin="0,8,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type dvm:SplitEdit}">
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                        <TextBlock Text="From" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                        <TextBox Text="{Binding FromText, UpdateSourceTrigger=PropertyChanged}" Width="60" MinHeight="30" ToolTip="The prize pool (×) from which this split applies" />
+                                                        <TextBlock Text="× shared" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,0,10,0" />
+                                                        <TextBlock Text="1st" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                        <TextBox Text="{Binding First, UpdateSourceTrigger=PropertyChanged}" Width="52" MinHeight="30" />
+                                                        <TextBlock Text="2nd" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,4,0" />
+                                                        <TextBox Text="{Binding Second, UpdateSourceTrigger=PropertyChanged}" Width="52" MinHeight="30" />
+                                                        <TextBlock Text="3rd" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,4,0" />
+                                                        <TextBox Text="{Binding Third, UpdateSourceTrigger=PropertyChanged}" Width="52" MinHeight="30" />
+                                                        <TextBlock Text="%" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,0,8,0" />
+                                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" ToolTip="Remove"
+                                                                Command="{Binding DataContext.RemoveSplitCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Style="{StaticResource LinkButton}" Content="Add a shared pool" Command="{Binding AddSplitCommand}" HorizontalAlignment="Left" FontSize="12" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+    <!-- ===== Spin & Go: what a batch of files holds, before it's saved ===== -->
+    <DataTemplate DataType="{x:Type dvm:SpinImportDialogViewModel}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding CancelCommand}" ToolTip="Close (Esc)"
+                        VerticalAlignment="Top" />
+                <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="18" Margin="0,0,12,0" VerticalAlignment="Top"
+                        Background="{Binding Source=orange, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                    <TextBlock Text="{x:Static core:Glyphs.Import}" FontFamily="{StaticResource IconFont}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" />
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Text="Nothing is saved until you say so. Games and hands already in are left as they are." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Style="{StaticResource AccentButton}" Content="{Binding ImportLabel}" Command="{Binding ImportCommand}" MinWidth="140" Margin="10,0,0,0" />
+            </StackPanel>
+
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type dvm:SpinImportLine}">
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="Auto" MinWidth="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                <TextBlock x:Name="value" Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" FontSize="14" Margin="0,0,14,0" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsGood}" Value="True">
+                                    <Setter TargetName="value" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                    <Setter TargetName="value" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Style="{StaticResource Divider}" Margin="0,4,0,12" />
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="{Binding HasHeroes, Converter={StaticResource BoolToVis}}">
+                    <Run Text="You: " FontWeight="SemiBold" /><Run Text="{Binding Heroes, Mode=OneWay}" /><Run Text=" — left out of the opponents." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="{Binding HasDates, Converter={StaticResource BoolToVis}}">
+                    <Run Text="Played: " FontWeight="SemiBold" /><Run Text="{Binding Dates, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Text="{Binding Money}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="{Binding HasMoney, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding Sessions}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding HasSessions, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </DockPanel>
+    </DataTemplate>
+    <!-- ===== Spin & Go: the folders Pull reads ===== -->
+    <DataTemplate DataType="{x:Type dvm:SpinFoldersDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                <TextBlock Text="Folders for Pull" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="Where the site saves its files. Pull in new files then reads only what's new or changed since the last pull — subfolders too, either kind of file from either folder, and a hand history the client is still writing is read again next time." />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Problem, Converter={StaticResource HasValueToVis}}" />
+                <DockPanel Margin="0,18,0,0">
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                        <Button Content="Save" Command="{Binding SaveCommand}" MinWidth="88" Margin="10,0,0,0" IsEnabled="{Binding CanSave}" />
+                        <Button Style="{StaticResource AccentButton}" Content="Save and pull" b:Ui.Icon="{x:Static core:Glyphs.Sync}" Command="{Binding SaveAndPullCommand}" MinWidth="130" Margin="10,0,0,0"
+                                IsEnabled="{Binding CanSave}" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Tournament summaries (TS… files)" Style="{StaticResource FieldLabel}" />
+                <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseSummariesCommand}" Margin="8,0,0,0" MinHeight="34" />
+                    <TextBox Text="{Binding SummaryFolder, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. …\AppData\Local\PokerStars.EU\TournSummary" />
+                </DockPanel>
+                <TextBlock Text="Hand histories (HH… files)" Style="{StaticResource FieldLabel}" />
+                <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseHandsCommand}" Margin="8,0,0,0" MinHeight="34" />
+                    <TextBox Text="{Binding HandFolder, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. …\AppData\Local\PokerStars.EU\HandHistory" />
+                </DockPanel>
+                <DockPanel Margin="0,0,0,10">
+                    <Button DockPanel.Dock="Left" Content="Find PokerStars' folders" b:Ui.Icon="{x:Static core:Glyphs.Search}" Command="{Binding FindCommand}" Margin="0,0,12,0" VerticalAlignment="Top" />
+                    <TextBlock Text="{Binding FindText}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <CheckBox Content="Pull each time Spin &amp; Go opens" IsChecked="{Binding PullOnOpen}" Margin="0,4,0,0" />
+            </StackPanel>
+        </DockPanel>
+    </DataTemplate>
+    <!-- ===== A Spin & Go bankroll (1.4.9) ===== -->
+    <DataTemplate DataType="{x:Type dvm:SpinBankrollDialogViewModel}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="21" Margin="0,0,14,0" VerticalAlignment="Top"
+                        Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                    <TextBlock Text="{x:Static core:Glyphs.Bank}" FontFamily="{StaticResource IconFont}" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Money kept for Spin &amp; Go at a site — an account, or a challenge you set yourself. It starts with an amount; games, deposits, withdrawals and bonuses move it. Its own folders bring its games in." />
+                </StackPanel>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <DockPanel Margin="0,16,0,0">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Delete…" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                            Foreground="{DynamicResource DangerBrush}" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Status}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                        <Button Content="Save and pull" b:Ui.Icon="{x:Static core:Glyphs.Sync}" Command="{Binding SaveAndPullCommand}" MinWidth="120" Margin="10,0,0,0"
+                                Visibility="{Binding CanPull, Converter={StaticResource BoolToVis}}" ToolTip="Save, then read what's new in its folders" />
+                        <Button Style="{StaticResource AccentButton}" Content="{Binding SaveText}" Command="{Binding SaveCommand}" MinWidth="96" Margin="10,0,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560" Margin="0,0,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" Margin="0,4,0,4" />
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="e.g. PokerStars, $20 challenge" b:Ui.FocusOnLoad="True" MinHeight="34" MaxLength="60" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Site" Style="{StaticResource FieldLabel}" Margin="0,4,0,4" />
+                            <ComboBox IsEditable="True" Text="{Binding Site, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding Sites}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="110" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Starts with" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Symbol}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" b:Ui.Placeholder="0.00" />
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="On" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding StartedAt, Mode=TwoWay}" AllowClear="False" KeepTime="False" MinHeight="38" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Currency" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding Currency, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding Currencies}" MinHeight="38" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="What the account had before its first game here. Deposits and withdrawals after that go in as they happen (Money in or out)." />
+
+                    <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource IconButtonSmall}" Width="32" Height="32" Margin="0,0,4,4" ToolTip="{Binding Name}"
+                                        Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                                    <Grid>
+                                        <Ellipse x:Name="ring" Width="26" Height="26" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                        <Ellipse Width="18" Height="18" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                                    </Grid>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                <Binding Path="Key" />
+                                                <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter TargetName="ring" Property="Opacity" Value="1" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Its files (for Pull)" Style="{StaticResource Subtitle}" FontSize="14" Margin="0,14,0,0" />
+                    <TextBlock Text="Tournament summaries (TS… files)" Style="{StaticResource FieldLabel}" Margin="0,6,0,4" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseSummariesCommand}" Margin="8,0,0,0" MinHeight="34" />
+                        <TextBox Text="{Binding SummaryFolder, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. …\AppData\Local\PokerStars.EU\TournSummary\YourName" />
+                    </DockPanel>
+                    <TextBlock Text="Hand histories (HH… files)" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseHandsCommand}" Margin="8,0,0,0" MinHeight="34" />
+                        <TextBox Text="{Binding HandFolder, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. …\AppData\Local\PokerStars.EU\HandHistory\YourName" />
+                    </DockPanel>
+                    <DockPanel Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Left" Content="Find PokerStars' folders" b:Ui.Icon="{x:Static core:Glyphs.Search}" Command="{Binding FindCommand}" Margin="0,0,12,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding FindText}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <CheckBox Content="Pull each time Spin &amp; Go opens" IsChecked="{Binding PullOnOpen}" Margin="0,10,0,0" />
+                    <TextBlock Text="Your screen names on this account" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                    <TextBox Text="{Binding HeroNames, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="comma, separated — filled in by the files you bring in" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Files you bring in with one of these names come to this bankroll (several accounts → each its own). Pull always brings a folder's files here." />
+
+                    <TextBlock Text="Goal and rule" Style="{StaticResource Subtitle}" FontSize="14" Margin="0,14,0,0" />
+                    <Grid Margin="0,2,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="A balance to reach (optional)" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Symbol}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding GoalText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. 1000" />
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Buy-ins to play a level" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding RuleText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="100 (step down below half)" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="48" b:Ui.Placeholder="Anything to remember about it" />
+                    <CheckBox Content="Closed — keep its numbers, leave it out of the totals and the strip" IsChecked="{Binding IsClosed}" Margin="0,12,0,0"
+                              Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Money in or out of a bankroll (1.4.9) ===== -->
+    <DataTemplate DataType="{x:Type dvm:SpinMoveDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" TextTrimming="CharacterEllipsis" />
+                <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Margin="0,10,0,0">
+                    <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="12,0"
+                                             Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.Kind" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <TextBlock Text="{Binding KindHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <DockPanel Margin="0,16,0,0">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                            Foreground="{DynamicResource DangerBrush}" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                        <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveCommand}" MinWidth="96" Margin="10,0,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Amount" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Symbol}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <TextBox Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GambleAmountBox}" b:Ui.Placeholder="0.00" b:Ui.FocusOnLoad="True"
+                                     b:Ui.EnterCommand="{Binding SaveCommand}" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Day" Style="{StaticResource FieldLabel}" />
+                        <c:DateBox SelectedDate="{Binding Date, Mode=TwoWay}" AllowClear="False" MinHeight="38" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="{Binding BalanceText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                <Grid Margin="0,4,0,0" Visibility="{Binding HasFee, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Fee (optional)" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding FeeText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="0.00" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="How" Style="{StaticResource FieldLabel}" />
+                        <ComboBox IsEditable="True" Text="{Binding Method, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding Methods}" MinHeight="34" />
+                    </StackPanel>
+                </Grid>
+                <CheckBox Content="On its way (asked for, not arrived yet)" IsChecked="{Binding IsPending}" Margin="0,12,0,0"
+                          Visibility="{Binding IsWithdrawal, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Visibility="{Binding HasAccount, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding AccountLabel}" Style="{StaticResource FieldLabel}" />
+                    <ComboBox ItemsSource="{Binding Accounts}" SelectedValuePath="Id" SelectedValue="{Binding AccountId}" MinHeight="34">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type dvm:MoneyAccountChoice}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"
+                                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <TextBlock Text="{Binding MoneyText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding MoneyText, Converter={StaticResource HasValueToVis}}" />
+                <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+                <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Optional" />
+            </StackPanel>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

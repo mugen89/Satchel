@@ -95,4 +95,22 @@ public static class Format
         for (int i = 0; i < 7; i++)
             yield return names[((int)FirstDayOfWeek + i) % 7];
     }
+
+    /// <summary>A message's date like a mail app: the time today, the weekday this week, "12 Mar" this year, the full date before.</summary>
+    public static string MailDate(DateTime d)
+    {
+        var today = DateTime.Today;
+        if (d.Date == today) return Time(d);
+        if (d.Date > today.AddDays(-6) && d.Date < today) return d.ToString("ddd", CultureInfo.CurrentCulture);
+        if (d.Year == today.Year) return d.ToString("d MMM", CultureInfo.CurrentCulture);
+        return Date(d);
+    }
+
+    /// <summary>Minutes as "45 min", "1 h 20 min", "12 h".</summary>
+    public static string Hours(int minutes)
+    {
+        if (minutes < 60) return $"{minutes} min";
+        int h = minutes / 60, m = minutes % 60;
+        return m == 0 || h >= 10 ? $"{h} h" : $"{h} h {m} min";
+    }
 }

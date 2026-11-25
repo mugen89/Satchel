@@ -1,0 +1,154 @@
+<UserControl x:Class="Satchel.Views.Pages.StocksOverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar Margin="0,4,0,8" MinTitleWidth="220">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis"><Run Text="Overview" /><Run Text="  " /><Run Text="{Binding Owner.ActiveName, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="17" /></TextBlock>
+                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource RangeSegments}" VerticalAlignment="Center"
+                                  Visibility="{Binding HasPortfolio, Converter={StaticResource BoolToVis}}" />
+            </c:HeaderBar>
+
+            <!-- getting started -->
+            <Border Style="{StaticResource StocksCard}" Padding="26,22" Visibility="{Binding ShowStart, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" VerticalAlignment="Top"
+                            ToolTip="Put this away" Command="{Binding DismissStartCommand}" />
+                    <StackPanel>
+                        <TextBlock Text="New to this? Start small and learn as you go" Style="{StaticResource Subtitle}" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,14"
+                                   Text="Nothing here is advice — it's a place to learn, follow and keep track. Prices come from Yahoo Finance, a little delayed." />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Caption}" Text="1 · FOLLOW" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" />
+                                <TextBlock Text="Put a few stocks and funds on the watchlist. Their news comes with them." TextWrapping="Wrap" Margin="0,2,0,8" />
+                                <Button Content="Add to the watchlist" b:Ui.Icon="{x:Static core:Glyphs.View}" Command="{Binding Owner.AddToWatchlistCommand}" HorizontalAlignment="Left" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource Caption}" Text="2 · PRACTISE" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" />
+                                <TextBlock Text="Play money with real prices: buy, sell and see how your choices do — nothing at stake." TextWrapping="Wrap" Margin="0,2,0,8" />
+                                <Button Style="{StaticResource AccentButton}" Content="Start practising" b:Ui.Icon="{x:Static core:Glyphs.Education}" Command="{Binding StartPracticeCommand}" HorizontalAlignment="Left" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Style="{StaticResource Caption}" Text="3 · FOR REAL" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" />
+                                <TextBlock Text="Add your broker account: its sales, dividends and fees land in Money on their own." TextWrapping="Wrap" Margin="0,2,0,8" />
+                                <Button Content="Add a broker account" b:Ui.Icon="{x:Static core:Glyphs.Work}" Command="{Binding StartRealCommand}" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel Margin="0,16,0,0">
+                            <Button Style="{StaticResource LinkButton}" Content="The basics on one page (cheat sheet)" Command="{Binding OpenBasicsCommand}" Margin="0,0,18,0" />
+                            <Button Style="{StaticResource LinkButton}" Content="Your rules and a check of your money" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Plan" />
+                        </WrapPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- warnings: a stock over your limit, old prices -->
+            <ItemsControl ItemsSource="{Binding Warnings}" Focusable="False" Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVis}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border CornerRadius="{DynamicResource RadiusSmall}" Padding="14,10" Margin="0,0,0,10" Background="{DynamicResource WarningSubtleBrush}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Warning}" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource WarningBrush}"
+                                           Margin="0,2,10,0" VerticalAlignment="Top" />
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Visibility="{Binding HasPortfolio, Converter={StaticResource BoolToVis}}">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StockTiles}" Margin="0,0,0,12" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="2*" MinWidth="280" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Border Style="{StaticResource StocksCard}">
+                            <StackPanel>
+                                <TextBlock Text="What it's worth, and what you put in" Style="{StaticResource Subtitle}" />
+                                <TextBlock Text="{Binding ChartNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                                <c:ValueChart Points="{Binding Curve}" Currency="{Binding Owner.Currency}" Height="230" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasHoldings, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All holdings" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Holdings" />
+                                    <TextBlock Text="Biggest holdings" Style="{StaticResource Subtitle}" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Top}" ItemTemplate="{StaticResource HoldingRowTemplate}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasHoldings, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="The mix" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                                <c:DonutChart Slices="{Binding Slices}" CenterText="{Binding AllocationCenter}" CenterCaption="in all" Height="170" Margin="0,0,0,12" />
+                                <ItemsControl ItemsSource="{Binding Legend}" ItemTemplate="{StaticResource AllocationLegend}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasMovers, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Watchlist" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Watchlist" />
+                                    <TextBlock Text="Moving today" Style="{StaticResource Subtitle}" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Movers}" ItemTemplate="{StaticResource MoverTemplate}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasNews, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All news" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="News" />
+                                    <TextBlock Text="In the news" Style="{StaticResource Subtitle}" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding News}" ItemTemplate="{StaticResource NewsRowTemplate}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <!-- no portfolio yet, but stocks to follow -->
+            <Grid Visibility="{Binding HasPortfolio, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasMovers, Converter={StaticResource BoolToVis}}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Moving today" Style="{StaticResource Subtitle}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding Movers}" ItemTemplate="{StaticResource MoverTemplate}" Focusable="False" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource StocksCard}" Visibility="{Binding HasNews, Converter={StaticResource BoolToVis}}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="In the news" Style="{StaticResource Subtitle}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding News}" ItemTemplate="{StaticResource NewsRowTemplate}" Focusable="False" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <Border Height="20" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

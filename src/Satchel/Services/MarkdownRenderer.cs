@@ -351,7 +351,9 @@ public static partial class MarkdownRenderer
                 case LinkInline link:
                 {
                     var url = link.Url ?? "";
-                    var hyperlink = new Hyperlink { Foreground = style.Accent, TextDecorations = null, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = url };
+                    // a link to something in Satchel (a resolved [[Title]]) says what it is, not satchel://note/7
+                    var tip = LinkService.TryParse(url, out var linkKind, out _) ? LinkService.KindName(linkKind) + " in Satchel — click to open" : url;
+                    var hyperlink = new Hyperlink { Foreground = style.Accent, TextDecorations = null, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = tip, Tag = url };
                     hyperlink.MouseEnter += (_, _) => hyperlink.TextDecorations = TextDecorations.Underline;
                     hyperlink.MouseLeave += (_, _) => hyperlink.TextDecorations = null;
                     hyperlink.Click += (_, _) => Navigate(url);

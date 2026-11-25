@@ -17,24 +17,41 @@ public partial class ShellView : UserControl
     public ShellView()
     {
         InitializeComponent();
+        // the mouse wheel over the music pill is the volume
+        MusicPill.PreviewMouseWheel += (_, e) =>
+        {
+            _vm?.Music.ChangeVolume(e.Delta > 0 ? 5 : -5);
+            e.Handled = true;
+        };
         DataContextChanged += (_, e) =>
         {
             if (_vm != null) _vm.PropertyChanged -= OnVmChanged;
             _vm = e.NewValue as ShellViewModel;
             if (_vm == null) return;
             _vm.PropertyChanged += OnVmChanged;
+            if (ActualWidth > 0) _vm.SetWidth(ActualWidth);
             ApplySidebar(animate: false);
         };
         Loaded += (_, _) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => MoveIndicator(false));
         NavList.SizeChanged += (_, _) => MoveIndicator(false);
+        // The shell's width is the window's width after the interface size: narrow windows get the compact sidebar and top bar.
+        SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged) return;
+            LayoutState.Current.Update(ActualWidth);
+            _vm?.SetWidth(ActualWidth);
+        };
     }
+
+    /// <summary>The music panel closes as it opens something else.</summary>
+    private void OnMusicPanelAction(object sender, RoutedEventArgs e) => MusicPanel.IsOpen = false;
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
             case nameof(ShellViewModel.IsSidebarCollapsed):
-                ApplySidebar(animate: true);
+                ApplySidebar(animate: IsLoaded);
                 break;
             case nameof(ShellViewModel.SelectedItem):
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => MoveIndicator(true));

@@ -1,11 +1,9 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Satchel.Behaviors;
-using Satchel.Controls;
+using Microsoft.EntityFrameworkCore;
 using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
@@ -14,350 +12,537 @@ using Satchel.ViewModels.Dialogs;
 
 namespace Satchel.ViewModels;
 
-public sealed record UpcomingPayment(DateTime Date, Subscription Item)
+/// <summary>Opens Money at a section (and maybe an item in it): from search, the palette, reminders and the dashboard.</summary>
+public sealed record MoneyTarget(string Section, object? Item = null);
+
+/// <summary>A new entry for a document in the File vault (1.5.0: "Record the payment in Money" on an invoice), filled in from it.</summary>
+public sealed record MoneyDocumentEntry(int FileId, decimal? Amount, DateTime Date, string Payee, string Note);
+
+/// <summary>One part of the Money tab (Overview, Entries, Bills …), shown in the page's content area.</summary>
+public abstract partial class MoneySection : ObservableObject
 {
-    public string DayText => Format.FriendlyDay(Date);
-    public string AmountDisplay => Item.AmountDisplay;
+    protected MoneySection(MoneyViewModel owner) => Owner = owner;
+
+    public MoneyViewModel Owner { get; }
+    public abstract string Key { get; }
+    public abstract string Title { get; }
+    public abstract string Glyph { get; }
+    public virtual string? Badge => null;
+
+    [ObservableProperty] private bool _isSelected;
+
+    protected LedgerData? Data => Owner.Data;
+    protected string Money(decimal amount) => Owner.Data?.Money(amount) ?? Amounts.Format(amount, Owner.Currency);
+    protected string Exact(decimal amount) => Owner.Data?.Exact(amount) ?? Amounts.Exact(amount, Owner.Currency);
+
+    /// <summary>The ledger changed (or the section was opened): rebuild what's shown.</summary>
+    public virtual void Refresh(LedgerData data) { }
+
+    /// <summary>Opened from elsewhere with something to show.</summary>
+    public virtual Task OpenAsync(object? item) => Task.CompletedTask;
+
+    /// <summary>Ctrl+N while this section is open.</summary>
+    public virtual void OnNew() => _ = Owner.AddEntryCommand.ExecuteAsync(null);
+
+    public virtual bool OnEscape() => false;
+
+    public virtual Task FlushAsync() => Task.CompletedTask;
+
+    public void RaiseBadge() => OnPropertyChanged(nameof(Badge));
+
+    /// <summary>A row's 📎 (1.5.0): its document, open in the File vault.</summary>
+    [RelayCommand]
+    private void OpenDocument(EntryRow? row)
+    {
+        if (row?.Entry.VaultFileId is int id) Owner.Navigator.NavigateTo("Files", new VaultTarget(id, Preview: true));
+    }
 }
 
-public sealed record MoneyTotal(string Currency, string Monthly, string Yearly);
+/// <summary>An account in the side panel or on the Accounts page: its balance now.</summary>
+public sealed record AccountTile(MoneyAccount Account, decimal Balance, string BalanceText, string TypeText, string? LimitText, double LimitUse)
+{
+    public string Name => Account.Name;
+    public string Glyph => Account.Glyph;
+    public string Color => Account.Color;
+    public bool IsNegative => Balance < 0;
+    public bool IsArchived => Account.IsArchived;
+    public bool HasLimit => LimitText != null;
+    /// <summary>A broker account (Stocks): "worth 5,430 € today" — the balance counts the shares at what they cost.</summary>
+    public string? MarketText { get; init; }
+    public bool HasMarket => MarketText != null;
+}
 
-/// <summary>Money: subscriptions and bills — what they cost per month and year, what's due next, payments made.</summary>
+/// <summary>A ledger entry as a row: what it was, where from, how much.</summary>
+public sealed class EntryRow
+{
+    public EntryRow(MoneyEntry e, LedgerData d)
+    {
+        Entry = e;
+        var category = e.CategoryId is int c && d.CategoryById.TryGetValue(c, out var cat) ? cat : null;
+        var payee = d.PayeeName(e.PayeeId);
+        var item = e.ItemName.Length > 0 ? (e.Quantity is > 0 and not 1 ? $"{e.Quantity.Value.ToString("0.##", CultureInfo.CurrentCulture)} × {e.ItemName}" : e.ItemName) : "";
+        if (e.IsTransfer)
+        {
+            Title = e.Note.Length > 0 ? e.Note : "Moved between accounts";
+            Glyph = Glyphs.Transfer;
+            Color = "slate";
+            CategoryText = e.ExcludeFromTotals ? "Transfer" : "Transfer · counted as spending";
+            AccountText = $"{d.AccountName(e.AccountId)} → {(e.TransferAccountId is int t && d.AccountById.ContainsKey(t) ? d.AccountName(t) : "hidden account")}";
+            AmountText = d.Exact(e.Amount);
+        }
+        else
+        {
+            Title = item.Length > 0 ? item : payee.Length > 0 ? payee : e.Note.Length > 0 ? e.Note : category?.Name ?? (e.Direction == EntryDirection.Income ? "Income" : "Expense");
+            Glyph = e.Kind switch
+            {
+                EntryKind.Adjustment => Glyphs.Sliders,
+                EntryKind.Loan when category == null => Glyphs.Bank,
+                _ => category?.Glyph ?? (e.Direction == EntryDirection.Income ? Glyphs.Add : Glyphs.Tag)
+            };
+            Color = category?.Color ?? "slate";
+            CategoryText = e.Kind switch
+            {
+                EntryKind.Adjustment => "Balance correction",
+                EntryKind.Loan when e.ExcludeFromTotals => "Loan payout",
+                _ => category?.Name ?? "Uncategorised"
+            };
+            AccountText = d.AccountName(e.AccountId);
+            AmountText = Amounts.Signed(e.Signed, d.Currency);
+        }
+        var parts = new List<string>();
+        if (!e.IsTransfer)
+        {
+            if (payee.Length > 0 && payee != Title) parts.Add(payee);
+            if (e.Note.Length > 0 && e.Note != Title) parts.Add(e.Note);
+        }
+        if (e.Tags.Length > 0) parts.Add("#" + e.Tags.Replace(", ", " #"));
+        Detail = string.Join(" · ", parts);
+        IsIncome = !e.IsTransfer && e.Direction == EntryDirection.Income;
+        IsMuted = e.ExcludeFromTotals;
+        KindGlyph = e.Kind switch { EntryKind.Recurring => Glyphs.Repeat, EntryKind.Loan => Glyphs.Bank, EntryKind.Goal => Glyphs.Flag, _ => "" };
+        // Written by Gamble or Stocks: their mark, and no copy or delete here.
+        if (e.GambleEntryId != null) { KindGlyph = Glyphs.Dice; LockText = "From Gamble — change it there; pick its account here"; }
+        else if (e.SpinMoveId != null) { KindGlyph = Glyphs.Dice; LockText = "From a Spin & Go bankroll — change it there (Gamble → Spin & Go → Bankroll)"; }
+        else if (e.StockTradeId != null)
+        {
+            KindGlyph = Glyphs.Market;
+            LockText = "From Stocks — change it there; pick its account here";
+            if (!e.IsTransfer && category == null) CategoryText = e.ExcludeFromTotals ? "Stocks · not counted as income or spending" : "Stocks";
+        }
+    }
+
+    /// <summary>Gamble or Stocks owns it (its amount and date are changed there).</summary>
+    public bool IsLocked => Entry.IsLinked;
+    public string LockText { get; } = "Open";
+
+    public MoneyEntry Entry { get; }
+    public string Title { get; }
+    public string Detail { get; }
+    public bool HasDetail => Detail.Length > 0;
+    public string Glyph { get; }
+    public string Color { get; }
+    public string CategoryText { get; }
+    public string AccountText { get; }
+    public string AmountText { get; }
+    public bool IsIncome { get; }
+    public bool IsMuted { get; }
+    public string KindGlyph { get; }
+    public bool HasKindGlyph => KindGlyph.Length > 0;
+    public DateTime Date => Entry.Date;
+    public string DayText => Format.FriendlyDay(Entry.Date);
+}
+
+/// <summary>A day in the ledger: its entries and what went out and came in.</summary>
+public sealed class DayGroup(DateTime date, IReadOnlyList<EntryRow> rows, string totals)
+{
+    public DateTime Date { get; } = date;
+    public string Title { get; } = TitleFor(date);
+    public IReadOnlyList<EntryRow> Rows { get; } = rows;
+    public string Totals { get; } = totals;
+
+    /// <summary>"Today · 11 Nov", "Monday · 9 Nov", then "Mon, 2 Nov".</summary>
+    private static string TitleFor(DateTime d)
+    {
+        var friendly = Format.FriendlyDay(d);
+        return (d.Date - DateTime.Today).Days is <= 0 and > -7 ? $"{friendly} · {d.ToString("d MMM", CultureInfo.CurrentCulture)}" : friendly;
+    }
+}
+
+/// <summary>
+/// Money: a ledger of what comes in and goes out (with accounts, categories, budgets, goals and loans), next to the bills and
+/// subscriptions. The side panel switches between the sections; the ledger is loaded once and shared by all of them.
+/// </summary>
 public sealed partial class MoneyViewModel : PageViewModel, IDisposable
 {
     private readonly INavigator _nav;
-    private readonly DataStore _store;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly SettingsService _settings;
-    private readonly DispatcherTimer _saveTimer;
-    private readonly HashSet<Subscription> _dirty = [];
-    private List<Subscription> _all = [];
-    private Dictionary<int, string> _vaultNames = [];
+    private readonly DispatcherTimer _reload;
     private bool _loaded;
+    private bool _disposed;
 
-    public MoneyViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings)
+    public MoneyViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, Ledger ledger, LedgerLinks links)
     {
         _nav = nav;
-        _store = store;
         _dialogs = dialogs;
         _toasts = toasts;
         _settings = settings;
-        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
-        _saveTimer.Tick += async (_, _) => await FlushAsync();
+        Store = store;
+        Ledger = ledger;
+        Links = links;
+        Overview = new MoneyOverviewViewModel(this);
+        Entries = new MoneyEntriesViewModel(this);
+        Bills = new MoneyBillsViewModel(this, nav, store, dialogs, toasts, settings);
+        Budgets = new MoneyBudgetsViewModel(this);
+        Accounts = new MoneyAccountsViewModel(this);
+        Goals = new MoneyGoalsViewModel(this);
+        Loans = new MoneyLoansViewModel(this);
+        Reports = new MoneyReportsViewModel(this);
+        Setup = new MoneySetupViewModel(this);
+        Sections = [Overview, Entries, Bills, Budgets, Accounts, Goals, Loans, Reports, Setup];
+        _reload = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+        _reload.Tick += async (_, _) => { _reload.Stop(); await ReloadAsync(); };
+        Ledger.Changed += OnLedgerChanged;
     }
 
     public override string Title => "Money";
-    public ObservableCollection<Subscription> Items { get; } = [];
-    public ObservableCollection<UpcomingPayment> Upcoming { get; } = [];
-    public ObservableCollection<ChartSlice> Categories { get; } = [];
-    public ObservableCollection<MoneyTotal> Totals { get; } = [];
-    public ObservableCollection<Payment> Payments { get; } = [];
-    public ObservableCollection<string> CategoryNames { get; } = [];
+    public Ledger Ledger { get; }
+    /// <summary>Gamble's and Stocks' results in the ledger (1.4.6).</summary>
+    public LedgerLinks Links { get; }
+    public DataStore Store { get; }
+    public DialogService Dialogs => _dialogs;
+    public ToastService Toasts => _toasts;
+    public SettingsService Settings => _settings;
+    public INavigator Navigator => _nav;
 
-    [ObservableProperty] private Subscription? _selected;
-    [ObservableProperty] private string _filter = "active";
-    [ObservableProperty] private string _monthlyText = "";
-    [ObservableProperty] private string _yearlyText = "";
-    [ObservableProperty] private string _next30Text = "";
-    [ObservableProperty] private string _mainCurrency = "EUR";
+    public MoneyOverviewViewModel Overview { get; }
+    public MoneyEntriesViewModel Entries { get; }
+    public MoneyBillsViewModel Bills { get; }
+    public MoneyBudgetsViewModel Budgets { get; }
+    public MoneyAccountsViewModel Accounts { get; }
+    public MoneyGoalsViewModel Goals { get; }
+    public MoneyLoansViewModel Loans { get; }
+    public MoneyReportsViewModel Reports { get; }
+    public MoneySetupViewModel Setup { get; }
+    public IReadOnlyList<MoneySection> Sections { get; }
 
-    public bool HasSelection => Selected != null;
-    public bool IsEmpty => _all.Count == 0;
-    public bool HasItems => Items.Count > 0;
-    public bool HasSeveralCurrencies => Totals.Count > 1;
-    public int ActiveCount => _all.Count(s => s.IsActive);
+    [ObservableProperty] private MoneySection? _current;
+    [ObservableProperty] private LedgerData? _data;
+    [ObservableProperty] private string _netWorthText = "";
+    [ObservableProperty] private string _monthText = "";
+    [ObservableProperty] private string _monthSpentText = "";
 
-    public static IReadOnlyList<Choice<BillingCycle>> Cycles { get; } =
-    [
-        new(BillingCycle.Weekly, "Weekly"), new(BillingCycle.Monthly, "Monthly"), new(BillingCycle.Quarterly, "Every 3 months"),
-        new(BillingCycle.HalfYearly, "Every 6 months"), new(BillingCycle.Yearly, "Yearly"), new(BillingCycle.EveryNDays, "Every N days"), new(BillingCycle.Once, "One-off")
-    ];
+    public ObservableCollection<AccountTile> AccountTiles { get; } = [];
+    public string Currency => _settings.Current.Currency;
+    public bool HasAccounts => AccountTiles.Count > 0;
 
-    public static IReadOnlyList<Choice<MoneyKind>> Kinds { get; } = [new(MoneyKind.Subscription, "Subscription"), new(MoneyKind.Bill, "Bill")];
-    public static IReadOnlyList<Choice<string>> Currencies => SettingsViewModel.Currencies;
-    public static IReadOnlyList<string> SuggestedCategories { get; } = ["Streaming", "Music", "Software", "Cloud", "Phone & internet", "Utilities", "Rent", "Insurance", "Gym", "News", "Games", "Other"];
-
-    public static IReadOnlyList<Choice<int>> RemindChoices { get; } =
-        [new(0, "No reminder"), new(1, "1 day before"), new(3, "3 days before"), new(7, "A week before"), new(14, "Two weeks before")];
-
-    partial void OnFilterChanged(string value) => Apply();
-
-    partial void OnSelectedChanged(Subscription? oldValue, Subscription? newValue)
+    partial void OnCurrentChanged(MoneySection? oldValue, MoneySection? newValue)
     {
-        if (oldValue != null) oldValue.PropertyChanged -= OnItemChanged;
-        if (newValue != null) newValue.PropertyChanged += OnItemChanged;
-        OnPropertyChanged(nameof(HasSelection));
-        _ = LoadPaymentsAsync(newValue);
+        if (oldValue != null) { oldValue.IsSelected = false; _ = oldValue.FlushAsync(); }
+        if (newValue == null) return;
+        newValue.IsSelected = true;
+        _settings.Current.MoneySection = newValue.Key;
+        if (Data != null) newValue.Refresh(Data);
     }
 
-    private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (sender is not Subscription s || e.PropertyName is nameof(Entity.UpdatedAt) or nameof(Subscription.VaultName) or nameof(Entity.IsPrivate)) return;
-        if (e.PropertyName is nameof(Subscription.Amount) or nameof(Subscription.MonthlyCost) or nameof(Subscription.YearlyCost) or nameof(Subscription.CycleText)
-            or nameof(Subscription.AmountDisplay) or nameof(Subscription.DaysUntilDue) or nameof(Subscription.IsOverdue) or nameof(Subscription.IsDueSoon) or nameof(Subscription.DueText)) return;
-        _dirty.Add(s);
-        _saveTimer.Stop();
-        _saveTimer.Start();
-        if (e.PropertyName is nameof(Subscription.AmountText) or nameof(Subscription.Cycle) or nameof(Subscription.CycleDays) or nameof(Subscription.Category)
-            or nameof(Subscription.Currency) or nameof(Subscription.IsActive) or nameof(Subscription.NextDue)) Recompute();
-    }
-
-    public override async Task FlushAsync()
-    {
-        _saveTimer.Stop();
-        if (_dirty.Count == 0) return;
-        var batch = _dirty.ToList();
-        _dirty.Clear();
-        foreach (var s in batch) s.UpdatedAt = DateTime.Now;
-        await _store.UpdateRangeAsync(batch);
-    }
+    public override object? ReloadParameter => Current == null ? null : new MoneyTarget(Current.Key);
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
-        if (!_loaded) await LoadAsync();
-        if (parameter is int id && _all.FirstOrDefault(s => s.Id == id) is { } item) Selected = item;
-        else if (parameter is "new") await Add();
-    }
-
-    public override void OnNewShortcut() => _ = Add();
-
-    private async Task LoadAsync()
-    {
-        var (items, profiles) = await _store.RunAsync(db => (db.Subscriptions.ToList(), db.Profiles.Select(p => new { p.Id, p.Name }).ToList()));
-        _vaultNames = profiles.ToDictionary(p => p.Id, p => p.Name);
-        foreach (var s in items) s.VaultName = s.VaultProfileId is int pid && _vaultNames.TryGetValue(pid, out var n) ? n : "";
-        _all = items;
-        MainCurrency = _settings.Current.Currency;
-        _loaded = true;
-        Recompute();
-    }
-
-    private void Recompute()
-    {
-        foreach (var s in _all) s.RefreshComputed();
-        var active = _all.Where(s => s.IsActive).ToList();
-        // Totals per currency (no conversion — it's your money, your rates).
-        Totals.Clear();
-        foreach (var g in active.Where(s => s.Cycle != BillingCycle.Once).GroupBy(s => s.Currency).OrderByDescending(g => g.Key == MainCurrency).ThenByDescending(g => g.Sum(s => s.MonthlyCost)))
-            Totals.Add(new MoneyTotal(g.Key, Subscription.FormatMoney(Math.Round(g.Sum(s => s.MonthlyCost), 2), g.Key), Subscription.FormatMoney(Math.Round(g.Sum(s => s.YearlyCost), 0), g.Key)));
-        var main = Totals.FirstOrDefault();
-        MonthlyText = main?.Monthly ?? Subscription.FormatMoney(0, MainCurrency);
-        YearlyText = main?.Yearly ?? Subscription.FormatMoney(0, MainCurrency);
-        var mainCurrency = main?.Currency ?? MainCurrency;
-        var soon = Occurrences(active, DateTime.Today, DateTime.Today.AddDays(30)).Where(o => o.Item.Currency == mainCurrency).Sum(o => o.Item.Amount);
-        Next30Text = Subscription.FormatMoney(soon, mainCurrency);
-
-        Upcoming.Clear();
-        foreach (var o in Occurrences(active, DateTime.Today.AddDays(-30), DateTime.Today.AddDays(45)).Where(o => o.Date >= DateTime.Today || o.Item.IsOverdue).Take(12))
-            Upcoming.Add(o);
-
-        // Category share of the monthly cost (main currency): 6 slots, the rest folds into "Other".
-        Categories.Clear();
-        var byCategory = active.Where(s => s.Currency == mainCurrency && s.Cycle != BillingCycle.Once)
-            .GroupBy(s => string.IsNullOrWhiteSpace(s.Category) ? "Other" : s.Category.Trim())
-            .Select(g => (Name: g.Key, Monthly: g.Sum(s => s.MonthlyCost))).OrderByDescending(x => x.Monthly).ToList();
-        int slot = 0;
-        foreach (var (name, monthly) in byCategory.Take(6))
-            Categories.Add(new ChartSlice(name, (double)monthly, name == "Other" ? -1 : slot++, Subscription.FormatMoney(Math.Round(monthly, 2), mainCurrency) + " / mo"));
-        var rest = byCategory.Skip(6).Sum(x => x.Monthly);
-        if (rest > 0) Categories.Add(new ChartSlice("Other", (double)rest, -1, Subscription.FormatMoney(Math.Round(rest, 2), mainCurrency) + " / mo"));
-
-        CategoryNames.Clear();
-        foreach (var c in SuggestedCategories.Concat(_all.Select(s => s.Category.Trim())).Where(c => c.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(c => c))
-            CategoryNames.Add(c);
-        Apply();
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(HasSeveralCurrencies));
-        OnPropertyChanged(nameof(ActiveCount));
-    }
-
-    /// <summary>Every due date of the active items between two dates.</summary>
-    public static IEnumerable<UpcomingPayment> Occurrences(IEnumerable<Subscription> items, DateTime from, DateTime to)
-    {
-        var list = new List<UpcomingPayment>();
-        foreach (var s in items)
+        if (!_loaded)
         {
-            var d = s.NextDue.Date;
-            int guard = 0;
-            while (d <= to && guard++ < 200)
-            {
-                if (d >= from) list.Add(new UpcomingPayment(d, s));
-                if (s.Cycle == BillingCycle.Once) break;
-                d = s.Advance(d);
-            }
+            await Ledger.SeedAsync();
+            await ReloadAsync();
+            await Bills.LoadAsync();
+            _loaded = true;
         }
-        return list.OrderBy(o => o.Date);
-    }
-
-    private void Apply()
-    {
-        IEnumerable<Subscription> items = Filter switch
+        switch (parameter)
         {
-            "subscriptions" => _all.Where(s => s.IsActive && s.Kind == MoneyKind.Subscription),
-            "bills" => _all.Where(s => s.IsActive && s.Kind == MoneyKind.Bill),
-            "soon" => _all.Where(s => s.IsActive && (s.IsDueSoon || s.IsOverdue)),
-            "cancelled" => _all.Where(s => !s.IsActive),
-            _ => _all.Where(s => s.IsActive)
-        };
-        Items.Clear();
-        foreach (var s in items.OrderBy(s => s.NextDue)) Items.Add(s);
-        OnPropertyChanged(nameof(HasItems));
+            case MoneyTarget t:
+                Show(t.Section);
+                if (t.Item != null && Current != null) await Current.OpenAsync(t.Item);
+                break;
+            case int id: // a bill or subscription (search, reminders)
+                Show("Bills");
+                await Bills.OpenAsync(id);
+                break;
+            case "new":
+                Show("Bills");
+                await Bills.AddCommand.ExecuteAsync(null);
+                break;
+            case MoneyDocumentEntry doc: await AddEntryForDocumentAsync(doc); break;
+            case "expense": await AddEntryAsync(EntryDirection.Expense); break;
+            case "income": await AddEntryAsync(EntryDirection.Income); break;
+            case "basket": await BasketCommand.ExecuteAsync(null); break;
+            case "transfer": await TransferCommand.ExecuteAsync(null); break;
+            case string section when Sections.Any(s => s.Key == section): Show(section); break;
+            default:
+                if (Current == null) Show(_settings.Current.MoneySection);
+                break;
+        }
     }
 
-    private async Task LoadPaymentsAsync(Subscription? s)
+    public override void OnNewShortcut() => (Current ?? Overview).OnNew();
+
+    public override bool OnEscape() => Current?.OnEscape() == true;
+
+    public override Task FlushAsync() => Current?.FlushAsync() ?? Task.CompletedTask;
+
+    public void Show(string key) => Current = Sections.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase)) ?? Overview;
+
+    [RelayCommand] private void SelectSection(string? key) => Show(key ?? "Overview");
+
+    private void OnLedgerChanged()
     {
-        Payments.Clear();
-        if (s is not { Id: > 0 }) return;
-        var id = s.Id;
-        var list = await _store.ListAsync<Payment>(q => q.Where(p => p.SubscriptionId == id).OrderByDescending(p => p.Date));
-        if (!ReferenceEquals(Selected, s)) return;
-        foreach (var p in list.Take(24)) Payments.Add(p);
+        if (_disposed) return;
+        _reload.Stop();
+        _reload.Start();
     }
 
-    // ----- commands -----
-
-    [RelayCommand] private void SetFilter(string? f) => Filter = f ?? "active";
-    [RelayCommand] private void Select(Subscription? s) => Selected = s;
-    [RelayCommand] private void CloseDetail() => Selected = null;
-    [RelayCommand] private void SelectUpcoming(UpcomingPayment? p) { if (p != null) Selected = p.Item; }
-
-    [RelayCommand]
-    private async Task Add()
+    /// <summary>Loads the ledger again and refreshes the side panel and the open section.</summary>
+    public async Task ReloadAsync()
     {
-        var name = await _dialogs.PromptAsync("New subscription or bill", "What do you pay for? You'll set the amount, how often and the next due date next.", "", "e.g. Netflix, Rent, Gym", "Add");
-        if (string.IsNullOrWhiteSpace(name)) return;
-        var s = new Subscription
+        var data = await Ledger.LoadAsync();
+        if (_disposed) return;
+        Data = data;
+        var balances = data.Balances();
+        AccountTiles.Clear();
+        foreach (var a in data.OpenAccounts) AccountTiles.Add(Tile(a, balances.GetValueOrDefault(a.Id), data));
+        NetWorthText = data.Money(data.NetWorth(balances));
+        var start = data.MonthStart(DateTime.Today);
+        var (spent, _) = data.Flow(start, data.MonthEnd(DateTime.Today));
+        MonthText = data.MonthStartDay <= 1 ? start.ToString("MMM", CultureInfo.CurrentCulture) : "this month";
+        MonthSpentText = data.Money(spent);
+        OnPropertyChanged(nameof(HasAccounts));
+        Bills.SyncLedger(data);
+        if (Current == null) Show(_settings.Current.MoneySection);
+        else Current.Refresh(data);
+        foreach (var s in Sections) s.RaiseBadge();
+    }
+
+    public static AccountTile Tile(MoneyAccount a, decimal balance, LedgerData data)
+    {
+        string? limitText = null;
+        double use = 0;
+        if (a.Type == MoneyAccountType.CreditCard && a.CreditLimit is > 0 && a.CreditLimit is { } limit)
         {
-            Name = name.Trim(), Currency = _settings.Current.Currency, NextDue = DateTime.Today.AddMonths(1), StartedAt = DateTime.Today,
-            Color = Palettes.Tags[_all.Count % 10].Key, Category = GuessCategory(name)
-        };
-        await _store.AddAsync(s);
-        _all.Add(s);
-        Filter = "active";
-        Recompute();
-        Selected = s;
+            var used = Math.Max(0, -balance);
+            use = (double)Math.Clamp(used / limit, 0, 1);
+            limitText = $"{data.Money(used)} of {data.Money(limit)} used";
+        }
+        var market = data.MarketValue(a, balance) is { } worth ? $"worth {data.Exact(worth)} today" : null;
+        return new AccountTile(a, balance, data.Exact(balance), MoneyAccount.TypeName(a.Type), limitText, use) { MarketText = market };
     }
 
-    private static string GuessCategory(string name)
+    // ----- adding to the ledger (from any section) -----
+
+    [RelayCommand] private Task AddEntry() => AddEntryAsync(EntryDirection.Expense);
+    [RelayCommand] private Task AddIncome() => AddEntryAsync(EntryDirection.Income);
+
+    public async Task AddEntryAsync(EntryDirection direction, int? categoryId = null, int? accountId = null)
     {
-        var n = name.ToLowerInvariant();
-        if (new[] { "netflix", "disney", "hbo", "prime video", "youtube premium", "apple tv", "max", "skyshowtime" }.Any(n.Contains)) return "Streaming";
-        if (new[] { "spotify", "apple music", "tidal", "deezer" }.Any(n.Contains)) return "Music";
-        if (new[] { "icloud", "dropbox", "google one", "onedrive", "backblaze" }.Any(n.Contains)) return "Cloud";
-        if (new[] { "adobe", "office", "microsoft 365", "jetbrains", "github", "chatgpt", "claude", "notion", "1password" }.Any(n.Contains)) return "Software";
-        if (new[] { "rent", "mortgage" }.Any(n.Contains)) return "Rent";
-        if (new[] { "electric", "water", "gas", "heating" }.Any(n.Contains)) return "Utilities";
-        if (new[] { "phone", "mobile", "internet", "fiber", "vivacom", "a1", "yettel" }.Any(n.Contains)) return "Phone & internet";
-        if (new[] { "gym", "fitness" }.Any(n.Contains)) return "Gym";
-        if (new[] { "insurance" }.Any(n.Contains)) return "Insurance";
-        if (new[] { "xbox", "playstation", "nintendo", "game pass", "steam" }.Any(n.Contains)) return "Games";
-        return "";
+        if (await ReadyAsync() is not { } data) return;
+        var dialog = new EntryDialogViewModel(data, direction, null, SaveDraftAsync);
+        if (categoryId != null) dialog.SelectCategoryById(categoryId);
+        if (accountId != null) dialog.SelectAccountById(accountId);
+        await _dialogs.ShowAsync(dialog);
+        if (dialog.SavedCount > 0) _toasts.Success(dialog.SavedCount == 1 ? "Saved" : $"Saved {dialog.SavedCount} entries");
     }
 
-    /// <summary>Logs a payment for the current due date and moves the due date to the next cycle.</summary>
-    [RelayCommand]
-    private async Task MarkPaid(Subscription? s)
+    private async Task SaveDraftAsync(EntryDraft draft) => await Ledger.AddAsync(draft);
+
+    /// <summary>"Record the payment in Money" from an invoice in the File vault: money out, filled in from it, linked to it.</summary>
+    private async Task AddEntryForDocumentAsync(MoneyDocumentEntry doc)
     {
-        s ??= Selected;
-        if (s == null) return;
-        var payment = new Payment { SubscriptionId = s.Id, Date = DateTime.Today, Amount = s.Amount, Currency = s.Currency };
-        await _store.AddAsync(payment);
-        var previous = s.NextDue;
-        if (s.Cycle == BillingCycle.Once) s.IsActive = false;
+        if (await ReadyAsync() is not { } data) return;
+        Show("Entries");
+        var dialog = new EntryDialogViewModel(data, EntryDirection.Expense, null, SaveDraftAsync);
+        dialog.Prefill(doc.Amount, doc.Payee, doc.Note, doc.Date, doc.FileId);
+        await _dialogs.ShowAsync(dialog);
+        if (dialog.SavedCount > 0) _toasts.Success("Saved — the entry is linked to the invoice (📎)");
+    }
+
+    /// <summary>Opens an entry to change it (a transfer opens the transfer dialog; one from Gamble or Stocks its own, locked one).</summary>
+    public async Task EditEntryAsync(MoneyEntry entry)
+    {
+        if (await ReadyAsync() is not { } data) return;
+        if (entry.IsLinked)
+        {
+            await OpenLinkedAsync(entry, data);
+            return;
+        }
+        if (entry.IsTransfer)
+        {
+            await TransferAsync(entry);
+            return;
+        }
+        var dialog = new EntryDialogViewModel(data, entry.Direction, entry, d => Ledger.UpdateAsync(entry, d));
+        var result = await _dialogs.ShowAsync(dialog);
+        if (result is "delete") await DeleteEntriesAsync([entry]);
+        else if (result is "duplicate") await CopyEntryAsync(entry);
+    }
+
+    /// <summary>
+    /// An entry from Gamble or Stocks: its amount and date are locked (they're changed there). Picking an account or a category
+    /// here is for every result of that site, or every entry of that portfolio, before and after.
+    /// </summary>
+    private async Task OpenLinkedAsync(MoneyEntry entry, LedgerData data)
+    {
+        // A bankroll's deposit, withdrawal or bonus (1.4.9): everything about it is set in Spin & Go.
+        if (entry.SpinMoveId is int move)
+        {
+            var bankroll = await Store.RunAsync(db => db.SpinBankrollMoves.IgnoreQueryFilters().Where(m => m.Id == Math.Abs(move)).Select(m => (int?)m.BankrollId).FirstOrDefault());
+            _nav.NavigateTo("Gamble", new GambleTarget("Spins", View: "bankroll", BankrollId: bankroll));
+            return;
+        }
+        var settings = await Links.GetSettingsAsync();
+        bool gamble = entry.GambleEntryId != null;
+        string site = gamble ? data.PayeeName(entry.PayeeId) : "";
+        int? portfolioId = null;
+        string portfolioName = "";
+        string gambleSection = "Overview";
+        if (gamble)
+            gambleSection = await Store.RunAsync(db => db.GambleEntries.IgnoreQueryFilters().Where(g => g.Id == entry.GambleEntryId).Select(g => (GambleKind?)g.Kind).FirstOrDefault())
+                is { } kind ? GambleEntry.KindName(kind) : "Overview";
         else
         {
-            var next = s.Advance(s.NextDue);
-            while (next.Date <= DateTime.Today && s.Cycle != BillingCycle.Once) next = s.Advance(next);
-            s.NextDue = next;
+            var link = await Store.RunAsync(db => db.StockTrades.IgnoreQueryFilters().Where(t => t.Id == entry.StockTradeId)
+                .Select(t => new { t.PortfolioId }).FirstOrDefault());
+            portfolioId = link?.PortfolioId;
+            if (portfolioId is int pid)
+                portfolioName = await Store.RunAsync(db => db.StockPortfolios.IgnoreQueryFilters().Where(p => p.Id == pid).ToList().Select(p => p.DisplayName).FirstOrDefault() ?? "");
         }
-        _dirty.Add(s);
-        await FlushAsync();
-        Recompute();
-        if (ReferenceEquals(Selected, s)) Payments.Insert(0, payment);
-        _toasts.Show(s.IsActive ? $"Paid {s.AmountDisplay} — next due {Format.FriendlyDay(s.NextDue).ToLowerInvariant()}" : $"Paid {s.AmountDisplay}",
-            ToastKind.Success, "Undo", async () =>
+        int? category = gamble ? settings.GambleCategoryId : settings.StocksCategoryId;
+        var dialog = new LinkedEntryDialogViewModel(data, entry, gamble, site, portfolioName, category is > 0 ? category : entry.CategoryId);
+        var result = await _dialogs.ShowAsync(dialog);
+        if (result is "open")
+        {
+            if (gamble) _nav.NavigateTo("Gamble", new GambleTarget(gambleSection, entry.GambleEntryId));
+            else _nav.NavigateTo("Stocks", new StockTarget("Trades", TradeId: entry.StockTradeId));
+            return;
+        }
+        if (result is not true) return;
+        // Tags are this entry's own: only that column is written (the rest belongs to the other tab and may have just moved).
+        if (dialog.TagsChanged)
+        {
+            var tags = string.Join(", ", dialog.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.CurrentCultureIgnoreCase));
+            await Store.RunAsync(db =>
             {
-                await _store.DeleteAsync(payment);
-                s.NextDue = previous;
-                s.IsActive = true;
-                _dirty.Add(s);
-                await FlushAsync();
-                Recompute();
-                Payments.Remove(payment);
+                if (db.MoneyEntries.IgnoreQueryFilters().AsTracking().FirstOrDefault(e => e.Id == entry.Id) is not { } tracked) return;
+                tracked.Tags = tags;
+                tracked.UpdatedAt = DateTime.Now;
+                db.SaveChanges();
             });
+            Ledger.NotifyChanged();
+        }
+        var said = new List<string>();
+        if (dialog.AccountChanged && dialog.Account is { } account)
+        {
+            if (gamble)
+            {
+                await Links.SetGambleSiteAccountAsync(site, account.Id);
+                said.Add(site.Length > 0 ? $"Every result from {site} goes to {account.Name}" : $"Gamble's results without a site go to {account.Name}");
+            }
+            else if (portfolioId is int pid)
+            {
+                await Links.SetPortfolioAccountAsync(pid, account.Id);
+                said.Add($"Everything from {portfolioName} goes to {account.Name}");
+            }
+        }
+        if (dialog.CategoryChanged && dialog.Category is { } chosen)
+        {
+            if (gamble) await Links.SetGambleCategoryAsync(chosen.Id);
+            else await Links.SetStocksCategoryAsync(chosen.Id);
+            said.Add($"filed under {chosen.Name}");
+        }
+        if (said.Count > 0) _toasts.Success(string.Join(", ", said));
+    }
+
+    /// <summary>A new entry with the details of another (dated today).</summary>
+    public async Task CopyEntryAsync(MoneyEntry entry)
+    {
+        if (await ReadyAsync() is not { } data) return;
+        if (entry.IsLinked) { _toasts.Info($"This one comes from {entry.LinkedTab} — add the next one there"); return; }
+        if (entry.IsTransfer) { await TransferAsync(null, entry.AccountId); return; }
+        var copy = new EntryDialogViewModel(data, entry.Direction, entry, SaveDraftAsync, asCopy: true);
+        await _dialogs.ShowAsync(copy);
+        if (copy.SavedCount > 0) _toasts.Success("Saved");
+    }
+
+    public async Task DeleteEntriesAsync(IReadOnlyList<MoneyEntry> entries)
+    {
+        // Results from Gamble and Stocks are deleted there (they'd come back on the next pass).
+        if (entries.FirstOrDefault(e => e.IsLinked) is { } linked)
+        {
+            _toasts.Info($"Entries from {linked.LinkedTab} are deleted in {linked.LinkedTab}");
+            entries = entries.Where(e => !e.IsLinked).ToList();
+        }
+        if (entries.Count == 0) return;
+        var undo = await Ledger.DeleteAsync(entries);
+        _toasts.Show(entries.Count == 1 ? "Entry deleted" : $"{entries.Count} entries deleted", ToastKind.Info, "Undo", async () => await undo());
     }
 
     [RelayCommand]
-    private async Task ToggleActive()
+    private async Task Basket()
     {
-        if (Selected is not { } s) return;
-        s.IsActive = !s.IsActive;
-        _dirty.Add(s);
-        await FlushAsync();
-        _toasts.Info(s.IsActive ? $"{s.Name} is active again" : $"{s.Name} marked as cancelled — kept in Cancelled");
+        if (await ReadyAsync() is not { } data) return;
+        var dialog = new BasketDialogViewModel(data);
+        if (await _dialogs.ShowAsync(dialog) is not List<EntryDraft> drafts || drafts.Count == 0) return;
+        var saved = await Ledger.AddAsync(drafts);
+        _toasts.Show($"Saved {saved.Count} {(saved.Count == 1 ? "entry" : "entries")} · {data.Exact(saved.Sum(e => e.Amount))}", ToastKind.Success, "Undo", async () =>
+        {
+            await Ledger.DeleteAsync(saved);
+        });
+    }
+
+    [RelayCommand] private Task Transfer() => TransferAsync(null);
+
+    public async Task TransferAsync(MoneyEntry? existing, int? fromId = null)
+    {
+        if (await ReadyAsync() is not { } data) return;
+        if (data.OpenAccounts.Count() < 2 && existing == null)
+        {
+            _toasts.Info("Moving money needs two accounts — add another in Accounts");
+            Show("Accounts");
+            return;
+        }
+        var dialog = new TransferDialogViewModel(data, existing, fromId);
+        var result = await _dialogs.ShowAsync(dialog);
+        if (result is "delete" && existing != null) { await DeleteEntriesAsync([existing]); return; }
+        if (result is not true || dialog.From == null || dialog.To == null || dialog.Amount is not { } amount) return;
+        await Ledger.TransferAsync(dialog.Date, amount, dialog.From.Id, dialog.To.Id, dialog.Note, dialog.CountAsSpending, existing);
+        if (existing == null) _toasts.Success($"Moved {data.Exact(amount)} from {dialog.From.Name} to {dialog.To.Name}");
+    }
+
+    /// <summary>The ledger with at least one account (an entry needs somewhere to come from).</summary>
+    public async Task<LedgerData?> ReadyAsync()
+    {
+        if (Data == null) await ReloadAsync();
+        if (Data == null) return null;
+        if (!Data.OpenAccounts.Any())
+        {
+            _toasts.Info("Add an account first — cash, a bank card, savings");
+            Show("Accounts");
+            await Accounts.AddAccountCommand.ExecuteAsync(null);
+            if (Data == null || !Data.OpenAccounts.Any()) return null;
+        }
+        return Data;
     }
 
     [RelayCommand]
-    private async Task Delete()
+    private void OpenAccount(AccountTile? tile)
     {
-        if (Selected is not { } s) return;
-        if (!await _dialogs.ConfirmAsync("Delete?", $"“{s.Name}” and its payment history will be deleted.", "Delete", danger: true)) return;
-        _dirty.Remove(s);
-        await _store.DeleteAsync(s);
-        _all.Remove(s);
-        Selected = null;
-        Recompute();
-    }
-
-    [RelayCommand]
-    private async Task LinkVault()
-    {
-        if (Selected is not { } s) return;
-        var profiles = await _store.ListAsync<VaultProfile>(q => q.OrderBy(p => p.Name));
-        if (profiles.Count == 0) { _toasts.Info("Add the login to the Vault first"); return; }
-        var options = profiles.OrderByDescending(p => p.Name.Contains(s.Name, StringComparison.CurrentCultureIgnoreCase) || s.Name.Contains(p.Name, StringComparison.CurrentCultureIgnoreCase))
-            .Select(p => new PickOption(p.Name, string.IsNullOrWhiteSpace(p.Website) ? p.Category : p.Website, p.Icon, p, p.Color)).ToList();
-        if (await _dialogs.ShowAsync(new PickDialogViewModel("Link a Vault login", $"Which Vault profile has the login for {s.Name}?", options, "Search the vault")) is not PickOption { Value: VaultProfile profile }) return;
-        s.VaultProfileId = profile.Id;
-        s.VaultName = profile.Name;
-        if (string.IsNullOrWhiteSpace(s.Url) && !string.IsNullOrWhiteSpace(profile.Website)) s.Url = profile.Website;
-        _dirty.Add(s);
-        await FlushAsync();
-    }
-
-    [RelayCommand]
-    private void OpenVault()
-    {
-        if (Selected?.VaultProfileId is int id) _nav.NavigateTo("Vault", id);
-    }
-
-    [RelayCommand]
-    private void OpenWebsite()
-    {
-        if (Selected is { Url.Length: > 0 } s) UiCommands.OpenUrl.Execute(s.Url.Contains("://") ? s.Url : "https://" + s.Url);
-    }
-
-    [RelayCommand]
-    private void SetMainCurrency(string? currency)
-    {
-        if (currency == null) return;
-        _settings.Current.Currency = currency;
-        MainCurrency = currency;
-        Recompute();
-    }
-
-    [RelayCommand]
-    private async Task DeletePayment(Payment? p)
-    {
-        if (p == null) return;
-        await _store.DeleteAsync(p);
-        Payments.Remove(p);
+        if (tile == null) return;
+        Show("Entries");
+        Entries.FilterByAccount(tile.Account.Id);
     }
 
     public void Dispose()
     {
-        _saveTimer.Stop();
-        if (Selected != null) Selected.PropertyChanged -= OnItemChanged;
+        _disposed = true;
+        _reload.Stop();
+        Ledger.Changed -= OnLedgerChanged;
+        Bills.Dispose();
     }
 }

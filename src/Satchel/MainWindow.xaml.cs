@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Satchel.Behaviors;
 using Satchel.Core;
@@ -20,8 +21,19 @@ public partial class MainWindow : Window
         InitializeComponent();
         DnD.Root = DragRoot;
         Title = AppInfo.Name;
-        RestorePlacement();
-        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+        bool restored = RestorePlacement();
+        SourceInitialized += (_, _) =>
+        {
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+            // Satchel travels between PCs on a flash drive: a size saved on a big monitor must still fit a laptop's screen,
+            // and the first start opens at a comfortable size for this screen.
+            WindowFit.FitMinimumSize(this);
+            WindowFit.EnsureOnScreen(this, restored ? 1.0 : 0.92);
+        };
+        Immersive.Changed += OnImmersiveChanged;
+        Closed += (_, _) => Immersive.Changed -= OnImmersiveChanged;
+        // Maximized on another monitor (or after the screen setup changed): the overhang may differ.
+        SizeChanged += (_, _) => { if (WindowState == WindowState.Maximized) UpdateMaximizedMargin(); };
         StateChanged += OnStateChanged;
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewMouseDown += OnPreviewMouseDown;
@@ -61,8 +73,32 @@ public partial class MainWindow : Window
     private async void OnStateChanged(object? sender, EventArgs e)
     {
         MaxButton.Content = WindowState == WindowState.Maximized ? Glyphs.ChromeRestore : Glyphs.ChromeMaximize;
+        UpdateMaximizedMargin();
         if (WindowState == WindowState.Minimized && Settings.LockOnMinimize && Vm.IsUnlocked)
             await Vm.LockAsync();
+    }
+
+    /// <summary>
+    /// A maximized window hangs over the screen edges by its (invisible) resize frame — Windows does that whatever
+    /// WM_GETMINMAXINFO asks for — so the content steps in by that much: the caption buttons, the sidebar's edge and the
+    /// bottom row all stay on screen.
+    /// </summary>
+    private void UpdateMaximizedMargin()
+    {
+        var chrome = WindowChrome.GetWindowChrome(this);
+        if (WindowState != WindowState.Maximized || _immersive)
+        {
+            RootGrid.Margin = new Thickness(0);
+            if (chrome != null && !_immersive) chrome.CaptionHeight = 44;
+            return;
+        }
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (WindowFit.Bounds(this) is not { } r || WindowFit.MonitorOf(hwnd) is not { } m) return;
+        double s = WindowFit.Scale(this);
+        var margin = new Thickness(Math.Max(0, m.Work.Left - r.Left) / s, Math.Max(0, m.Work.Top - r.Top) / s,
+            Math.Max(0, r.Right - m.Work.Right) / s, Math.Max(0, r.Bottom - m.Work.Bottom) / s);
+        RootGrid.Margin = margin;
+        if (chrome != null) chrome.CaptionHeight = 44 + margin.Top;
     }
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -88,6 +124,7 @@ public partial class MainWindow : Window
             KeyBindingService.Recorder = null;
         }
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.DeadCharProcessed) key = e.DeadCharProcessedKey; // ` and ^ are dead keys on some layouts
         var mods = Keyboard.Modifiers;
         bool ctrl = mods.HasFlag(ModifierKeys.Control);
         var music = Vm.Music;
@@ -161,6 +198,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        // F5 (1.5.0): every tab reloads, and mail, videos, feeds, stocks and GitHub are checked now.
+        if (key == Key.F5 && mods == ModifierKeys.None && !dialogOpen && shell != null)
+        {
+            e.Handled = true;
+            Vm.Palette = null;
+            await shell.RefreshAllAsync();
+            return;
+        }
+
         // F1: keyboard cheat sheet.
         if (key == Key.F1 && mods == ModifierKeys.None && !dialogOpen)
         {
@@ -212,7 +258,7 @@ public partial class MainWindow : Window
                 Vm.Palette = null;
                 shell?.NavigateTo("Clock");
                 return;
-            case Key.Oem5 or Key.OemBackslash when mods == ModifierKeys.Control:
+            case var k when mods == ModifierKeys.Control && (k is Key.Oem5 or Key.OemBackslash or Key.Oem3 || IsKeyUnderEsc(k)):
                 e.Handled = true;
                 if (shell != null) shell.IsSidebarCollapsed = !shell.IsSidebarCollapsed;
                 return;
@@ -280,25 +326,99 @@ public partial class MainWindow : Window
         _ = Dispatcher.BeginInvoke(new Action(Close));
     }
 
-    private void RestorePlacement()
+    /// <summary>The size and place from last time (it's kept on screen once the window exists, see <see cref="WindowFit"/>).</summary>
+    private bool RestorePlacement()
     {
         var p = Settings.Window;
-        if (p == null || p.Width < MinWidth || p.Height < MinHeight) return;
+        if (p == null || p.Width < 320 || p.Height < 240) return false;
         var virtualScreen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
             SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
         var rect = new Rect(p.Left, p.Top, p.Width, p.Height);
-        if (!virtualScreen.IntersectsWith(rect) || rect.Left + 100 > virtualScreen.Right || rect.Top + 50 > virtualScreen.Bottom) return;
+        // On a screen setup where that spot no longer exists (another PC), open centred instead.
+        if (!virtualScreen.IntersectsWith(rect) || rect.Left + 100 > virtualScreen.Right || rect.Top + 50 > virtualScreen.Bottom)
+        {
+            Width = Math.Min(p.Width, SystemParameters.WorkArea.Width);
+            Height = Math.Min(p.Height, SystemParameters.WorkArea.Height);
+            if (p.Maximized) Loaded += (_, _) => WindowState = WindowState.Maximized;
+            return true;
+        }
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = p.Left;
         Top = p.Top;
         Width = p.Width;
         Height = p.Height;
         if (p.Maximized) Loaded += (_, _) => WindowState = WindowState.Maximized;
+        return true;
+    }
+
+    // ----- full-screen video: the window covers its whole monitor and the caption buttons step aside -----
+
+    private WindowState _stateBeforeImmersive;
+    private Rect _boundsBeforeImmersive;
+    private bool _immersive;
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKey(uint code, uint mapType);
+
+    /// <summary>
+    /// The key under Esc (left of 1) on any keyboard layout. It types ` on a US layout but other characters elsewhere
+    /// (Bulgarian, German…), so it's recognised by where it sits — its scan code, 0x29 — not by what it types.
+    /// </summary>
+    private static bool IsKeyUnderEsc(Key key)
+    {
+        int vk = KeyInterop.VirtualKeyFromKey(key);
+        return vk != 0 && MapVirtualKey((uint)vk, 0 /* MAPVK_VK_TO_VSC */) == 0x29;
+    }
+
+    /// <summary>
+    /// Full-screen video: the window becomes a borderless window exactly the size of its monitor (taskbar included) and
+    /// stays above the taskbar; leaving puts it back as it was.
+    /// </summary>
+    private void OnImmersiveChanged()
+    {
+        bool on = Immersive.IsOn;
+        if (on == _immersive) return;
+        var chrome = WindowChrome.GetWindowChrome(this);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (on)
+        {
+            _stateBeforeImmersive = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+            _boundsBeforeImmersive = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+            _immersive = true;
+            CaptionButtons.Visibility = Visibility.Collapsed;
+            if (chrome != null) { chrome.CaptionHeight = 0; chrome.ResizeBorderThickness = new Thickness(0); }
+            WindowState = WindowState.Normal;
+            RootGrid.Margin = new Thickness(0);
+            if (WindowFit.MonitorOf(hwnd) is { } m)
+                SetWindowPos(hwnd, IntPtr.Zero, m.Monitor.Left, m.Monitor.Top, m.Monitor.Width, m.Monitor.Height, 0x0040 /* SWP_SHOWWINDOW */);
+            Topmost = true;
+            Activate();
+        }
+        else
+        {
+            _immersive = false;
+            Topmost = false;
+            CaptionButtons.Visibility = Visibility.Visible;
+            if (chrome != null) { chrome.CaptionHeight = 44; chrome.ResizeBorderThickness = new Thickness(6); }
+            if (!_boundsBeforeImmersive.IsEmpty)
+            {
+                Left = _boundsBeforeImmersive.Left;
+                Top = _boundsBeforeImmersive.Top;
+                Width = _boundsBeforeImmersive.Width;
+                Height = _boundsBeforeImmersive.Height;
+            }
+            WindowState = _stateBeforeImmersive;
+            UpdateMaximizedMargin();
+        }
     }
 
     private void SavePlacement()
     {
-        var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        // Closed while a video was full screen: remember the window as it was before.
+        var bounds = _immersive ? _boundsBeforeImmersive : WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (bounds.IsEmpty) return;
         Settings.Window = new WindowPlacement
         {
@@ -306,7 +426,7 @@ public partial class MainWindow : Window
             Top = bounds.Top,
             Width = bounds.Width,
             Height = bounds.Height,
-            Maximized = WindowState == WindowState.Maximized
+            Maximized = _immersive ? _stateBeforeImmersive == WindowState.Maximized : WindowState == WindowState.Maximized
         };
         App.Services.GetRequiredService<SettingsService>().SaveNow();
     }
@@ -354,13 +474,24 @@ public partial class MainWindow : Window
         var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
         if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
         var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
-        mmi.MaxPosition.X = info.Work.Left - info.Monitor.Left;
-        mmi.MaxPosition.Y = info.Work.Top - info.Monitor.Top;
-        mmi.MaxSize.X = info.Work.Right - info.Work.Left;
-        mmi.MaxSize.Y = info.Work.Bottom - info.Work.Top;
+        // Full-screen video covers the whole monitor; otherwise maximizing stops at the taskbar.
+        var area = _immersive ? info.Monitor : info.Work;
+        mmi.MaxPosition.X = area.Left - info.Monitor.Left;
+        mmi.MaxPosition.Y = area.Top - info.Monitor.Top;
+        mmi.MaxSize.X = area.Right - area.Left;
+        mmi.MaxSize.Y = area.Bottom - area.Top;
         Marshal.StructureToPtr(mmi, lParam, true);
+#if DEBUG
+        MinMaxLog = $"calls={++_minMaxCalls} maxPos=({mmi.MaxPosition.X},{mmi.MaxPosition.Y}) maxSize={mmi.MaxSize.X}x{mmi.MaxSize.Y} track={mmi.MaxTrackSize.X}x{mmi.MaxTrackSize.Y}";
+#endif
         return IntPtr.Zero;
     }
+
+#if DEBUG
+    private static int _minMaxCalls;
+    /// <summary>The last WM_GETMINMAXINFO answer (debug automation).</summary>
+    public static string MinMaxLog { get; private set; } = "no calls";
+#endif
 
     #endregion
 }

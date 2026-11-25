@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -47,6 +47,13 @@ public partial class BoardView : UserControl
     private StickyNote? _activeSticky;
     private StickyNote? _connectFrom;
     private Point _connectStart;
+    // panning with the middle mouse button
+    private Point? _panFrom;
+    private Point _panOffset;
+    // the selection box dragged on empty canvas
+    private Point? _marqueeFrom;
+    private bool _marqueeAdd;
+    private HashSet<StickyNote> _marqueeBase = [];
 
     public BoardView()
     {
@@ -60,6 +67,7 @@ public partial class BoardView : UserControl
                 _vm.StudyLoadRequested -= OnStudyLoad;
                 _vm.StudySeekRequested -= OnStudySeek;
                 _vm.RevealRequested -= OnReveal;
+                _vm.FlushEditorsRequested -= FlushEditors;
             }
             _vm = e.NewValue as BoardViewModel;
             if (_vm == null) return;
@@ -68,6 +76,7 @@ public partial class BoardView : UserControl
             _vm.StudyLoadRequested += OnStudyLoad;
             _vm.StudySeekRequested += OnStudySeek;
             _vm.RevealRequested += OnReveal;
+            _vm.FlushEditorsRequested += FlushEditors;
             ApplyBoardStyle();
         };
         BuildFormatColors();
@@ -140,8 +149,27 @@ public partial class BoardView : UserControl
 
     private void OnStickyMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is StickyNote s) _vm?.BringToFront(s);
-        if (_vm?.SelectedLink != null) _vm.SelectedLink = null;
+        if ((sender as FrameworkElement)?.DataContext is not StickyNote s || _vm == null) return;
+        if (_vm.SelectedLink != null) _vm.SelectedLink = null;
+        if (Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            // Ctrl+click picks notes to move, colour or delete together (no typing, no dragging).
+            _vm.ToggleSelected(s);
+            HideFormatBar();
+            Focus();
+            e.Handled = true;
+            return;
+        }
+        if (!s.IsSelected) _vm.ClearSelection();
+        _vm.BringToFront(s);
+    }
+
+    /// <summary>Writes what's being typed in every note on the board into the notes (before they're read, e.g. to make a checklist).</summary>
+    private void FlushEditors()
+    {
+        if (_vm == null) return;
+        foreach (var s in _vm.Stickies.Where(s => s.IsText))
+            if (RootOf(s) is { } root && FindByName(root, "editor") is RichTextEditor editor) editor.Flush();
     }
 
     private void Lift(Grid root, bool up)
@@ -157,6 +185,7 @@ public partial class BoardView : UserControl
 
     private void OnDragStarted(object sender, DragStartedEventArgs e)
     {
+        if ((sender as FrameworkElement)?.DataContext is StickyNote { IsSelected: false }) _vm?.ClearSelection();
         if (StickyRoot((DependencyObject)sender) is { } root) Lift(root, true);
         HideFormatBar();
     }
@@ -164,6 +193,12 @@ public partial class BoardView : UserControl
     private void OnDragDelta(object sender, DragDeltaEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not StickyNote s) return;
+        // A selected note takes the rest of the selection with it.
+        if (s.IsSelected && _vm?.SelectionCount > 1)
+        {
+            _vm.MoveSelected(e.HorizontalChange, e.VerticalChange);
+            return;
+        }
         s.X = Math.Clamp(s.X + e.HorizontalChange, 0, BoardViewModel.CanvasWidth - s.Width);
         s.Y = Math.Clamp(s.Y + e.VerticalChange, 0, BoardViewModel.CanvasHeight - s.Height);
     }
@@ -412,6 +447,20 @@ public partial class BoardView : UserControl
 
     private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
     {
+        if (_marqueeFrom is { } from && _vm != null)
+        {
+            var at = e.GetPosition(Surface);
+            if (Marquee.Visibility != Visibility.Visible && Math.Abs(at.X - from.X) < 4 && Math.Abs(at.Y - from.Y) < 4) return;
+            var box = new Rect(from, at);
+            Marquee.Visibility = Visibility.Visible;
+            Canvas.SetLeft(Marquee, box.X);
+            Canvas.SetTop(Marquee, box.Y);
+            Marquee.Width = box.Width;
+            Marquee.Height = box.Height;
+            // Every note the box touches (plus the ones already picked when Ctrl was held).
+            _vm.Select(_vm.Stickies.Where(s => box.IntersectsWith(new Rect(s.X, s.Y, s.Width, s.Height))).Concat(_marqueeBase));
+            return;
+        }
         if (_connectFrom == null) return;
         var p = e.GetPosition(Surface);
         // Snap the preview to the pin of a note under the cursor on corkboards.
@@ -421,6 +470,13 @@ public partial class BoardView : UserControl
 
     private async void OnSurfaceMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_marqueeFrom != null)
+        {
+            bool dragged = Marquee.Visibility == Visibility.Visible;
+            EndMarquee();
+            if (!dragged && !_marqueeAdd) _vm?.ClearSelection(); // a click on empty canvas deselects
+            return;
+        }
         if (_connectFrom == null || _vm == null) return;
         var from = _connectFrom;
         _connectFrom = null;
@@ -434,8 +490,20 @@ public partial class BoardView : UserControl
         }
     }
 
+    private void EndMarquee()
+    {
+        _marqueeFrom = null;
+        Marquee.Visibility = Visibility.Collapsed;
+        if (Surface.IsMouseCaptured) Surface.ReleaseMouseCapture();
+    }
+
     private void OnSurfaceLostCapture(object sender, MouseEventArgs e)
     {
+        if (_marqueeFrom != null)
+        {
+            _marqueeFrom = null;
+            Marquee.Visibility = Visibility.Collapsed;
+        }
         if (_connectFrom == null) return;
         _connectFrom = null;
         OverLinks.SetPending(null, null);
@@ -493,10 +561,69 @@ public partial class BoardView : UserControl
         if (e.OriginalSource is not Canvas && e.OriginalSource != StickyHost) return;
         _vm.SelectedLink = null;
         Focus();
-        if (e.ClickCount != 2) return;
-        await _vm.AddStickyAt(e.GetPosition(Surface));
+        HideFormatBar();
+        if (e.ClickCount == 2)
+        {
+            await _vm.AddStickyAt(e.GetPosition(Surface));
+            e.Handled = true;
+            return;
+        }
+        // Drag a box to select notes (Ctrl adds to the selection); a click on its own deselects.
+        _marqueeFrom = e.GetPosition(Surface);
+        _marqueeAdd = Keyboard.Modifiers == ModifierKeys.Control;
+        _marqueeBase = _marqueeAdd ? _vm.SelectedStickies.ToHashSet() : [];
+        Surface.CaptureMouse();
         e.Handled = true;
     }
+
+    private void OnSelectionColor(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ColorOption option) _vm?.ColorSelectedCommand.Execute(option.Key);
+        e.Handled = true;
+    }
+
+    // ----- moving around with the middle mouse button (anywhere, over notes too) -----
+
+    private void OnScrollMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle) return;
+        _panFrom = e.GetPosition(Scroll);
+        _panOffset = new Point(Scroll.HorizontalOffset, Scroll.VerticalOffset);
+        Scroll.CaptureMouse();
+        Scroll.Cursor = Cursors.ScrollAll;
+        e.Handled = true;
+    }
+
+    private void OnScrollMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_panFrom is not { } from) return;
+        var at = e.GetPosition(Scroll);
+        Scroll.ScrollToHorizontalOffset(_panOffset.X - (at.X - from.X));
+        Scroll.ScrollToVerticalOffset(_panOffset.Y - (at.Y - from.Y));
+        e.Handled = true;
+    }
+
+    private void OnScrollMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle || _panFrom == null) return;
+        EndPan();
+        e.Handled = true;
+    }
+
+    private void OnScrollLostCapture(object sender, MouseEventArgs e)
+    {
+        if (_panFrom != null && !Scroll.IsMouseCaptured) EndPan();
+    }
+
+    private void EndPan()
+    {
+        _panFrom = null;
+        Scroll.ClearValue(CursorProperty);
+        if (Scroll.IsMouseCaptured) Scroll.ReleaseMouseCapture();
+    }
+
+    /// <summary>Is the board being moved with the middle button (tests)?</summary>
+    public bool IsPanning => _panFrom != null;
 
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -507,8 +634,29 @@ public partial class BoardView : UserControl
             if (ImagePreview.Visibility == Visibility.Visible) { ImagePreview.Visibility = Visibility.Collapsed; e.Handled = true; return; }
             if (_connectFrom != null) { Surface.ReleaseMouseCapture(); e.Handled = true; return; }
             if (_vm.SelectedLink != null) { _vm.SelectedLink = null; e.Handled = true; return; }
+            if (!typing && _vm.HasSelection) { _vm.ClearSelection(); e.Handled = true; return; }
         }
         if (typing) return;
+        if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            _vm.SelectAll();
+            return;
+        }
+        if (_vm.HasSelection && e.Key is Key.Left or Key.Right or Key.Up or Key.Down && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift)
+        {
+            // Arrow keys nudge the selected notes (Shift: further).
+            e.Handled = true;
+            double step = Keyboard.Modifiers == ModifierKeys.Shift ? 20 : 2;
+            _vm.MoveSelected(e.Key == Key.Left ? -step : e.Key == Key.Right ? step : 0, e.Key == Key.Up ? -step : e.Key == Key.Down ? step : 0);
+            return;
+        }
+        if (e.Key is Key.Delete or Key.Back && _vm.SelectedLink == null && _vm.HasSelection)
+        {
+            e.Handled = true;
+            await _vm.DeleteSelectedCommand.ExecuteAsync(null);
+            return;
+        }
         if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control)
         {
             e.Handled = true;

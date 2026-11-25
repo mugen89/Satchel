@@ -14,7 +14,7 @@
             <Border Background="{DynamicResource ElevatedBrush}" CornerRadius="{DynamicResource RadiusLarge}" Effect="{DynamicResource DialogShadow}" />
             <Border Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
                     CornerRadius="{DynamicResource RadiusLarge}" Padding="24,22">
-                <ContentPresenter Content="{Binding}" />
+                <ContentPresenter x:Name="Presenter" Content="{Binding}" />
             </Border>
         </Grid>
     </Grid>

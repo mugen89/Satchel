@@ -1,15 +1,76 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.EntityFrameworkCore;
 using Satchel.Behaviors;
 using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
 using Satchel.Services;
+using Satchel.ViewModels.Dialogs;
 
 namespace Satchel.ViewModels;
 
-/// <summary>YouTube companion: follow channels (RSS), save videos, watch in the app with timestamped notes and a notes board.</summary>
+/// <summary>Opens the Videos page playing this video at this moment (from the mini player, or when pages reload).</summary>
+public sealed record VideoResume(int VideoId, double Start, bool Autoplay = true);
+
+/// <summary>A channel group in the Videos side panel — or, with no group, the channels outside any group.</summary>
+public sealed partial class ChannelGroupView : ObservableObject
+{
+    public ChannelGroupView(VideoGroup? group)
+    {
+        Group = group;
+        _isCollapsed = group?.IsCollapsed ?? false;
+    }
+
+    public VideoGroup? Group { get; }
+    public bool IsUngrouped => Group == null;
+    public string Title => Group?.Name ?? "Other channels";
+    public string ColorKey => Group?.Color ?? "slate";
+    public string Icon => string.IsNullOrEmpty(Group?.Icon) ? Glyphs.Folder : Group!.Icon;
+    public bool IsPrivate => Group?.IsPrivate ?? false;
+    public ObservableCollection<VideoChannel> Channels { get; } = [];
+
+    /// <summary>The ungrouped list only gets a header when there are groups above it.</summary>
+    [ObservableProperty] private bool _showHeader = true;
+    [ObservableProperty] private bool _isCollapsed;
+    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private int _newCount;
+
+    public bool IsEmpty => Channels.Count == 0;
+
+    /// <summary>The line an empty list shows; it's part of the list, so dropping a channel on it works.</summary>
+    public string EmptyHint => IsUngrouped ? "Drop here for no group" : "Drag channels here";
+    /// <summary>"Other channels" only says so when there are groups (it has no header otherwise).</summary>
+    public bool ShowHint => !IsUngrouped || ShowHeader;
+    partial void OnShowHeaderChanged(bool value) => OnPropertyChanged(nameof(ShowHint));
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(ColorKey));
+        OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(IsPrivate));
+    }
+}
+
+/// <summary>A block of the video grid: everything (no header), or one channel, group or date range.</summary>
+public sealed partial class VideoSection(string key, string title, string subtitle, bool hasHeader, IReadOnlyList<Video> items) : ObservableObject
+{
+    public string Key { get; } = key;
+    public string Title { get; } = title;
+    public string Subtitle { get; } = subtitle;
+    public bool HasHeader { get; } = hasHeader;
+    public IReadOnlyList<Video> Items { get; } = items;
+    [ObservableProperty] private bool _isCollapsed;
+}
+
+/// <summary>
+/// YouTube companion: follow channels (RSS) and sort them into groups, save videos, browse them grouped and sorted, and
+/// watch in the app — sized to fit any window, in theater mode, full screen or in a mini player — with timestamped
+/// notes, chapters and a notes board.
+/// </summary>
 public sealed partial class VideosViewModel : PageViewModel, IDisposable
 {
     private readonly INavigator _nav;
@@ -19,12 +80,19 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private readonly SettingsService _settings;
     private readonly WebService _web;
     private readonly VideoFeedService _feed;
+    private readonly MiniPlayerService _mini;
+    private readonly SessionService _session;
     private List<Video> _all = [];
-    private bool _loaded;
+    private List<VideoGroup> _groups = [];
+    private readonly HashSet<string> _collapsedSections = [];
+    private readonly HashSet<int> _descriptionTried = [];
+    private bool _loaded, _disposed;
     private DateTime _lastProgressSave;
 
-    public VideosViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, WebService web, VideoFeedService feed)
+    public VideosViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, WebService web, VideoFeedService feed,
+        MiniPlayerService mini, SessionService session, VideoDownloadService downloads)
     {
+        InitDownloads(downloads);
         _nav = nav;
         _store = store;
         _dialogs = dialogs;
@@ -32,32 +100,79 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         _settings = settings;
         _web = web;
         _feed = feed;
+        _mini = mini;
+        _session = session;
         _feed.Updated += OnFeedUpdated;
+        _feed.Checked += OnFeedChecked;
+        _mini.PropertyChanged += OnMiniChanged;
+    }
+
+    private void OnFeedChecked() => OnPropertyChanged(nameof(StatusText));
+
+    /// <summary>
+    /// On demand (1.5.0): opening Videos checks the channels when it's been half an hour (or not yet since Satchel started);
+    /// nothing checks them in the background.
+    /// </summary>
+    private async Task CheckOnOpenAsync()
+    {
+        if (!_feed.OnDemand || !_web.IsAvailable || Channels.Count == 0 || _feed.IsChecking || IsRefreshing) return;
+        if (_feed.LastRun is { } last && DateTime.Now - last < TimeSpan.FromMinutes(30)) return;
+        IsRefreshing = true;
+        OnPropertyChanged(nameof(StatusText));
+        int added;
+        try { added = await _feed.RefreshAllAsync(notify: false); }
+        finally
+        {
+            IsRefreshing = false;
+            OnPropertyChanged(nameof(StatusText));
+        }
+        if (added > 0) _toasts.Info(added == 1 ? "1 new video" : $"{added} new videos");
     }
 
     public override string Title => "Videos";
     public ObservableCollection<VideoChannel> Channels { get; } = [];
+    public ObservableCollection<ChannelGroupView> ChannelGroups { get; } = [];
     public ObservableCollection<Video> Visible { get; } = [];
+    public ObservableCollection<VideoSection> Sections { get; } = [];
     public ObservableCollection<VideoNote> Notes { get; } = [];
+    public ObservableCollection<VideoChapter> Chapters { get; } = [];
     public ObservableCollection<Video> UpNext { get; } = [];
 
     [ObservableProperty] private string _section = "New";
     [ObservableProperty] private VideoChannel? _selectedChannel;
+    [ObservableProperty] private ChannelGroupView? _selectedGroup;
     [ObservableProperty] private Video? _playing;
     [ObservableProperty] private double _currentTime;
     [ObservableProperty] private double _duration;
     [ObservableProperty] private string _newNote = "";
     [ObservableProperty] private bool _isRefreshing;
+    [ObservableProperty] private string _query = "";
+    /// <summary>The embedded player is playing right now (not paused or ended).</summary>
+    [ObservableProperty] private bool _isPlayerPlaying;
+    [ObservableProperty] private bool _isFullscreen;
+    /// <summary>The panel next to the video: "Notes" or "Chapters".</summary>
+    [ObservableProperty] private string _sideTab = "Notes";
+    [ObservableProperty] private bool _showDescription;
 
     public int NewCount => _all.Count(v => v.State == VideoState.New && v.ChannelId != null && (!HideShorts || !v.IsShort));
     public int LaterCount => _all.Count(v => v.IsWatchLater);
     public int SavedCount => _all.Count(v => v.IsSaved);
+    public int InProgressCount => _all.Count(v => v.IsInProgress);
     public bool IsPlaying => Playing != null;
     public bool IsEmpty => Visible.Count == 0;
     public bool HasChannels => Channels.Count > 0;
+    public bool HasGroups => _groups.Count > 0;
     public bool IsOnline => _web.IsAvailable;
     public bool PlayInApp => _settings.Current.VideoPlayInApp;
     public string CurrentTimeText => YouTube.FormatTime(CurrentTime);
+    public bool HasChapters => Chapters.Count > 0;
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Playing?.Description);
+    public bool IsChaptersTab => SideTab == "Chapters" && HasChapters;
+    public string ResultText => Query.Trim().Length == 0 ? "" : Visible.Count == 1 ? "1 video" : $"{Visible.Count} videos";
+
+    /// <summary>The mini player is showing a video (the Videos page says so and can take it back).</summary>
+    public bool IsMiniOpen => _mini.IsOpen;
+    public string MiniTitle => _mini.Title;
 
     public bool HideShorts
     {
@@ -71,13 +186,96 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         }
     }
 
+    // ----- view options (kept in settings) -----
+
+    public static IReadOnlyList<Choice<string>> GroupByChoices { get; } =
+        [new("none", "No grouping"), new("channel", "By channel"), new("group", "By channel group"), new("date", "By date")];
+
+    public static IReadOnlyList<Choice<string>> SortChoices { get; } =
+        [new("newest", "Newest first"), new("oldest", "Oldest first"), new("title", "Title A–Z"), new("channel", "Channel A–Z")];
+
+    public static IReadOnlyList<Choice<double>> SpeedChoices { get; } =
+        [new(0.5, "0.5×"), new(0.75, "0.75×"), new(1, "Normal"), new(1.25, "1.25×"), new(1.5, "1.5×"), new(1.75, "1.75×"), new(2, "2×")];
+
+    public string GroupBy
+    {
+        get => _settings.Current.VideoGroupBy;
+        set
+        {
+            if (value == null || value == _settings.Current.VideoGroupBy) return;
+            _settings.Current.VideoGroupBy = value;
+            _collapsedSections.Clear();
+            OnPropertyChanged();
+            BuildSections();
+        }
+    }
+
+    public string Sort
+    {
+        get => _settings.Current.VideoSort;
+        set
+        {
+            if (value == null || value == _settings.Current.VideoSort) return;
+            _settings.Current.VideoSort = value;
+            OnPropertyChanged();
+            ApplyFilter();
+        }
+    }
+
+    public string CardSize
+    {
+        get => _settings.Current.VideoCardSize;
+        set
+        {
+            if (value == null || value == _settings.Current.VideoCardSize) return;
+            _settings.Current.VideoCardSize = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CardMinWidth));
+        }
+    }
+
+    /// <summary>The narrowest a video card gets; the grid fits as many as it can and stretches them to the full width.</summary>
+    public double CardMinWidth => CardSize switch { "S" => 196, "L" => 340, _ => 256 };
+
+    public bool IsTheater
+    {
+        get => _settings.Current.VideoTheater;
+        set
+        {
+            _settings.Current.VideoTheater = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowNotesPanel));
+        }
+    }
+
+    /// <summary>The notes and chapters panel next to the video (not in theater mode or full screen).</summary>
+    public bool ShowNotesPanel => !IsTheater && !IsFullscreen;
+
+    public bool Autoplay
+    {
+        get => _settings.Current.VideoAutoplay;
+        set
+        {
+            _settings.Current.VideoAutoplay = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public double Speed => _settings.Current.VideoSpeed;
+    public string SpeedText => MiniPlayerService.SpeedLabel(Speed);
+    public bool IsSpeedChanged => Math.Abs(Speed - 1) > 0.01;
+
     public string SectionTitle => Section switch
     {
         "New" => "New uploads",
+        "Continue" => "Continue watching",
         "Later" => "Watch later",
         "Saved" => "Saved videos",
         "History" => "Watched",
+        "Downloads" => "Downloads",
         "Channel" => SelectedChannel?.Title ?? "Channel",
+        "Group" => SelectedGroup?.Title ?? "Group",
+        "Playlist" => SelectedPlaylist?.Name ?? "Playlist",
         _ => "All videos"
     };
 
@@ -89,6 +287,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
             if (!_web.IsAvailable) return "Offline — showing saved videos";
             if (IsRefreshing) return "Checking channels…";
             var last = Channels.Where(c => c.LastCheckedAt.HasValue).Select(c => c.LastCheckedAt!.Value).DefaultIfEmpty().Max();
+            if (_feed.LastRun is { } run && run > last) last = run;
             return last == default ? "Not checked yet" : $"Checked {Format.Relative(last)}";
         }
     }
@@ -96,20 +295,71 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     /// <summary>The view seeks the player when a timestamp is clicked.</summary>
     public event Action<double>? SeekRequested;
     /// <summary>The view loads a video into the player (id, start seconds).</summary>
-    public event Action<string, double>? PlayRequested;
+    public event Action<string, double, string?>? PlayRequested;
+    /// <summary>The view sets the player's speed.</summary>
+    public event Action<double>? SpeedRequested;
+    /// <summary>The view leaves the page's own full screen (Satchel ended full screen from its side).</summary>
+    public event Action? ExitFullScreenRequested;
+    /// <summary>The view puts the keyboard focus in the note box.</summary>
+    public event Action? NoteFocusRequested;
+    /// <summary>The view puts the keyboard focus in the search box.</summary>
+    public event Action? SearchRequested;
 
     partial void OnSectionChanged(string value)
     {
         if (value != "Channel") SelectedChannel = null;
+        if (value != "Group") SelectedGroup = null;
+        if (value != "Playlist") SelectedPlaylist = null;
+        foreach (var g in ChannelGroups) g.IsSelected = ReferenceEquals(g, SelectedGroup);
         OnPropertyChanged(nameof(SectionTitle));
+        OnPropertyChanged(nameof(IsDownloadsSection));
+        if (value == "Downloads") { RaiseDownloadCounts(); _ = RefreshToolsTextAsync(); }
         ApplyFilter();
     }
+
+    partial void OnQueryChanged(string value) => ApplyFilter();
 
     partial void OnPlayingChanged(Video? value)
     {
         OnPropertyChanged(nameof(IsPlaying));
+        OnPropertyChanged(nameof(HasDescription));
+        OnPropertyChanged(nameof(StreamText));
+        OnPropertyChanged(nameof(OpenOnSiteText));
+        OnPropertyChanged(nameof(OpenOnSiteLong));
+        if (!_suppressPlayingReload)
+        {
+            // A different video (not the same one reloaded after a feed check): it hasn't started yet.
+            IsPlayerPlaying = false;
+            ShowDescription = false;
+        }
+        if (value == null) IsFullscreen = false;
         RefreshUpNext();
+        BuildChapters();
         _ = LoadNotesAsync(value);
+        if (value != null) _ = FetchDescriptionAsync(value);
+    }
+
+    partial void OnIsFullscreenChanged(bool value)
+    {
+        Immersive.Set(value);
+        OnPropertyChanged(nameof(ShowNotesPanel));
+    }
+
+    partial void OnSideTabChanged(string value) => OnPropertyChanged(nameof(IsChaptersTab));
+
+    partial void OnCurrentTimeChanged(double value)
+    {
+        OnPropertyChanged(nameof(CurrentTimeText));
+        HighlightChapter(value);
+    }
+
+    private void OnMiniChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MiniPlayerService.Video) or nameof(MiniPlayerService.IsOpen))
+        {
+            OnPropertyChanged(nameof(IsMiniOpen));
+            OnPropertyChanged(nameof(MiniTitle));
+        }
     }
 
     private void RefreshUpNext()
@@ -119,41 +369,93 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         var pool = Visible.Where(v => !ReferenceEquals(v, Playing)).ToList();
         if (pool.Count == 0 && Playing.ChannelId != null)
             pool = _all.Where(v => v.ChannelId == Playing.ChannelId && !ReferenceEquals(v, Playing)).OrderByDescending(v => v.PublishedAt).ToList();
+        // Start after the video that's playing, so "up next" really is next in the list.
+        int at = Visible.IndexOf(Playing);
+        if (at >= 0) pool = Visible.Skip(at + 1).Concat(Visible.Take(at)).Where(v => !ReferenceEquals(v, Playing)).ToList();
         foreach (var v in pool.Take(12)) UpNext.Add(v);
     }
 
-    partial void OnCurrentTimeChanged(double value) => OnPropertyChanged(nameof(CurrentTimeText));
-
     public override async Task OnNavigatedToAsync(object? parameter)
     {
+        OnPropertyChanged(nameof(AskBeforeDeleting));
         if (!_loaded) await LoadAsync();
+        else _ = CheckDownloadsAsync(); // files may have been moved or deleted while the tab was away
         switch (parameter)
         {
             case VideoRequest request: await OpenRequestAsync(request); break;
+            case VideoResume resume when _all.FirstOrDefault(v => v.Id == resume.VideoId) is { } video: await Play(video, resume.Start); break;
             case int id when _all.FirstOrDefault(v => v.Id == id) is { } video: await Play(video); break;
             case "New": Section = "New"; break;
             case "add": await SaveVideo(); break;
+            case "Downloads": Section = "Downloads"; break;
             case "follow": await FollowChannel(); break;
         }
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(IsMiniOpen));
+        _ = CheckOnOpenAsync();
     }
 
+    /// <summary>
+    /// Leaving the tab while a video plays: it carries on in the mini player (Settings → Sidebar &amp; online), otherwise your
+    /// place is saved for next time.
+    /// </summary>
     public override async Task OnNavigatedFromAsync()
     {
-        await SaveProgressAsync();
+        IsFullscreen = false;
+        if (Playing != null && IsPlayerPlaying && PlayInApp && _settings.Current.VideoMiniOnLeave) await PopOut();
+        else await SaveProgressAsync();
         await base.OnNavigatedFromAsync();
     }
 
+    /// <summary>After a reload (private items shown or hidden) the same video continues — if it's still visible.</summary>
+    public override object? ReloadParameter => Playing is { Id: > 0 } v ? new VideoResume(v.Id, CurrentTime, IsPlayerPlaying) : null;
+
+    public override bool OnEscape()
+    {
+        if (IsFullscreen) { ExitFullscreen(); return true; }
+        if (Playing != null) { _ = ClosePlayer(); return true; }
+        if (Query.Length > 0) { Query = ""; return true; }
+        return false;
+    }
+
+    public override void OnSearchShortcut() => SearchRequested?.Invoke();
+
     private async Task LoadAsync()
     {
-        var (channels, videos) = await _store.RunAsync(db => (db.VideoChannels.OrderBy(c => c.SortOrder).ToList(), db.Videos.ToList()));
-        Channels.Clear();
-        foreach (var c in channels) Channels.Add(c);
-        _all = videos;
+        var (channels, videos, groups, tabs, playlists, items) = await _store.RunAsync(db => (
+            db.VideoChannels.OrderBy(c => c.SortOrder).ToList(),
+            db.Videos.ToList(),
+            db.VideoGroups.OrderBy(g => g.SortOrder).ToList(),
+            db.VideoTabs.OrderBy(t => t.SortOrder).ToList(),
+            db.VideoPlaylists.OrderBy(p => p.SortOrder).ToList(),
+            db.VideoPlaylistItems.ToList()));
+        // The new rows keep what the last check found about their downloads until the next check (which follows): the
+        // badges don't flicker, and the menus offer the right things meanwhile.
+        var before = _everyVideo.Where(v => v.DownloadState != DownloadState.None).ToDictionary(v => v.Id);
+        foreach (var v in videos)
+            if (before.TryGetValue(v.Id, out var old))
+            {
+                v.DownloadState = old.DownloadState;
+                v.DownloadProgress = old.DownloadProgress;
+                v.DownloadStatus = old.DownloadStatus;
+            }
+        _everyChannel = channels;
+        _everyVideo = videos;
+        _everyGroup = groups;
+        _tabs = tabs;
+        _everyPlaylist = playlists;
+        _items = items;
+#pragma warning disable MVVMTK0034 // the tab opened last time, without the switching logic (nothing is loaded yet)
+        if (!_loaded) _currentTab = _settings.Current.VideoTab;
+#pragma warning restore MVVMTK0034
+        ScopeToTab();
         _loaded = true;
+        RebuildGroups();
         RefreshCounts();
         if (NewCount == 0 && Section == "New") Section = SavedCount + LaterCount > 0 ? (LaterCount > 0 ? "Later" : "Saved") : "All";
+        if (Section == "Group" && SelectedGroup?.Group is { } g && ChannelGroups.FirstOrDefault(x => x.Group?.Id == g.Id) is { } again) SelectedGroup = again;
         ApplyFilter();
+        _ = CheckDownloadsAsync();
     }
 
     private async void OnFeedUpdated()
@@ -162,35 +464,212 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         var current = Playing?.Id;
         await LoadAsync();
         OnPropertyChanged(nameof(StatusText));
-        if (current != null && _all.FirstOrDefault(v => v.Id == current) is { } same) Playing = same;
+        if (current != null && _all.FirstOrDefault(v => v.Id == current) is { } same && !ReferenceEquals(same, Playing))
+        {
+            // Keep the live position: the reloaded row has the one saved a little earlier.
+            same.Position = Playing?.Position ?? same.Position;
+            _suppressPlayingReload = true;
+            Playing = same;
+            _suppressPlayingReload = false;
+        }
+    }
+
+    private bool _suppressPlayingReload;
+
+    // ----- side panel: groups of channels -----
+
+    private void RebuildGroups()
+    {
+        var selected = SelectedGroup?.Group?.Id;
+        ChannelGroups.Clear();
+        var ids = _groups.Select(g => g.Id).ToHashSet();
+        foreach (var g in _groups)
+        {
+            var view = new ChannelGroupView(g);
+            foreach (var c in Channels.Where(c => c.GroupId == g.Id)) view.Channels.Add(c);
+            view.Refresh();
+            ChannelGroups.Add(view);
+        }
+        var others = new ChannelGroupView(null) { ShowHeader = _groups.Count > 0 };
+        foreach (var c in Channels.Where(c => c.GroupId is not int id || !ids.Contains(id))) others.Channels.Add(c);
+        others.Refresh();
+        ChannelGroups.Add(others);
+        if (selected != null && Section == "Group") SelectedGroup = ChannelGroups.FirstOrDefault(x => x.Group?.Id == selected);
+        foreach (var view in ChannelGroups) view.IsSelected = ReferenceEquals(view, SelectedGroup);
+        OnPropertyChanged(nameof(HasGroups));
+        OnPropertyChanged(nameof(HasChannels));
     }
 
     private void RefreshCounts()
     {
         foreach (var c in Channels) c.NewCount = _all.Count(v => v.ChannelId == c.Id && v.State == VideoState.New && (!HideShorts || !v.IsShort));
+        foreach (var g in ChannelGroups) g.NewCount = g.Channels.Sum(c => c.NewCount);
+        foreach (var t in Tabs) t.NewCount = _everyVideo.Count(x => x.State == VideoState.New && x.ChannelId != null && (TabOf(x) ?? 0) == t.Id && (!HideShorts || !x.IsShort));
+        foreach (var p in Playlists)
+        {
+            var ids = _items.Where(i => i.PlaylistId == p.Id).Select(i => i.VideoId).ToHashSet();
+            p.Watched = _everyVideo.Count(v => ids.Contains(v.Id) && v.State == VideoState.Watched);
+        }
         OnPropertyChanged(nameof(NewCount));
         OnPropertyChanged(nameof(LaterCount));
         OnPropertyChanged(nameof(SavedCount));
+        OnPropertyChanged(nameof(InProgressCount));
         OnPropertyChanged(nameof(HasChannels));
     }
+
+    // ----- the grid: filter, search, sort, group -----
+
+    private DateTime SortDate(Video v) => Section switch
+    {
+        "History" => v.WatchedAt ?? v.UpdatedAt,
+        "Downloads" => v.DownloadedAt ?? DateTime.MaxValue,
+        "Continue" => v.UpdatedAt,
+        _ => v.PublishedAt ?? v.CreatedAt
+    };
 
     private void ApplyFilter()
     {
         IEnumerable<Video> items = Section switch
         {
             "New" => _all.Where(v => v.State == VideoState.New && v.ChannelId != null),
+            "Continue" => _all.Where(v => v.IsInProgress),
             "Later" => _all.Where(v => v.IsWatchLater),
             "Saved" => _all.Where(v => v.IsSaved),
-            "History" => _all.Where(v => v.State == VideoState.Watched).OrderByDescending(v => v.WatchedAt),
+            "History" => _all.Where(v => v.State == VideoState.Watched),
+            "Downloads" => _all.Where(v => v.HasDownload || v.IsDownloading || v.IsDownloadFailed),
             "Channel" when SelectedChannel != null => _all.Where(v => v.ChannelId == SelectedChannel.Id),
-            _ => _all
+            "Group" when SelectedGroup != null => GroupVideos(SelectedGroup),
+            "Playlist" when SelectedPlaylist != null => PlaylistVideos(SelectedPlaylist),
+            // a playlist's videos show in their playlist, unless they're more (saved, later, downloaded, a channel's)
+            _ => _all.Where(v => v.ChannelId != null || v.IsSaved || v.IsWatchLater || v.HasDownload || v.State == VideoState.Watched || !_inPlaylist.Contains(v.Id))
         };
         if (HideShorts) items = items.Where(v => !v.IsShort);
-        if (Section != "History") items = items.OrderByDescending(v => v.PublishedAt ?? v.CreatedAt);
+        var words = Query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length > 0)
+            items = items.Where(v => words.All(w => v.Title.Contains(w, StringComparison.CurrentCultureIgnoreCase) || v.Author.Contains(w, StringComparison.CurrentCultureIgnoreCase)));
+        // a playlist keeps its own order
+        if (Section != "Playlist") items = Sort switch
+        {
+            "oldest" => items.OrderBy(SortDate),
+            "title" => items.OrderBy(v => v.Title, StringComparer.CurrentCultureIgnoreCase),
+            "channel" => items.OrderBy(v => v.Author, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(SortDate),
+            _ => items.OrderByDescending(SortDate)
+        };
         Visible.Clear();
-        foreach (var v in items.Take(300)) Visible.Add(v);
+        foreach (var v in items.Take(Section == "Playlist" ? 5000 : 300)) Visible.Add(v);
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ResultText));
+        OnPropertyChanged(nameof(PlaylistInfo));
+        BuildSections();
+        if (Playing != null) RefreshUpNext();
     }
+
+    private IEnumerable<Video> GroupVideos(ChannelGroupView group)
+    {
+        var ids = group.Channels.Select(c => c.Id).ToHashSet();
+        return _all.Where(v => v.ChannelId is int id && ids.Contains(id));
+    }
+
+    /// <summary>Splits the visible videos into blocks with headers: by channel, by channel group or by date.</summary>
+    private void BuildSections()
+    {
+        Sections.Clear();
+        if (Visible.Count == 0) return;
+        IEnumerable<(string Key, string Title, List<Video> Items)> groups = GroupBy switch
+        {
+            "channel" => Visible.GroupBy(v => v.ChannelId?.ToString() ?? "a:" + v.Author)
+                .Select(g => (g.Key, ChannelName(g.First()), g.ToList()))
+                .OrderBy(x => x.Item2, StringComparer.CurrentCultureIgnoreCase),
+            "group" => Visible.GroupBy(GroupKey)
+                .Select(g => (g.Key, GroupName(g.Key), g.ToList()))
+                .OrderBy(x => GroupRank(x.Key)),
+            "date" => Visible.GroupBy(v => DateBucket(SortDate(v)))
+                .Select(g => (g.Key.ToString(), DateBucketName(g.Key), g.ToList()))
+                .OrderBy(x => int.Parse(x.Item1)),
+            _ => [("all", "", Visible.ToList())]
+        };
+        foreach (var (key, title, items) in groups)
+        {
+            bool header = GroupBy != "none";
+            var section = new VideoSection(key, title, items.Count == 1 ? "1 video" : $"{items.Count} videos", header, items)
+            {
+                IsCollapsed = header && _collapsedSections.Contains(key)
+            };
+            section.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(VideoSection.IsCollapsed)) return;
+                if (section.IsCollapsed) _collapsedSections.Add(section.Key);
+                else _collapsedSections.Remove(section.Key);
+            };
+            Sections.Add(section);
+        }
+    }
+
+    private string ChannelName(Video v) =>
+        v.ChannelId is int id && Channels.FirstOrDefault(c => c.Id == id) is { } c ? c.Title : v.Author.Length > 0 ? v.Author : "Other videos";
+
+    private string GroupKey(Video v)
+    {
+        if (v.ChannelId is not int id) return "saved";
+        var channel = Channels.FirstOrDefault(c => c.Id == id);
+        return channel?.GroupId is int g && _groups.Any(x => x.Id == g) ? "g" + g : "other";
+    }
+
+    private string GroupName(string key) => key switch
+    {
+        "saved" => "Saved videos",
+        "other" => _groups.Count > 0 ? "Other channels" : "Channels",
+        _ => _groups.FirstOrDefault(g => "g" + g.Id == key)?.Name ?? "Group"
+    };
+
+    private int GroupRank(string key) => key switch
+    {
+        "other" => 10_000,
+        "saved" => 10_001,
+        _ => _groups.FindIndex(g => "g" + g.Id == key)
+    };
+
+    /// <summary>0 today, 1 yesterday, 2 this week, 3 last week, 4 this month, 5 earlier this year, 6 older.</summary>
+    private static int DateBucket(DateTime date)
+    {
+        var today = DateTime.Today;
+        var day = date.Date;
+        if (day >= today) return 0;
+        if (day == today.AddDays(-1)) return 1;
+        int offset = ((int)today.DayOfWeek - (Format.WeekStartsMonday ? 1 : 0) + 7) % 7;
+        var weekStart = today.AddDays(-offset);
+        if (day >= weekStart) return 2;
+        if (day >= weekStart.AddDays(-7)) return 3;
+        if (day >= new DateTime(today.Year, today.Month, 1)) return 4;
+        if (day.Year == today.Year) return 5;
+        return 6;
+    }
+
+    private static string DateBucketName(int bucket) => bucket switch
+    {
+        0 => "Today",
+        1 => "Yesterday",
+        2 => "This week",
+        3 => "Last week",
+        4 => "Earlier this month",
+        5 => "Earlier this year",
+        _ => "Older"
+    };
+
+    [RelayCommand]
+    private void ToggleSection(VideoSection? section)
+    {
+        if (section != null) section.IsCollapsed = !section.IsCollapsed;
+    }
+
+    [RelayCommand]
+    private void SetCardSize(string? size)
+    {
+        if (size != null) CardSize = size;
+    }
+
+    [RelayCommand]
+    private void ClearQuery() => Query = "";
 
     // ----- navigation -----
 
@@ -207,6 +686,233 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         SelectedChannel = channel;
         if (Section == "Channel") { OnPropertyChanged(nameof(SectionTitle)); ApplyFilter(); }
         else Section = "Channel";
+    }
+
+    [RelayCommand]
+    private void SelectGroup(ChannelGroupView? group)
+    {
+        if (group == null) return;
+        SelectedGroup = group;
+        foreach (var g in ChannelGroups) g.IsSelected = ReferenceEquals(g, group);
+        if (Section == "Group") { OnPropertyChanged(nameof(SectionTitle)); ApplyFilter(); }
+        else Section = "Group";
+    }
+
+    // ----- channel groups -----
+
+    [RelayCommand]
+    private async Task ToggleGroupCollapsed(ChannelGroupView? view)
+    {
+        if (view == null) return;
+        view.IsCollapsed = !view.IsCollapsed;
+        if (view.Group is { } g)
+        {
+            g.IsCollapsed = view.IsCollapsed;
+            await _store.UpdateAsync(g);
+        }
+    }
+
+    private string? GroupNameProblem(string name, VideoGroup? except) =>
+        _groups.Any(g => !ReferenceEquals(g, except) && string.Equals(g.Name, name, StringComparison.CurrentCultureIgnoreCase))
+            ? $"You already have a group called “{name}”." : null;
+
+    [RelayCommand]
+    private async Task NewGroup() => await CreateGroupAsync(null);
+
+    private async Task<VideoGroup?> CreateGroupAsync(VideoChannel? andMove)
+    {
+        var colors = new[] { "sky", "teal", "amber", "rose", "green", "orange", "blue", "red" };
+        var dialog = new CategoryDialogViewModel("New channel group",
+            "Sort your channels into groups — Study, Music, Gaming… Click a group to see all its videos; drag channels onto it.",
+            "e.g. Study, Music, Cooking", CategoryDialogViewModel.GroupIcons, color: colors[_groups.Count % colors.Length],
+            validate: name => GroupNameProblem(name, null));
+        if (await _dialogs.ShowAsync(dialog) is not true) return null;
+        var group = new VideoGroup
+        {
+            Name = dialog.Name, Icon = dialog.Icon, Color = dialog.Color, TabId = CurrentTabId,
+            SortOrder = _groups.Count == 0 ? 0 : _groups.Max(g => g.SortOrder) + 1
+        };
+        await _store.AddAsync(group);
+        _groups.Add(group);
+        _everyGroup.Add(group);
+        if (andMove != null) await MoveChannelAsync(andMove, group);
+        else RebuildGroups();
+        RefreshCounts();
+        _toasts.Success(andMove == null ? $"Group “{group.Name}” created — drag channels onto it" : $"{andMove.Title} is in “{group.Name}”");
+        return group;
+    }
+
+    [RelayCommand]
+    private async Task EditGroup(ChannelGroupView? view)
+    {
+        if (view?.Group is not { } g) return;
+        var dialog = new CategoryDialogViewModel("Edit group", "Its channels stay where they are; deleting the group moves them to “Other channels”.",
+            "Group name", CategoryDialogViewModel.GroupIcons, g.Name, g.Icon, g.Color, "Delete group", name => GroupNameProblem(name, g));
+        var result = await _dialogs.ShowAsync(dialog);
+        if (result is "delete") { await DeleteGroup(view); return; }
+        if (result is not true) return;
+        g.Name = dialog.Name;
+        g.Icon = dialog.Icon;
+        g.Color = dialog.Color;
+        await _store.UpdateAsync(g);
+        view.Refresh();
+        OnPropertyChanged(nameof(SectionTitle));
+        if (GroupBy == "group") BuildSections();
+    }
+
+    [RelayCommand]
+    private async Task DeleteGroup(ChannelGroupView? view)
+    {
+        if (view?.Group is not { } g) return;
+        if (_settings.Current.ConfirmDeletes && !await MayDeleteAsync($"Delete “{g.Name}”?",
+                "Only the group goes — its channels and their videos stay, under “Other channels”.", "Delete group")) return;
+        var members = Channels.Where(c => c.GroupId == g.Id).ToList();
+        foreach (var c in members) c.GroupId = null;
+        await _store.RunAsync(db =>
+        {
+            foreach (var c in members)
+            {
+                db.Attach(c);
+                db.Entry(c).Property(x => x.GroupId).IsModified = true;
+            }
+            db.SaveChanges();
+        });
+        await _store.DeleteAsync(g);
+        _groups.Remove(g);
+        _everyGroup.Remove(g);
+        if (ReferenceEquals(SelectedGroup, view)) Section = "All";
+        RebuildGroups();
+        RefreshCounts();
+        ApplyFilter();
+        var ids = members.Select(c => c.Id).ToList();
+        _toasts.Show($"“{g.Name}” deleted — its channels are under “Other channels”", ToastKind.Info, "Undo", async () =>
+        {
+            await _store.RunAsync(db =>
+            {
+                db.Add(g);
+                db.SaveChanges();
+                db.VideoChannels.IgnoreQueryFilters().Where(c => ids.Contains(c.Id)).ExecuteUpdate(s => s.SetProperty(c => c.GroupId, g.Id));
+            });
+            if (!_disposed) await LoadAsync();
+        });
+    }
+
+    [RelayCommand]
+    private async Task MoveGroup(object? args)
+    {
+        // "up" / "down" via the group's menu.
+        if (args is not object[] { Length: 2 } a || a[0] is not ChannelGroupView { Group: { } g } || a[1] is not string dir) return;
+        int i = _groups.IndexOf(g), j = dir == "up" ? i - 1 : i + 1;
+        if (i < 0 || j < 0 || j >= _groups.Count) return;
+        (_groups[i], _groups[j]) = (_groups[j], _groups[i]);
+        for (int k = 0; k < _groups.Count; k++) _groups[k].SortOrder = k;
+        await _store.SaveOrderAsync(_groups, x => x.SortOrder);
+        RebuildGroups();
+        RefreshCounts();
+    }
+
+    [RelayCommand]
+    private async Task MoveGroupUp(ChannelGroupView? view) => await MoveGroup(new object?[] { view, "up" });
+
+    [RelayCommand]
+    private async Task MoveGroupDown(ChannelGroupView? view) => await MoveGroup(new object?[] { view, "down" });
+
+    [RelayCommand]
+    private async Task ToggleGroupNotify(ChannelGroupView? view)
+    {
+        if (view == null || view.Channels.Count == 0) return;
+        bool on = !view.Channels.All(c => c.Notify);
+        foreach (var c in view.Channels) c.Notify = on;
+        await _store.UpdateRangeAsync(view.Channels.ToList());
+        _toasts.Info(on ? $"You'll be told about new videos in “{view.Title}”" : $"No more notifications for “{view.Title}”");
+    }
+
+    [RelayCommand]
+    private async Task MarkGroupSeen(ChannelGroupView? view)
+    {
+        if (view == null) return;
+        var ids = view.Channels.Select(c => c.Id).ToHashSet();
+        var targets = _all.Where(v => v.State == VideoState.New && v.ChannelId is int id && ids.Contains(id)).ToList();
+        if (targets.Count == 0) return;
+        foreach (var v in targets) v.State = VideoState.Seen;
+        await _store.UpdateRangeAsync(targets);
+        RefreshCounts();
+        ApplyFilter();
+        await _feed.PublishUnseenAsync();
+    }
+
+    /// <summary>The channel's menu → Move to group: pick a group, no group, or a new one.</summary>
+    [RelayCommand]
+    private async Task MoveChannelToGroup(VideoChannel? channel)
+    {
+        if (channel == null) return;
+        string Count(VideoGroup g)
+        {
+            int n = Channels.Count(c => c.GroupId == g.Id);
+            return n == 1 ? "1 channel" : $"{n} channels";
+        }
+        var options = _groups.Select(g => new PickOption(g.Name, Count(g), string.IsNullOrEmpty(g.Icon) ? Glyphs.Folder : g.Icon, g, g.Color))
+            .Append(new PickOption("No group", "Under “Other channels”", Glyphs.List, "none", "slate"))
+            .Append(new PickOption("New group…", "Make a group and put the channel in it", Glyphs.NewFolder, "new", "teal"))
+            .ToList();
+        var pick = await _dialogs.ShowAsync(new PickDialogViewModel($"Move {channel.Title} to…", null, options, "Search groups")) as PickOption;
+        switch (pick?.Value)
+        {
+            case VideoGroup g: await MoveChannelAsync(channel, g); break;
+            case "none": await MoveChannelAsync(channel, null); break;
+            case "new": await CreateGroupAsync(channel); break;
+        }
+    }
+
+    private async Task MoveChannelAsync(VideoChannel channel, VideoGroup? group)
+    {
+        channel.GroupId = group?.Id;
+        // Last in the target group.
+        var siblings = Channels.Where(c => c.GroupId == channel.GroupId && !ReferenceEquals(c, channel)).ToList();
+        channel.SortOrder = siblings.Count == 0 ? channel.SortOrder : siblings.Max(c => c.SortOrder) + 1;
+        await _store.UpdateAsync(channel);
+        RebuildGroups();
+        RefreshCounts();
+        if (Section == "Group") ApplyFilter();
+        else if (GroupBy == "group") BuildSections();
+    }
+
+    /// <summary>Channels dragged within a group or onto another group's list.</summary>
+    [RelayCommand]
+    private async Task ReorderChannels(ReorderEventArgs? args)
+    {
+        if (args == null) return;
+        if (args.Item is VideoChannel moved && args.TargetTag is ChannelGroupView target)
+            moved.GroupId = target.Group?.Id;
+        // The new order across every group, as shown.
+        int i = 0;
+        var all = ChannelGroups.SelectMany(g => g.Channels).ToList();
+        foreach (var c in all) c.SortOrder = i++;
+        await _store.RunAsync(db =>
+        {
+            foreach (var c in all)
+            {
+                db.Attach(c);
+                db.Entry(c).Property(x => x.SortOrder).IsModified = true;
+                db.Entry(c).Property(x => x.GroupId).IsModified = true;
+            }
+            db.SaveChanges();
+        });
+        // Keep the flat list in the same order (up next, sections and the status text use it).
+        var ordered = all.ToList();
+        Channels.Clear();
+        foreach (var c in ordered) Channels.Add(c);
+        foreach (var g in ChannelGroups) g.Refresh();
+        RefreshCounts();
+        if (Section == "Group") ApplyFilter();
+        else if (GroupBy == "group") BuildSections();
+    }
+
+    /// <summary>A channel dropped on a group's header (handy when the group is folded).</summary>
+    [RelayCommand]
+    private async Task DropOnGroup(DropEventArgs? args)
+    {
+        if (args?.Data is VideoChannel channel && args.Target is ChannelGroupView view) await MoveChannelAsync(channel, view.Group);
     }
 
     // ----- channels -----
@@ -227,16 +933,24 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
                 _toasts.Warning(error ?? "Couldn't add that channel");
                 return;
             }
-            if (Channels.FirstOrDefault(c => c.YoutubeId == channel.YoutubeId) is { } existing)
+            if (_everyChannel.FirstOrDefault(c => c.YoutubeId == channel.YoutubeId) is { } existing)
             {
-                _toasts.Info($"You already follow {existing.Title}");
-                SelectChannel(existing);
+                if (!Channels.Contains(existing))
+                {
+                    _toasts.Info($"You follow {existing.Title} in another tab — its ⋯ → Move to tab brings it here");
+                    CurrentTab = existing.TabId ?? 0;
+                }
+                else _toasts.Info($"You already follow {existing.Title}");
+                if (Channels.FirstOrDefault(c => c.Id == existing.Id) is { } shown) SelectChannel(shown);
                 return;
             }
-            channel.SortOrder = Channels.Count;
+            channel.TabId = CurrentTabId;
+            // A group that's open in the side panel gets the new channel.
+            if (Section == "Group" && SelectedGroup?.Group is { } group) channel.GroupId = group.Id;
+            channel.SortOrder = Channels.Count == 0 ? 0 : Channels.Max(c => c.SortOrder) + 1;
             await _store.AddAsync(channel);
             Channels.Add(channel);
-            var known = _all.Select(v => v.YoutubeId).ToHashSet();
+            var known = await _feed.KnownIdsAsync();
             await _feed.RefreshChannelAsync(channel, known, firstImport: true);
             await LoadAsync();
             if (Channels.FirstOrDefault(c => c.Id == channel.Id) is { } added) SelectChannel(added);
@@ -255,19 +969,61 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     {
         channel ??= SelectedChannel;
         if (channel == null) return;
-        if (!await _dialogs.ConfirmAsync("Unfollow channel?", $"Stop following {channel.Title}? Videos you saved or put on “Watch later” are kept.", "Unfollow", danger: true)) return;
-        var keep = _all.Where(v => v.ChannelId == channel.Id && (v.IsSaved || v.IsWatchLater || v.BoardId != null)).ToList();
+        if (!await MayDeleteAsync("Unfollow channel?", $"Stop following {channel.Title}? Videos you saved, downloaded, put in a playlist or on “Watch later” are kept.", "Unfollow")) return;
+        // 1.5.15: one that's downloaded (its file would be left behind) or in a playlist stays too
+        var keep = _all.Where(v => v.ChannelId == channel.Id && (v.IsSaved || v.IsWatchLater || v.BoardId != null || v.HasDownload || _inPlaylist.Contains(v.Id))).ToList();
         var drop = _all.Where(v => v.ChannelId == channel.Id && !keep.Contains(v)).ToList();
-        await _store.RunAsync(db =>
+        var gone = drop.Select(v => v.Id).ToList();
+        int cid = channel.Id;
+        var (notes, kept) = await _store.RunAsync(db =>
         {
+            // the ones that stay lose their channel (hidden ones too): Undo gives it back
+            var stay = db.Videos.IgnoreQueryFilters().Where(v => v.ChannelId == cid && !gone.Contains(v.Id)).Select(v => v.Id).ToList();
+            var n = db.VideoNotes.IgnoreQueryFilters().Where(x => gone.Contains(x.VideoId)).ToList();
+            db.RemoveRange(n);
             db.RemoveRange(drop);
             db.Remove(channel);
             db.SaveChanges();
+            return (n, stay);
         });
         Channels.Remove(channel);
         if (Section == "Channel") Section = "All";
         await LoadAsync();
         await _feed.PublishUnseenAsync();
+        _toasts.Show($"You don't follow {channel.Title} any more", ToastKind.Info, "Undo", async () =>
+        {
+            await _store.RunAsync(db =>
+            {
+                db.Add(channel);
+                db.AddRange(drop);
+                db.AddRange(notes);
+                db.SaveChanges();
+                db.Videos.IgnoreQueryFilters().Where(v => kept.Contains(v.Id)).ExecuteUpdate(s => s.SetProperty(v => v.ChannelId, channel.Id));
+            });
+            if (!_disposed) await LoadAsync();
+            _ = _feed.PublishUnseenAsync();
+        }, durationMs: 8000);
+    }
+
+    /// <summary>Videos' own "Ask before deleting" (1.5.15): off, deleting goes ahead without a window — there's Undo either way.</summary>
+    public bool AskBeforeDeleting
+    {
+        get => _settings.Current.VideoConfirmDeletes;
+        set
+        {
+            _settings.Current.VideoConfirmDeletes = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Asks first, when that's on. "Don't ask again" in the window turns it off.</summary>
+    private async Task<bool> MayDeleteAsync(string title, string message, string confirm)
+    {
+        if (!AskBeforeDeleting) return true;
+        var dialog = new ConfirmDialogViewModel(title, message, confirm, "Cancel", danger: true) { DontAskText = "Don't ask again in Videos" };
+        if (await _dialogs.ShowAsync(dialog) is not true) return false;
+        if (dialog.DontAsk) AskBeforeDeleting = false;
+        return true;
     }
 
     [RelayCommand]
@@ -277,6 +1033,13 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         channel.Notify = !channel.Notify;
         await _store.UpdateAsync(channel);
         _toasts.Info(channel.Notify ? $"You'll be told about new {channel.Title} videos" : $"No more notifications for {channel.Title}");
+    }
+
+    [RelayCommand]
+    private void OpenChannelOnYouTube(VideoChannel? channel)
+    {
+        if (channel == null) return;
+        UiCommands.OpenUrl.Execute(channel.Handle.Length > 0 ? $"https://www.youtube.com/{channel.Handle}" : $"https://www.youtube.com/channel/{channel.YoutubeId}");
     }
 
     [RelayCommand]
@@ -309,11 +1072,23 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     [RelayCommand]
     private async Task SaveVideo()
     {
-        var url = await _dialogs.PromptAsync("Save a video", "Paste a YouTube link. You can watch it here and take timestamped notes.", "", "https://youtu.be/…", "Save");
+        var url = await _dialogs.PromptAsync("Save a video",
+            "Paste a YouTube link — or one from another site (Dailymotion, the Internet Archive, Bilibili and many more: those play here too, read with yt-dlp; sites that want you signed in, like Vimeo and Reddit now, can't be read). A playlist link brings in the whole playlist.",
+            "", "https://youtu.be/…", "Save");
         if (string.IsNullOrWhiteSpace(url)) return;
+        url = url.Trim();
         var id = YouTube.VideoId(url);
-        if (id == null) { _toasts.Warning("That isn't a YouTube video link"); return; }
-        var video = await EnsureVideoAsync(id, "", "");
+        if (YouTubePlaylists.ListId(url) is { } listId && (id == null || url.Contains("/playlist", StringComparison.OrdinalIgnoreCase)
+                || await _dialogs.ConfirmAsync("A video in a playlist", "Bring in the whole playlist (every video, in order), or save just this video?", "The whole playlist", cancelText: "Just this video")))
+        {
+            await ImportPlaylistAsync(url, null);
+            return;
+        }
+        Video? video;
+        if (id != null) video = await EnsureVideoAsync(id, "", "");
+        else if (Services.Downloads.OtherSites.LooksLikeLink(url)) video = await SaveOtherAsync(url);
+        else { _toasts.Warning("That isn't a video link"); return; }
+        if (video == null) return;
         video.IsSaved = true;
         await _store.UpdateAsync(video);
         Section = "Saved";
@@ -322,20 +1097,42 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         _toasts.Success("Video saved");
     }
 
-    private async Task<Video> EnsureVideoAsync(string youtubeId, string title, string author)
+    /// <summary>
+    /// The video with this YouTube id: the one you have (even a hidden private one — never a duplicate), or a new one.
+    /// Null when it exists but is hidden right now.
+    /// </summary>
+    private async Task<Video?> EnsureVideoAsync(string youtubeId, string title, string author)
     {
-        if (_all.FirstOrDefault(v => v.YoutubeId == youtubeId) is { } existing) return existing;
+        if (_everyVideo.FirstOrDefault(v => v.YoutubeId == youtubeId) is { } existing)
+        {
+            if (!_all.Contains(existing)) CurrentTab = TabOf(existing) ?? 0;
+            return _all.FirstOrDefault(v => v.Id == existing.Id) ?? existing;
+        }
+        // (only the videos you have: one you deleted can be saved again)
+        if (await _feed.StoredIdsAsync() is { } known && known.Contains(youtubeId))
+        {
+            _toasts.Info("That video is private — show private items to open it here");
+            return null;
+        }
         var video = await _feed.FetchVideoAsync(youtubeId) ?? new Video { YoutubeId = youtubeId };
         if (title.Length > 0 && video.Title == "YouTube video") video.Title = title;
         if (author.Length > 0 && video.Author.Length == 0) video.Author = author;
+        video.TabId = CurrentTabId;
         await _store.AddAsync(video);
+        await _feed.ForgetDeletedAsync([youtubeId]);
         _all.Add(video);
+        _everyVideo.Add(video);
         return video;
     }
 
     private async Task OpenRequestAsync(VideoRequest request)
     {
         var video = await EnsureVideoAsync(request.VideoId, request.Title, request.Author);
+        if (video == null)
+        {
+            UiCommands.OpenUrl.Execute(YouTube.WatchUrl(request.VideoId, request.Start));
+            return;
+        }
         if (!video.IsSaved && video.ChannelId == null)
         {
             video.IsSaved = true;
@@ -352,6 +1149,8 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     {
         if (video == null) return;
         await SaveProgressAsync();
+        // One video at a time: the mini player hands over.
+        if (_mini.IsOpen) await _mini.CloseAsync();
         if (video.State == VideoState.New)
         {
             video.State = VideoState.Seen;
@@ -359,10 +1158,24 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
             RefreshCounts();
             _ = _feed.PublishUnseenAsync();
         }
+        PlayingStream = null;
         Playing = video;
         CurrentTime = start ?? (video.WatchProgress is > 0.02 and < 0.95 ? video.Position : 0);
         Duration = video.Duration;
-        if (PlayInApp) PlayRequested?.Invoke(video.YoutubeId, CurrentTime);
+        // A downloaded copy plays from the file (offline too); a missing one falls back to YouTube.
+        PlayingFile = await LocalCopyAsync(video);
+        if (!ReferenceEquals(Playing, video)) return; // another video was picked meanwhile
+        // Another site's video without a downloaded copy plays straight from the site (1.4.11; it used to need a download).
+        if (video.IsExternal && PlayingFile == null)
+        {
+            if (PlayInApp) await PlayFromSiteAsync(video, CurrentTime);
+            else OpenInBrowser();
+            return;
+        }
+        if (PlayingFile != null) PlayRequested?.Invoke(video.YoutubeId, CurrentTime, PlayingFile);
+        else if (video.IsDownloadMissing && !_web.IsAvailable)
+            PlayerMessageRequested?.Invoke("The downloaded copy isn't there any more — it was moved, deleted, or its drive isn't connected — and Satchel is offline, so it can't stream it either. Find the file (right-click the video → Find the file…) or download it again later.");
+        else if (PlayInApp) PlayRequested?.Invoke(video.YoutubeId, CurrentTime, null);
         else OpenInBrowser();
     }
 
@@ -370,7 +1183,10 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private async Task ClosePlayer()
     {
         await SaveProgressAsync();
+        IsFullscreen = false;
         Playing = null;
+        PlayingFile = null;
+        PlayingStream = null;
         ApplyFilter();
     }
 
@@ -382,6 +1198,8 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         if (duration > 0) Duration = duration;
         v.Position = time;
         if (duration > 0) v.Duration = duration;
+        // Watching counts as using Satchel: auto-lock waits while a video plays.
+        if (IsPlayerPlaying) _session.ResetIdle();
         if (duration > 30 && time / duration > 0.9 && v.State != VideoState.Watched)
         {
             v.State = VideoState.Watched;
@@ -391,6 +1209,23 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
             RefreshCounts();
         }
         else if ((DateTime.Now - _lastProgressSave).TotalSeconds > 15) _ = SaveProgressAsync();
+    }
+
+    /// <summary>The player's state: playing or not, and the end of the video (autoplay goes on to the next one).</summary>
+    public void ReportState(int state)
+    {
+        IsPlayerPlaying = state is 1 or 3;
+        if (state == 0) _ = OnEndedAsync();
+    }
+
+    private async Task OnEndedAsync()
+    {
+        await SaveProgressAsync();
+        if (Autoplay && UpNext.FirstOrDefault() is { } next)
+        {
+            _toasts.Show($"Up next: {next.Title}", ToastKind.Info, durationMs: 2500);
+            await Play(next, 0);
+        }
     }
 
     private async Task SaveProgressAsync()
@@ -430,39 +1265,305 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         bool watched = video.State != VideoState.Watched;
         video.State = watched ? VideoState.Watched : VideoState.Seen;
         video.WatchedAt = watched ? DateTime.Now : null;
+        if (!watched && video.WatchProgress >= 0.95) video.Position = 0;
         await _store.UpdateAsync(video);
         RefreshCounts();
-        if (Section is "New" or "History") ApplyFilter();
+        if (Section is "New" or "History" or "Continue") ApplyFilter();
         _ = _feed.PublishUnseenAsync();
     }
 
+    /// <summary>
+    /// Deletes a video from Satchel (1.4.11). Its notes and its places in playlists go with it, and so does its downloaded
+    /// file. Its id is kept as deleted, so neither the channel's feed nor the playlist's next check brings it back. Undo
+    /// brings back everything but the file — with "Ask before deleting" off (1.5.15) the file too: it's only set aside until
+    /// the message has gone.
+    /// </summary>
     [RelayCommand]
     private async Task DeleteVideo(Video? video)
     {
         video ??= Playing;
-        if (video == null) return;
-        if (video.ChannelId != null && !video.IsSaved && !video.IsWatchLater)
+        if (video == null || video.Id == 0) return;
+        int id = video.Id;
+        // a file the record points to (a missing one is only forgotten)
+        bool hasFile = video.HasDownload && !video.IsDownloadMissing;
+        int notes = await _store.CountAsync<VideoNote>(q => q.IgnoreQueryFilters().Where(n => n.VideoId == id));
+        bool asked = AskBeforeDeleting && (_settings.Current.ConfirmDeletes || hasFile);
+        if (asked)
         {
-            await ToggleWatched(video);
-            return;
+            var also = new List<string>();
+            if (notes > 0) also.Add(notes == 1 ? "its note" : $"its {notes} notes");
+            if (_inPlaylist.Contains(id)) also.Add("its places in playlists");
+            var message = $"“{video.Title}” goes from Satchel" + (also.Count > 0 ? ", with " + string.Join(" and ", also) : "") + ".";
+            if (hasFile) message += $" Its downloaded file{(video.DownloadSizeText.Length > 0 ? $" ({video.DownloadSizeText})" : "")} is deleted too.";
+            if (video.ChannelId != null) message += " The channel's new videos won't bring it back.";
+            if (!await MayDeleteAsync("Delete this video?", message, hasFile ? "Delete video and file" : "Delete video")) return;
         }
-        if (ReferenceEquals(Playing, video)) Playing = null;
-        _all.Remove(video);
-        await _store.DeleteAsync(video);
+        // Stop it first, here or in the mini player: Windows won't let a playing file go, and a player saving its place
+        // would write to a row that's gone.
+        if (video.IsDownloading) _downloads.CancelJob(id);
+        if (Playing?.Id == id) await ClosePlayer();
+        if (_mini.Video?.Id == id) await _mini.CloseAsync();
+        string? aside = null;
+        if (hasFile)
+        {
+            if (asked)
+            {
+                if (!await _downloads.DeleteFileAsync(video)) return;
+            }
+            else if ((aside = await _downloads.SetAsideAsync(video)) == null) return;
+        }
+        _downloads.ClearJob(id);
+
+        // one go: what Undo needs is read, then the notes, the places and the video go and the id is kept as deleted
+        var mark = new VideoDeleted { YoutubeId = video.YoutubeId, ChannelId = video.ChannelId, IsPrivate = video.IsPrivate };
+        var (savedNotes, savedPlaces) = await _store.RunAsync(db =>
+        {
+            var n = db.VideoNotes.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList();
+            var p = db.VideoPlaylistItems.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList();
+            db.RemoveRange(n);
+            db.RemoveRange(p);
+            db.Remove(video);
+            db.Add(mark);
+            db.SaveChanges();
+            return (n, p);
+        });
+        _all.RemoveAll(v => v.Id == id);
+        _everyVideo.RemoveAll(v => v.Id == id);
+        _items.RemoveAll(i => i.VideoId == id);
+        _inPlaylist = _items.Select(i => i.VideoId).ToHashSet();
+        foreach (var p in Playlists) p.Count = _items.Where(i => i.PlaylistId == p.Id).Select(i => i.VideoId).Distinct().Count();
         RefreshCounts();
+        RaiseDownloadCounts();
         ApplyFilter();
+        _ = _feed.PublishUnseenAsync();
+
+        _toasts.Show(hasFile ? "Video and its downloaded file deleted" : "Video deleted", ToastKind.Info, "Undo", async () =>
+        {
+            // everything comes back, the file too when it was only set aside (else it can be downloaded again); the same id, so
+            // the notes and places fit
+            if (string.IsNullOrEmpty(aside) || !_downloads.PutBack(aside))
+            {
+                video.DownloadFile = "";
+                video.DownloadBytes = 0;
+                video.DownloadedAt = null;
+                video.DownloadQuality = "";
+                video.DownloadState = DownloadState.None;
+                video.DownloadStatus = "";
+            }
+            await _store.RunAsync(db =>
+            {
+                db.Add(video);
+                db.AddRange(savedNotes);
+                db.AddRange(savedPlaces);
+                db.SaveChanges();
+            });
+            await _feed.ForgetDeletedAsync([video.YoutubeId]);
+            if (!_disposed) await LoadAsync();
+            _ = _feed.PublishUnseenAsync();
+        }, durationMs: 6000);
     }
 
     [RelayCommand]
     private void OpenInBrowser()
     {
-        if (Playing is { } v) UiCommands.OpenUrl.Execute(YouTube.WatchUrl(v.YoutubeId, CurrentTime));
+        if (Playing is { } v) UiCommands.OpenUrl.Execute(v.IsExternal ? v.Url : YouTube.WatchUrl(v.YoutubeId, CurrentTime));
     }
 
     [RelayCommand]
     private void OpenVideoInBrowser(Video? video)
     {
-        if (video != null) UiCommands.OpenUrl.Execute(YouTube.WatchUrl(video.YoutubeId));
+        if (video != null) UiCommands.OpenUrl.Execute(video.IsExternal ? video.Url : YouTube.WatchUrl(video.YoutubeId));
+    }
+
+    // ----- the player: theater, full screen, mini player, speed, autoplay -----
+
+    [RelayCommand]
+    private void ToggleTheater() => IsTheater = !IsTheater;
+
+    [RelayCommand]
+    private void ToggleFullscreen()
+    {
+        if (Playing == null) return;
+        if (IsFullscreen) ExitFullscreen();
+        else IsFullscreen = true;
+    }
+
+    private void ExitFullscreen()
+    {
+        IsFullscreen = false;
+        ExitFullScreenRequested?.Invoke();
+    }
+
+    /// <summary>The player's own full-screen button was used (or F inside the video).</summary>
+    public void OnPlayerFullScreen(bool on)
+    {
+        if (Playing != null) IsFullscreen = on;
+    }
+
+    /// <summary>The video moves to the mini player, at the same moment, and keeps playing while you go elsewhere.</summary>
+    [RelayCommand]
+    private async Task PopOut()
+    {
+        if (Playing is not { } v) return;
+        var at = CurrentTime;
+        var file = PlayingFile;
+        var stream = PlayingStream;
+        await SaveProgressAsync();
+        IsFullscreen = false;
+        Playing = null;
+        PlayingFile = null;
+        PlayingStream = null;
+        ApplyFilter();
+        _mini.Open(v, at, autoplay: true, file, stream);
+    }
+
+    /// <summary>A card's "play in the mini player": the video starts straight in the small window (where you left off).</summary>
+    [RelayCommand]
+    private async Task PlayMini(Video? video)
+    {
+        if (video == null) return;
+        var file = await LocalCopyAsync(video);
+        if (!PlayInApp && file == null) { OpenVideoInBrowser(video); return; }
+        // another site's video: from the site (1.4.11); when it can't be read, the page's player explains and offers a download
+        Services.Downloads.OtherSites.Stream? stream = null;
+        if (video.IsExternal && file == null)
+        {
+            _toasts.Show($"Getting the video from {video.Site}…", ToastKind.Info, durationMs: 2500);
+            (stream, _) = await StreamForAsync(video);
+            if (stream == null) { await Play(video, null); return; }
+        }
+        if (Playing != null)
+        {
+            await SaveProgressAsync();
+            IsFullscreen = false;
+            Playing = null;
+        }
+        if (video.State == VideoState.New)
+        {
+            video.State = VideoState.Seen;
+            await _store.UpdateAsync(video);
+            RefreshCounts();
+            ApplyFilter();
+            _ = _feed.PublishUnseenAsync();
+        }
+        _mini.Open(video, video.WatchProgress is > 0.02 and < 0.95 ? video.Position : 0, autoplay: true, file, stream);
+    }
+
+    /// <summary>Takes the video back from the mini player.</summary>
+    [RelayCommand]
+    private async Task TakeBackFromMini()
+    {
+        if (_mini.Video is not { } v) return;
+        var at = _mini.CurrentTime;
+        await _mini.CloseAsync();
+        var mine = _all.FirstOrDefault(x => x.Id == v.Id) ?? v;
+        await Play(mine, at);
+    }
+
+    [RelayCommand]
+    private void SetSpeed(object? value)
+    {
+        double s = value switch { double d => d, Choice<double> c => c.Value, string text when double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p) => p, _ => 1 };
+        ApplySpeed(s);
+    }
+
+    /// <summary>Faster or slower by a step (Shift+. and Shift+, in the player).</summary>
+    public void StepSpeed(int direction)
+    {
+        var steps = SpeedChoices.Select(c => c.Value).ToList();
+        int i = steps.FindIndex(x => Math.Abs(x - Speed) < 0.01);
+        if (i < 0) i = steps.IndexOf(1);
+        ApplySpeed(steps[Math.Clamp(i + direction, 0, steps.Count - 1)]);
+        _toasts.Show($"Speed {SpeedText}", ToastKind.Info, durationMs: 900);
+    }
+
+    private void ApplySpeed(double speed)
+    {
+        _settings.Current.VideoSpeed = Math.Clamp(speed, 0.25, 2);
+        RaiseSpeed();
+        SpeedRequested?.Invoke(Speed);
+    }
+
+    /// <summary>The speed was changed in YouTube's own settings menu.</summary>
+    public void OnPlayerRateChanged(double rate)
+    {
+        _settings.Current.VideoSpeed = rate;
+        RaiseSpeed();
+    }
+
+    private void RaiseSpeed()
+    {
+        OnPropertyChanged(nameof(Speed));
+        OnPropertyChanged(nameof(SpeedText));
+        OnPropertyChanged(nameof(IsSpeedChanged));
+    }
+
+    [RelayCommand]
+    private void ToggleAutoplay() => Autoplay = !Autoplay;
+
+    [RelayCommand]
+    private void ToggleDescription() => ShowDescription = !ShowDescription;
+
+    [RelayCommand]
+    private void SetSideTab(string? tab)
+    {
+        if (tab != null) SideTab = tab;
+    }
+
+    public void FocusNote() => NoteFocusRequested?.Invoke();
+
+    // ----- chapters and the description -----
+
+    private void BuildChapters()
+    {
+        Chapters.Clear();
+        if (Playing is { } v)
+            foreach (var (seconds, title) in YouTube.ParseChapters(v.Description)) Chapters.Add(new VideoChapter(seconds, title));
+        OnPropertyChanged(nameof(HasChapters));
+        OnPropertyChanged(nameof(IsChaptersTab));
+        OnPropertyChanged(nameof(HasDescription));
+        HighlightChapter(CurrentTime);
+    }
+
+    private void HighlightChapter(double time)
+    {
+        if (Chapters.Count == 0) return;
+        VideoChapter? current = null;
+        foreach (var c in Chapters)
+            if (c.Seconds <= time + 0.5) current = c;
+        foreach (var c in Chapters) c.IsCurrent = ReferenceEquals(c, current);
+    }
+
+    /// <summary>Saved videos, and ones from before descriptions were kept, get theirs from YouTube the first time they're played.</summary>
+    private async Task FetchDescriptionAsync(Video v)
+    {
+        if (_suppressPlayingReload || v.Description.Length > 0 || v.Id <= 0 || !_web.IsAvailable || !_descriptionTried.Add(v.Id)) return;
+        try
+        {
+            var text = await _feed.FetchDescriptionAsync(v.YoutubeId);
+            if (string.IsNullOrWhiteSpace(text)) return;
+            v.Description = text;
+            await _store.RunAsync(db =>
+            {
+                db.Attach(v);
+                db.Entry(v).Property(x => x.Description).IsModified = true;
+                db.SaveChanges();
+            });
+            if (ReferenceEquals(Playing, v)) BuildChapters();
+        }
+        catch (Exception ex)
+        {
+            App.Log("Video description", ex);
+        }
+    }
+
+    [RelayCommand]
+    private void SeekToChapter(VideoChapter? chapter)
+    {
+        if (chapter == null) return;
+        CurrentTime = chapter.Seconds;
+        if (PlayInApp) SeekRequested?.Invoke(chapter.Seconds);
+        else if (Playing != null) UiCommands.OpenUrl.Execute(YouTube.WatchUrl(Playing.YoutubeId, chapter.Seconds));
     }
 
     // ----- notes -----
@@ -481,21 +1582,13 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private async Task AddNote()
     {
         if (Playing is not { } v || string.IsNullOrWhiteSpace(NewNote)) return;
-        var text = NewNote.Trim();
-        double seconds = CurrentTime;
-        // "1:23 text" sets an explicit timestamp.
-        var parts = text.Split(' ', 2);
-        if (parts.Length == 2 && parts[0].Contains(':') && YouTube.ParseTime(parts[0]) is { } explicitTime)
-        {
-            seconds = explicitTime;
-            text = parts[1];
-        }
-        var note = new VideoNote { VideoId = v.Id, Seconds = Math.Floor(seconds), Text = text };
-        await _store.AddAsync(note);
+        var (seconds, text) = VideoNotes.Parse(NewNote, CurrentTime);
+        if (text.Length == 0) return;
+        var note = await VideoNotes.AddAsync(_store, v, seconds, text);
         int index = Notes.TakeWhile(n => n.Seconds <= note.Seconds).Count();
         Notes.Insert(index, note);
         NewNote = "";
-        await AddToBoardAsync(v, note);
+        SideTab = "Notes";
     }
 
     [RelayCommand]
@@ -528,7 +1621,18 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private async Task OpenBoard()
     {
         if (Playing is not { } v) return;
-        if (v.BoardId is not { } boardId || await _store.FindAsync<Board>(boardId) == null)
+        if (_nav is ShellViewModel shell && !shell.CanOpen("Board"))
+        {
+            _toasts.Info("Board is a private tab — show private items to open the notes board");
+            return;
+        }
+        if (v.BoardId is { } existingId && await _store.FindAsync<Board>(existingId) == null && await VideoNotes.BoardExistsAsync(_store, existingId))
+        {
+            // The board is there but private: never replace it with a new one.
+            _toasts.Info("This video's board is private — show private items to open it");
+            return;
+        }
+        if (v.BoardId is not { } boardId || !await VideoNotes.BoardExistsAsync(_store, boardId))
         {
             var board = new Board { Name = v.Title.Length > 40 ? v.Title[..40] + "…" : v.Title, Style = "cork", SortOrder = 500 };
             await _store.AddAsync(board);
@@ -562,37 +1666,13 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         _nav.NavigateTo("Board", new BoardStudyRequest(boardId, v.YoutubeId, v.Title, CurrentTime));
     }
 
-    /// <summary>A note taken here also lands on the video's board (if it has one), strung to the video card.</summary>
-    private async Task AddToBoardAsync(Video v, VideoNote note)
+    public void Dispose()
     {
-        if (v.BoardId is not int boardId) return;
-        var placed = await _store.RunAsync(db =>
-        {
-            var stickies = db.Stickies.Where(s => s.BoardId == boardId).ToList();
-            if (stickies.Count == 0 && !db.Boards.Any(b => b.Id == boardId)) return false;
-            var card = stickies.FirstOrDefault(s => s.Kind == StickyKind.Link && YouTube.VideoId(s.Url) == v.YoutubeId);
-            int index = stickies.Count(s => s.Kind == StickyKind.Text && YouTube.VideoId(s.Url) == v.YoutubeId);
-            var colors = new[] { "yellow", "pink", "green", "blue", "orange", "teal" };
-            var sticky = new StickyNote
-            {
-                BoardId = boardId, Color = colors[index % colors.Length], Text = $"{note.TimeText} — {note.Text}", Content = BoardViewModel.PlainToRich(note.Text),
-                Url = YouTube.WatchUrl(v.YoutubeId, note.Seconds), Width = 220, Height = 170,
-                X = card != null ? card.X + card.Width + 60 + (index / 5) * 250 : 440 + (index % 4) * 250,
-                Y = card != null ? card.Y + (index % 5) * 215 : 70 + (index / 4) * 230,
-                Rotation = Math.Round(Random.Shared.NextDouble() * 5 - 2.5, 1),
-                ZIndex = stickies.Count == 0 ? 1 : stickies.Max(s => s.ZIndex) + 1
-            };
-            db.Stickies.Add(sticky);
-            db.SaveChanges();
-            if (card != null)
-            {
-                db.BoardLinks.Add(new BoardLink { BoardId = boardId, FromId = card.Id, ToId = sticky.Id });
-                db.SaveChanges();
-            }
-            return true;
-        });
-        if (placed) (_nav as ShellViewModel)?.GetPage<BoardViewModel>("Board")?.MarkChanged(boardId);
+        _disposed = true;
+        _feed.Updated -= OnFeedUpdated;
+        _feed.Checked -= OnFeedChecked;
+        _mini.PropertyChanged -= OnMiniChanged;
+        DisposeDownloads();
+        if (IsFullscreen) Immersive.Set(false);
     }
-
-    public void Dispose() => _feed.Updated -= OnFeedUpdated;
 }

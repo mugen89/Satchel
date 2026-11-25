@@ -72,7 +72,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Collections ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Collections">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Collections" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
                 <Button DockPanel.Dock="Bottom" Content="New collection" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewTrackerCommand}" HorizontalAlignment="Stretch" Margin="0,10,0,0" />
@@ -95,7 +95,7 @@
                     </ItemsControl>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Items ===== -->
         <DockPanel Grid.Column="1" Margin="24,0,24,0" Visibility="{Binding HasTracker, Converter={StaticResource BoolToVis}}">

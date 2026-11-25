@@ -1,0 +1,332 @@
+<UserControl x:Class="Satchel.Views.Pages.MoneySetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="SetupTab" TargetType="RadioButton" BasedOn="{StaticResource Segment}">
+            <Setter Property="GroupName" Value="moneySetup" />
+        </Style>
+        <Style x:Key="SetupRow" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,10" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,12" MinTitleWidth="200">
+            <TextBlock Text="Setup" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" />
+            <Border Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+                <WrapPanel>
+                    <RadioButton Style="{StaticResource SetupTab}" Content="General" IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=general, Mode=OneWay}"
+                                 Command="{Binding SetTabCommand}" CommandParameter="general" />
+                    <RadioButton Style="{StaticResource SetupTab}" Content="Categories" IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=categories, Mode=OneWay}"
+                                 Command="{Binding SetTabCommand}" CommandParameter="categories" />
+                    <RadioButton Style="{StaticResource SetupTab}" Content="Payees" IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=payees, Mode=OneWay}"
+                                 Command="{Binding SetTabCommand}" CommandParameter="payees" />
+                    <RadioButton Style="{StaticResource SetupTab}" Content="Items" IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=items, Mode=OneWay}"
+                                 Command="{Binding SetTabCommand}" CommandParameter="items" />
+                    <RadioButton Style="{StaticResource SetupTab}" Content="Rules" IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=rules, Mode=OneWay}"
+                                 Command="{Binding SetTabCommand}" CommandParameter="rules" />
+                    <RadioButton Style="{StaticResource SetupTab}" Content="From other tabs" IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=links, Mode=OneWay}"
+                                 Command="{Binding SetTabCommand}" CommandParameter="links" ToolTip="Where the results from Gamble and Stocks go" />
+                </WrapPanel>
+            </Border>
+        </c:HeaderBar>
+
+        <Grid>
+            <!-- ===== From other tabs: Gamble's results, Stocks' portfolios ===== -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=links}">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+                    <Border Style="{StaticResource MoneyCard}" Padding="22,16">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Open Gamble" Command="{Binding OpenGambleCommand}" VerticalAlignment="Top" />
+                                <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Dice}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource DangerBrush}"
+                                           VerticalAlignment="Top" Margin="0,2,10,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Gamble" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Text="Each settled bet or session becomes one entry: its result — a win as money in, a loss as money out. The amounts are changed in Gamble; here you pick where they go." />
+                                    <TextBlock Text="{Binding GambleSummary}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}" Margin="0,12,0,0" />
+                            <DockPanel Style="{StaticResource SetupRow}">
+                                <ComboBox DockPanel.Dock="Right" Width="280" ItemsSource="{Binding GambleAccountChoices}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                          SelectedValue="{Binding GambleAccountId}" VerticalAlignment="Center" />
+                                <StackPanel Margin="0,0,24,0">
+                                    <TextBlock Text="Results go to" FontWeight="SemiBold" />
+                                    <TextBlock Text="For every site that doesn't have an account of its own below." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource SetupRow}">
+                                <ComboBox DockPanel.Dock="Right" Width="280" ItemsSource="{Binding LinkCategoryChoices}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                          SelectedValue="{Binding GambleCategoryId}" VerticalAlignment="Center" />
+                                <StackPanel Margin="0,0,24,0">
+                                    <TextBlock Text="Filed under" FontWeight="SemiBold" />
+                                    <TextBlock Text="A budget on it nets wins against losses, month by month." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                            <StackPanel Visibility="{Binding HasGambleSites, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Each site" Style="{StaticResource SectionLabel}" Margin="0,8,0,0" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                           Text="If a site holds your money (a poker room's balance, a bookmaker's wallet), give it an account of its own: its results land there, and money you put in or take out is a transfer." />
+                                <ItemsControl ItemsSource="{Binding GambleSites}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:GambleSiteRow}">
+                                            <DockPanel Margin="0,6">
+                                                <ComboBox DockPanel.Dock="Right" Width="280" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding AccountId}" VerticalAlignment="Center"
+                                                          ItemsSource="{Binding DataContext.SiteAccountChoices, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Site}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MoneyCard}" Padding="22,16">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Open Stocks" Command="{Binding OpenStocksCommand}" VerticalAlignment="Top" />
+                                <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Market}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentTextBrush}"
+                                           VerticalAlignment="Top" Margin="0,2,10,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Stocks" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding StocksSummary}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}" Margin="0,12,0,0" />
+                            <DockPanel Style="{StaticResource SetupRow}">
+                                <ComboBox DockPanel.Dock="Right" Width="280" ItemsSource="{Binding LinkCategoryChoices}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                          SelectedValue="{Binding StocksCategoryId}" VerticalAlignment="Center" />
+                                <StackPanel Margin="0,0,24,0">
+                                    <TextBlock Text="Filed under" FontWeight="SemiBold" />
+                                    <TextBlock Text="Gains and losses on sales, dividends, interest and fees." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                            <StackPanel Visibility="{Binding HasPortfolioLinks, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Each portfolio" Style="{StaticResource SectionLabel}" Margin="0,8,0,0" />
+                                <ItemsControl ItemsSource="{Binding PortfolioLinks}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:PortfolioLinkRow}">
+                                            <DockPanel Margin="0,6">
+                                                <ComboBox DockPanel.Dock="Right" Width="280" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding AccountId}" VerticalAlignment="Center"
+                                                          ItemsSource="{Binding DataContext.PortfolioAccountChoices, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                <StackPanel Margin="0,0,24,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== General ===== -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=general}">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+                    <Border Style="{StaticResource MoneyCard}" Padding="22,10">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource SetupRow}">
+                                <ComboBox DockPanel.Dock="Right" Width="200" ItemsSource="{x:Static vm:MoneySetupViewModel.Currencies}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                          SelectedValue="{Binding Currency}" VerticalAlignment="Center" />
+                                <StackPanel Margin="0,0,24,0">
+                                    <TextBlock Text="Currency" FontWeight="SemiBold" />
+                                    <TextBlock Text="Used for the ledger, its totals and new bills. Amounts aren't converted." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Style="{StaticResource Divider}" />
+                            <DockPanel Style="{StaticResource SetupRow}">
+                                <ComboBox DockPanel.Dock="Right" Width="90" ItemsSource="{x:Static vm:MoneySetupViewModel.Days}" SelectedItem="{Binding MonthStart}" VerticalAlignment="Center" />
+                                <StackPanel Margin="0,0,24,0">
+                                    <TextBlock Text="The month starts on day" FontWeight="SemiBold" />
+                                    <TextBlock Text="Set it to payday and every “this month” — the overview, budgets, entries — runs from one payday to the next." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding MonthPreview}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MoneyCard}" Padding="22,16">
+                        <StackPanel>
+                            <TextBlock Text="Import and export" FontWeight="SemiBold" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,10"
+                                       Text="CSV with the Finance Tracker's columns: Date, Direction, Amount, Category, Account, Payee, Item, Quantity, Note, Tags, Kind. Only Date and Amount are needed; a negative amount is money out; categories and accounts that don't exist yet are created. Exporting from the Finance Tracker (Settings → Data) and importing here brings your whole ledger over." />
+                            <WrapPanel>
+                                <Button Content="Import a CSV…" b:Ui.Icon="{x:Static core:Glyphs.Import}" Command="{Binding ImportCommand}" Margin="0,0,8,0" />
+                                <Button Content="Export everything…" b:Ui.Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportAllCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== Categories ===== -->
+            <DockPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=categories}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" MaxWidth="820" HorizontalAlignment="Left">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="New category" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCategoryCommand}" />
+                    <TextBlock Text="Drag them into the order you want: the chips on the entry screens follow it, so the one you use is always in the same place."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource Card}" Padding="10,6">
+                            <ItemsControl ItemsSource="{Binding Categories}" Focusable="False" b:DnD.IsReorderable="True" b:DnD.Mode="Vertical" b:DnD.Group="moneyCategories"
+                                          b:DnD.ReorderCommand="{Binding ReorderCategoriesCommand}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <c:AnimatedStackPanel Entrance="False" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:CategoryRow}">
+                                        <Button Style="{StaticResource RowButton}" Padding="8,6" HorizontalContentAlignment="Stretch" ToolTip="Edit — or drag to move it"
+                                                Command="{Binding DataContext.EditCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Gripper}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFaintBrush}" Margin="0,0,8,0" />
+                                                <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource MoneyBadge}" Margin="0,0,12,0" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding UseText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,4,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding KindText}" Style="{StaticResource Caption}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                        <StackPanel Visibility="{Binding HasArchivedCategories, Converter={StaticResource BoolToVis}}" Margin="0,16,0,0">
+                            <TextBlock Text="Archived" Style="{StaticResource Overline}" Margin="2,0,0,6" />
+                            <ItemsControl ItemsSource="{Binding ArchivedCategories}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:CategoryRow}">
+                                        <DockPanel Margin="2,4">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Restore" Margin="10,0,0,0"
+                                                    Command="{Binding DataContext.RestoreCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding UseText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <Border Height="24" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+
+            <!-- ===== Payees ===== -->
+            <DockPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=payees}">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10" MaxWidth="820" HorizontalAlignment="Left">
+                    <TextBlock Text="Shops and people you pay or get paid by, learned from your entries. Each remembers its usual category, account and amount — that's what fills in an entry when you pick it."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <TextBox Style="{StaticResource SearchBox}" Width="280" HorizontalAlignment="Left" MinHeight="32" Text="{Binding PayeeQuery, UpdateSourceTrigger=PropertyChanged, Delay=150}"
+                             b:Ui.Placeholder="Search payees" />
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Border Style="{StaticResource Card}" Padding="10,6" MaxWidth="820" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,0,24">
+                        <ItemsControl ItemsSource="{Binding Payees}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:PayeeRow}">
+                                    <DockPanel Margin="8,6">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Tag}" FontSize="11" ToolTip="Usual category"
+                                                    Command="{Binding DataContext.SetPayeeCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" FontSize="11" ToolTip="Rename (or merge into another)"
+                                                    Command="{Binding DataContext.RenamePayeeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" ToolTip="Delete"
+                                                    Command="{Binding DataContext.DeletePayeeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Payee.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </ScrollViewer>
+            </DockPanel>
+
+            <!-- ===== Items ===== -->
+            <DockPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=items}">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10" MaxWidth="820" HorizontalAlignment="Left">
+                    <TextBlock Text="Things you buy, learned from your entries, with their group and what one costs — so the next one fills in its own price. Move one to another group and later entries follow."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <TextBox Style="{StaticResource SearchBox}" Width="280" HorizontalAlignment="Left" MinHeight="32" Text="{Binding ItemQuery, UpdateSourceTrigger=PropertyChanged, Delay=150}"
+                             b:Ui.Placeholder="Search items" />
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Border Style="{StaticResource Card}" Padding="10,6" MaxWidth="820" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,0,24">
+                        <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ItemRow}">
+                                    <DockPanel Margin="8,6">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Tag}" FontSize="11" ToolTip="Group"
+                                                    Command="{Binding DataContext.SetItemGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" FontSize="11" ToolTip="Rename"
+                                                    Command="{Binding DataContext.RenameItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" ToolTip="Forget it"
+                                                    Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Item.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </ScrollViewer>
+            </DockPanel>
+
+            <!-- ===== Rules ===== -->
+            <DockPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=rules}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" MaxWidth="820" HorizontalAlignment="Left">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="New rule" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddRuleCommand}" />
+                    <TextBlock Text="An entry with no category is filed by its item's group, then the payee's usual category, then these words: the payee, item or note contains one → that category."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Border Style="{StaticResource Card}" Padding="14,8" MaxWidth="820" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,0,24">
+                        <ItemsControl ItemsSource="{Binding Rules}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:RuleRow}">
+                                    <Border CornerRadius="14" Padding="10,3,4,3" Margin="0,4,6,4" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Rule.Keyword}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <TextBlock Text=" → " Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding CategoryName}" VerticalAlignment="Center" Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="8" Width="22" Height="22" Margin="4,0,0,0" ToolTip="Delete"
+                                                    Command="{Binding DataContext.DeleteRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,125 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- A tag to tick (its colour says on; "3 of 5" = on some of the songs) -->
+    <DataTemplate x:Key="TagPickChip" DataType="{x:Type dvm:TagPick}">
+        <ToggleButton x:Name="chip" Style="{StaticResource Chip}" Margin="0,0,6,6" Padding="11,0" MinHeight="28" FontSize="12.5" IsChecked="{Binding IsOn, Mode=OneWay}"
+                      Command="{Binding DataContext.ToggleTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Name, StringFormat=#{0}}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Note}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFaintBrush}"
+                           Visibility="{Binding Note, Converter={StaticResource HasValueToVis}}" />
+            </StackPanel>
+        </ToggleButton>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsSome}" Value="True">
+                <Setter TargetName="chip" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- ===== A song's name, artist and tags ===== -->
+    <DataTemplate DataType="{x:Type dvm:MusicTrackDialogViewModel}">
+        <DockPanel MaxHeight="640">
+            <DockPanel DockPanel.Dock="Top">
+                <c:MusicCover DockPanel.Dock="Left" Track="{Binding Track}" Width="96" Height="54" Radius="7" Margin="0,0,16,0" VerticalAlignment="Top"
+                              Visibility="{Binding ShowPicture, Converter={StaticResource BoolToVis}}" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Name, artist and tags" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Style="{StaticResource Caption}" Margin="0,3,0,0" ToolTip="{Binding OnYouTube}"><Run Text="On YouTube: " /><Run Text="{Binding OnYouTube, Mode=OneWay}" /></TextBlock>
+                </StackPanel>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,20,0,0">
+                <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="YouTube's name" b:Ui.Icon="{x:Static core:Glyphs.Undo}" Command="{Binding UseYouTubesCommand}"
+                        ToolTip="The title and the channel as they are on YouTube" Visibility="{Binding IsChanged, Converter={StaticResource BoolToVis}}" Margin="-8,0,0,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveCommand}" MinWidth="100" />
+                </StackPanel>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <DockPanel Margin="0,10,0,6">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Tidy up" Command="{Binding TidyCommand}" VerticalAlignment="Bottom" IsEnabled="{Binding CanTidy}"
+                                ToolTip="A cleaner name from YouTube's title: without (Official Video), emoji and the like, the artist in its own box" />
+                        <TextBlock Text="Name" Style="{StaticResource FieldLabel}" Margin="0" />
+                    </DockPanel>
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" b:Ui.FocusOnLoad="True" b:Ui.SelectAllOnFocus="True" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    <TextBlock Text="Artist" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated — focus, late night, rain" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    <ItemsControl ItemsSource="{Binding Picks}" ItemTemplate="{StaticResource TagPickChip}" Focusable="False" Margin="0,10,0,-6" Visibility="{Binding HasPicks, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Playlists}" Style="{StaticResource Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,14,0,0" Visibility="{Binding HasPlaylists, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Tags for several songs ===== -->
+    <DataTemplate DataType="{x:Type dvm:MusicTagsDialogViewModel}">
+        <DockPanel MaxHeight="620">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="A coloured tag is on all of them; “3 of 5” is on some. Click to put it on all — again to take it off all."
+                           Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,6,0,0" Visibility="{Binding HasPicks, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" Margin="0,0,8,0" />
+                <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveCommand}" MinWidth="100" />
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <Button DockPanel.Dock="Right" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddNewCommand}" Margin="8,0,0,0" />
+                <TextBox Text="{Binding NewTags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="New tags — comma, separated" b:Ui.FocusOnLoad="True" b:Ui.EnterCommand="{Binding AddNewCommand}" />
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,-10,0" Padding="0,0,10,0" Visibility="{Binding HasPicks, Converter={StaticResource BoolToVis}}">
+                <ItemsControl ItemsSource="{Binding Picks}" ItemTemplate="{StaticResource TagPickChip}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Add music ===== -->
+    <DataTemplate DataType="{x:Type dvm:MusicAddDialogViewModel}">
+        <StackPanel>
+            <TextBlock Text="Add music" Style="{StaticResource Title}" FontSize="19" />
+            <TextBlock Text="Paste YouTube or YouTube Music links, one per line. A playlist's link brings in the whole playlist, as a playlist of its own."
+                       Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,6,0,0" />
+            <TextBox Style="{StaticResource MultilineTextBox}" Text="{Binding Page.AddText, UpdateSourceTrigger=PropertyChanged}" MinHeight="150" MaxHeight="260" Margin="0,14,0,0"
+                     b:Ui.Placeholder="https://music.youtube.com/watch?v=…&#x0a;https://www.youtube.com/playlist?list=…" b:Ui.FocusOnLoad="True" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                     IsEnabled="{Binding Page.IsWorking, Converter={StaticResource Not}}" />
+            <DockPanel Margin="0,14,0,0">
+                <TextBlock DockPanel.Dock="Left" Text="Songs go into" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{Binding Page.AddTargets}" SelectedItem="{Binding Page.AddTarget}" HorizontalAlignment="Left" MinWidth="220" MaxWidth="320" />
+            </DockPanel>
+            <DockPanel Margin="0,20,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancel" Command="{Binding DoneCommand}" MinWidth="90" Margin="0,0,8,0" IsEnabled="{Binding Page.IsWorking, Converter={StaticResource Not}}" />
+                    <Button Style="{StaticResource AccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding Page.AddLinksCommand}" MinWidth="100"
+                            IsEnabled="{Binding Page.IsWorking, Converter={StaticResource Not}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Page.IsWorking, Converter={StaticResource BoolToVis}}">
+                    <c:Spinner Width="18" Height="18" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding Page.WorkText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Grid />
+            </DockPanel>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

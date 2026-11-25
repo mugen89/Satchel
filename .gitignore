@@ -7,6 +7,8 @@ release/
 
 # Personal data — never commit your vault
 Data/
+# ...but the app has a source folder of that name
+!/src/Satchel/Data/
 *.db
 *.db-journal
 *.db-wal
@@ -21,3 +23,6 @@ Satchel recovery key.txt
 # Files an update leaves behind for a moment
 *.old
 *.old-*
+
+# Local test installs of the app
+Test Build/

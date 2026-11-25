@@ -25,7 +25,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Photos">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Photos" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
                 <TextBlock DockPanel.Dock="Bottom" Text="Stored encrypted in Satchel, up to 2048 px. Your original files are never changed." Style="{StaticResource Caption}"
@@ -70,7 +70,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Grid ===== -->
         <DockPanel Grid.Column="1" Margin="24,0,20,0">

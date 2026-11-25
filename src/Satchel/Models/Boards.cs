@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Satchel.Core;
@@ -50,6 +50,9 @@ public partial class StickyNote : Entity
 
     /// <summary>Live cards: the data shown, filled in by the board page.</summary>
     [ObservableProperty][property: NotMapped] private object? _live;
+
+    /// <summary>Part of the board's selection (Ctrl+click, a box dragged around it, Ctrl+A) — moved, coloured or deleted together. Not saved.</summary>
+    [ObservableProperty][property: NotMapped] private bool _isSelected;
 
     [NotMapped] public bool IsText => Kind == StickyKind.Text;
     [NotMapped] public bool IsImage => Kind == StickyKind.Image;

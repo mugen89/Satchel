@@ -9,28 +9,58 @@
              xmlns:vm="clr-namespace:Satchel.ViewModels"
              AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
     <UserControl.Resources>
-        <!-- site icon: the favicon, or the first letter on a coloured tile -->
+        <!-- site icon: a badge of your own, the favicon, or the first letter on a coloured tile -->
         <DataTemplate x:Key="SiteIcon" DataType="{x:Type m:Bookmark}">
             <Grid Width="20" Height="20">
                 <Border CornerRadius="5" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
-                    <TextBlock Text="{Binding Initial}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    <TextBlock x:Name="letter" Text="{Binding Initial}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
                 </Border>
-                <Image Source="{Binding Icon, Converter={StaticResource BytesToImage}}" Visibility="{Binding Icon, Converter={StaticResource HasValueToVis}}"
+                <Image x:Name="icon" Source="{Binding Icon, Converter={StaticResource BytesToImage}}" Visibility="{Binding Icon, Converter={StaticResource HasValueToVis}}"
                        RenderOptions.BitmapScalingMode="HighQuality" />
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasBadge}" Value="True">
+                    <Setter TargetName="letter" Property="Text" Value="{Binding Badge}" />
+                    <Setter TargetName="letter" Property="FontFamily" Value="Segoe UI Symbol" />
+                    <Setter TargetName="icon" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- the big icon of a tile -->
+        <DataTemplate x:Key="BigIcon" DataType="{x:Type m:Bookmark}">
+            <Grid Width="52" Height="52">
+                <Border CornerRadius="14" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                    <TextBlock x:Name="letter" Text="{Binding Initial}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                </Border>
+                <Image x:Name="icon" Source="{Binding Icon, Converter={StaticResource BytesToImage}}" Width="32" Height="32" Visibility="{Binding Icon, Converter={StaticResource HasValueToVis}}"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasBadge}" Value="True">
+                    <Setter TargetName="letter" Property="Text" Value="{Binding Badge}" />
+                    <Setter TargetName="letter" Property="FontFamily" Value="Segoe UI Symbol" />
+                    <Setter TargetName="icon" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <ContextMenu x:Key="BookmarkMenu" x:Shared="False">
             <MenuItem Header="Open" Icon="{x:Static core:Glyphs.OpenExternal}"
                       Command="{Binding PlacementTarget.Tag.OpenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Details" Icon="{x:Static core:Glyphs.Edit}"
+                      Command="{Binding PlacementTarget.Tag.SelectCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="The card's look…" Icon="{x:Static core:Glyphs.Palette}"
+                      Command="{Binding PlacementTarget.Tag.CustomizeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
             <MenuItem Header="Copy link" Icon="{x:Static core:Glyphs.Copy}"
                       Command="{Binding PlacementTarget.Tag.CopyLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
             <MenuItem Header="Favorite" Icon="{x:Static core:Glyphs.Star}"
                       Command="{Binding PlacementTarget.Tag.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
             <MenuItem Header="Read later" Icon="{x:Static core:Glyphs.Clock}"
                       Command="{Binding PlacementTarget.Tag.ToggleLaterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-            <MenuItem Header="Move to folder…" Icon="{x:Static core:Glyphs.Folder}"
+            <MenuItem Header="Move to a group…" Icon="{x:Static core:Glyphs.Folder}"
                       Command="{Binding PlacementTarget.Tag.MoveToFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
             <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
                       Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
@@ -38,6 +68,96 @@
             <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
                       Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
         </ContextMenu>
+
+        <!-- a card, in its look: full, compact, tile or picture; the open button always on it -->
+        <DataTemplate x:Key="BookmarkCard" DataType="{x:Type m:Bookmark}">
+            <Grid x:Name="root">
+                <Button x:Name="card" Style="{StaticResource CardButton}" Padding="0" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource BookmarkMenu}"
+                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" MouseDoubleClick="OnCardDoubleClick" ToolTip="{Binding Url}"
+                        Command="{Binding DataContext.CardClickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <Grid>
+                        <!-- full -->
+                        <StackPanel Visibility="{Binding IsFull, Converter={StaticResource BoolToVis}}">
+                            <Border Height="120" CornerRadius="10,10,0,0" ClipToBounds="True" Background="{DynamicResource SegmentBrush}"
+                                    Visibility="{Binding ShowImage, Converter={StaticResource BoolToVis}}">
+                                <Image Source="{Binding Image, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
+                            <StackPanel Margin="14,12,14,12">
+                                <DockPanel>
+                                    <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource SiteIcon}" Margin="0,1,10,0" VerticalAlignment="Top" Focusable="False" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,2,28,0"
+                                               Foreground="{DynamicResource WarningBrush}" Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Margin="0,0,24,0" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="50" TextTrimming="WordEllipsis" Margin="0,6,0,0"
+                                           Visibility="{Binding ShowDescriptionOnCard, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding Notes}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" MaxHeight="64" TextTrimming="WordEllipsis" Margin="0,6,0,0"
+                                           FontStyle="Italic" Visibility="{Binding ShowNotesOnCard, Converter={StaticResource BoolToVis}}" />
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Folder}" Style="{StaticResource Caption}" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding Domain}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                        <!-- compact -->
+                        <DockPanel Margin="12,10,40,10" Visibility="{Binding IsCompact, Converter={StaticResource BoolToVis}}">
+                            <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource SiteIcon}" Margin="0,0,10,0" VerticalAlignment="Center" Focusable="False" />
+                            <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource WarningBrush}" Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Notes}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" FontStyle="Italic"
+                                           Visibility="{Binding ShowNotesOnCard, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <!-- tile: a big icon, like a speed dial -->
+                        <StackPanel Margin="12,18,12,14" HorizontalAlignment="Center" Visibility="{Binding IsTile, Converter={StaticResource BoolToVis}}">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BigIcon}" HorizontalAlignment="Center" Focusable="False" />
+                            <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Margin="0,10,0,0" />
+                            <TextBlock Text="{Binding Domain}" Style="{StaticResource Caption}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <!-- picture: the picture with the title on it -->
+                        <Grid Height="160" Visibility="{Binding IsImageCard, Converter={StaticResource BoolToVis}}">
+                            <Border CornerRadius="10" ClipToBounds="True" Background="{DynamicResource SegmentBrush}">
+                                <Grid>
+                                    <Image Source="{Binding Image, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <Border VerticalAlignment="Bottom" Padding="12,22,12,10" CornerRadius="0,0,10,10">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#00000000" Offset="0" />
+                                                <GradientStop Color="#C0000000" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Domain}" FontSize="11.5" Foreground="#DDFFFFFF" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        <!-- an accent of your own -->
+                        <Border Height="4" VerticalAlignment="Top" CornerRadius="10,10,0,0" Background="{Binding Color, Converter={StaticResource PaletteBrush}}"
+                                Visibility="{Binding HasAccent, Converter={StaticResource BoolToVis}}" IsHitTestVisible="False" />
+                    </Grid>
+                </Button>
+                <!-- straight to the link -->
+                <Button x:Name="go" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.OpenExternal}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,8,8,0" Width="26" Height="26" Background="{DynamicResource ElevatedBrush}" Opacity="0.75" ToolTip="Open the link"
+                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <Button x:Name="edit" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,8,38,0" Width="26" Height="26" Background="{DynamicResource ElevatedBrush}" Opacity="0" ToolTip="Details"
+                        Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="root" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="go" Property="Opacity" Value="1" />
+                    <Setter TargetName="edit" Property="Opacity" Value="1" />
+                    <Setter TargetName="go" Property="Background" Value="{DynamicResource AccentBrush}" />
+                    <Setter TargetName="go" Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid>
@@ -48,7 +168,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Bookmarks">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Bookmarks" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
@@ -62,7 +182,11 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="Folders" Style="{StaticResource SectionLabel}" Visibility="{Binding Folders.Count, Converter={StaticResource HasValueToVis}}" />
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.NewFolder}" Command="{Binding NewGroupCommand}"
+                                    ToolTip="New group — then drag cards into it" FontSize="11" VerticalAlignment="Bottom" Margin="0,0,2,2" />
+                            <TextBlock Text="Groups" Style="{StaticResource SectionLabel}" />
+                        </DockPanel>
                         <ItemsControl ItemsSource="{Binding Folders}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:SideFilter}">
@@ -83,19 +207,42 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Main ===== -->
         <DockPanel Grid.Column="1" Margin="24,0,24,0">
             <DockPanel DockPanel.Dock="Top" Margin="0,4,0,14">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <c:Spinner Width="18" Height="18" Margin="0,0,10,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                    <Button Content="View" b:Ui.Icon="{x:Static core:Glyphs.Sliders}" b:Ui.MenuOnClick="True" Margin="0,0,10,0" Tag="{Binding}" ToolTip="Groups, card style and size, what a click does">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="By group" IsCheckable="False" Command="{Binding PlacementTarget.Tag.SetGroupByCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="folder" />
+                                <MenuItem Header="By site" Command="{Binding PlacementTarget.Tag.SetGroupByCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="site" />
+                                <MenuItem Header="By tag" Command="{Binding PlacementTarget.Tag.SetGroupByCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="tag" />
+                                <MenuItem Header="No grouping" Command="{Binding PlacementTarget.Tag.SetGroupByCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="none" />
+                                <Separator />
+                                <MenuItem Header="Full cards" Command="{Binding PlacementTarget.Tag.SetCardStyleCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="full" />
+                                <MenuItem Header="Compact cards" Command="{Binding PlacementTarget.Tag.SetCardStyleCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="compact" />
+                                <MenuItem Header="Tiles (big icons)" Command="{Binding PlacementTarget.Tag.SetCardStyleCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="tile" />
+                                <MenuItem Header="Pictures" Command="{Binding PlacementTarget.Tag.SetCardStyleCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="image" />
+                                <Separator />
+                                <MenuItem Header="Small cards" Command="{Binding PlacementTarget.Tag.SetCardSizeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="S" />
+                                <MenuItem Header="Medium cards" Command="{Binding PlacementTarget.Tag.SetCardSizeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="M" />
+                                <MenuItem Header="Large cards" Command="{Binding PlacementTarget.Tag.SetCardSizeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="L" />
+                                <Separator />
+                                <MenuItem Header="A click on a card opens the link" IsCheckable="True"
+                                          IsChecked="{Binding PlacementTarget.Tag.ClickOpens, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                     <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Grid}" ToolTip="Cards" IsChecked="{Binding IsCards, Mode=OneWay}" Command="{Binding ShowCardsCommand}" Padding="10,0" />
                             <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.List}" ToolTip="List" IsChecked="{Binding IsList, Mode=OneWay}" Command="{Binding ShowListCommand}" Padding="10,0" />
                         </StackPanel>
                     </Border>
+                    <Button Content="New group" b:Ui.Icon="{x:Static core:Glyphs.NewFolder}" Command="{Binding NewGroupCommand}" Margin="0,0,8,0" ToolTip="A group of links on the page" />
                     <Button Style="{StaticResource AccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCommand}" ToolTip="Add a bookmark (Ctrl+N) — or drop a link here" />
                     <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Margin="6,0,0,0" ToolTip="Import / export">
                         <Button.ContextMenu>
@@ -115,40 +262,86 @@
             </DockPanel>
 
             <Grid>
-                <!-- cards -->
+                <!-- cards, in groups -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24" Visibility="{Binding IsCards, Converter={StaticResource BoolToVis}}">
-                    <ItemsControl ItemsSource="{Binding Visible}" Focusable="False">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <c:MasonryPanel MinColumnWidth="240" Spacing="14" Entrance="True" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                    <ItemsControl ItemsSource="{Binding Sections}" Focusable="False">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type m:Bookmark}">
-                                <Button Style="{StaticResource CardButton}" Padding="0" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource BookmarkMenu}"
-                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" MouseDoubleClick="OnCardDoubleClick"
-                                        Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                                    <StackPanel>
-                                        <Border Height="120" CornerRadius="10,10,0,0" ClipToBounds="True" Background="{DynamicResource SegmentBrush}"
-                                                Visibility="{Binding Image, Converter={StaticResource HasValueToVis}}">
-                                            <Image Source="{Binding Image, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
-                                        </Border>
-                                        <StackPanel Margin="14,12,14,12">
-                                            <DockPanel>
-                                                <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource SiteIcon}" Margin="0,1,10,0" VerticalAlignment="Top" Focusable="False" />
-                                                <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,2,0,0"
-                                                           Foreground="{DynamicResource WarningBrush}" Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
-                                                <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="50" TextTrimming="WordEllipsis" Margin="0,6,0,0"
-                                                       Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
-                                            <DockPanel Margin="0,8,0,0">
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Folder}" Style="{StaticResource Caption}" Margin="8,0,0,0" />
-                                                <TextBlock Text="{Binding Domain}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" />
-                                            </DockPanel>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Button>
+                            <DataTemplate DataType="{x:Type vm:BookmarkSection}">
+                                <StackPanel Margin="0,0,0,14">
+                                    <Grid x:Name="header" Background="Transparent" Margin="0,2,0,8" Visibility="{Binding HasHeader, Converter={StaticResource BoolToVis}}">
+                                        <DockPanel>
+                                            <StackPanel x:Name="tools" DockPanel.Dock="Right" Orientation="Horizontal" Opacity="0.6">
+                                                <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.OpenExternal}" FontSize="11" ToolTip="Open every link of it"
+                                                        Command="{Binding DataContext.OpenAllCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" FontSize="11" ToolTip="Add a bookmark to it"
+                                                        Visibility="{Binding IsGroup, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.AddToGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" FontSize="11" b:Ui.MenuOnClick="True" ToolTip="The group"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" Visibility="{Binding IsGroup, Converter={StaticResource BoolToVis}}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Palette}"
+                                                                      Command="{Binding PlacementTarget.Tag.EditGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="Move up" Icon="{x:Static core:Glyphs.ChevronUp}"
+                                                                      Command="{Binding PlacementTarget.Tag.MoveGroupUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="Move down" Icon="{x:Static core:Glyphs.ChevronDown}"
+                                                                      Command="{Binding PlacementTarget.Tag.MoveGroupDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                            <Separator />
+                                                            <MenuItem Header="Delete the group (the links stay)" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                                                      Command="{Binding PlacementTarget.Tag.DeleteGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                </Button>
+                                            </StackPanel>
+                                            <Button x:Name="chevron" DockPanel.Dock="Left" Style="{StaticResource IconButtonSmall}" Width="24" Height="24" FontSize="8" Content="{x:Static core:Glyphs.ChevronDown}"
+                                                    ToolTip="Fold / unfold" Command="{Binding DataContext.ToggleGroupCollapsedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Border DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="8" Margin="4,0,10,0" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                                                <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                            </Border>
+                                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="15" /><Run Text="   " /><Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" />
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource BookmarkCard}" Focusable="False" Background="Transparent" MinHeight="40"
+                                                  Visibility="{Binding ShowBody, Converter={StaticResource BoolToVis}}"
+                                                  b:DnD.IsReorderable="True" b:DnD.Group="bookmarks" b:DnD.Mode="Nearest" b:DnD.ListTag="{Binding}"
+                                                  b:DnD.ReorderCommand="{Binding DataContext.ReorderBookmarksCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <ItemsControl.Template>
+                                            <ControlTemplate TargetType="ItemsControl">
+                                                <Border x:Name="zone" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Radius}" BorderThickness="1.5" BorderBrush="Transparent">
+                                                    <Grid>
+                                                        <ItemsPresenter />
+                                                        <TextBlock x:Name="hint" Text="Drag cards here" Style="{StaticResource Caption}" Margin="14,12,0,12" Visibility="Collapsed" />
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                                        <Setter TargetName="hint" Property="Visibility" Value="Visible" />
+                                                        <Setter TargetName="zone" Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+                                                    </DataTrigger>
+                                                    <Trigger Property="b:DnD.IsDragOver" Value="True">
+                                                        <Setter TargetName="zone" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ItemsControl.Template>
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <c:MasonryPanel MinColumnWidth="{Binding DataContext.CardMinWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" Spacing="14" Entrance="True" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                        <Setter TargetName="chevron" Property="Content" Value="{x:Static core:Glyphs.ChevronRight}" />
+                                    </DataTrigger>
+                                    <Trigger SourceName="header" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="tools" Property="Opacity" Value="1" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -159,17 +352,22 @@
                     <ItemsControl ItemsSource="{Binding Visible}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type m:Bookmark}">
-                                <Button Style="{StaticResource RowButton}" Padding="10,8" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource BookmarkMenu}"
-                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" MouseDoubleClick="OnCardDoubleClick"
-                                        Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                                    <DockPanel>
-                                        <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource SiteIcon}" Margin="0,0,12,0" Focusable="False" />
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Folder}" Style="{StaticResource Caption}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="8,0,0,0"
-                                                   Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
-                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayTitle, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding Domain, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" /></TextBlock>
-                                    </DockPanel>
-                                </Button>
+                                <Grid x:Name="row">
+                                    <Button Style="{StaticResource RowButton}" Padding="10,8,44,8" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource BookmarkMenu}"
+                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" MouseDoubleClick="OnCardDoubleClick"
+                                            Command="{Binding DataContext.CardClickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <DockPanel>
+                                            <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource SiteIcon}" Margin="0,0,12,0" Focusable="False" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Folder}" Style="{StaticResource Caption}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="8,0,0,0"
+                                                       Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayTitle, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding Domain, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" /></TextBlock>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.OpenExternal}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Margin="0,0,8,0" ToolTip="Open the link"
+                                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -180,7 +378,7 @@
                         <TextBlock Text="{x:Static core:Glyphs.Bookmark}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
                     </Border>
                     <TextBlock Text="Your links, all in one place" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
-                    <TextBlock Text="Add a link, drop one here, or bring your browser bookmarks over (⋯ menu)." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
+                    <TextBlock Text="Add a link, drop one here, or bring your browser bookmarks over (⋯ menu). Group them with New group." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
                     <Button Style="{StaticResource AccentButton}" Content="Add a bookmark" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCommand}" HorizontalAlignment="Center" Margin="0,18,0,0" />
                 </StackPanel>
             </Grid>
@@ -194,6 +392,7 @@
                         <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More">
                             <Button.ContextMenu>
                                 <ContextMenu>
+                                    <MenuItem Header="The card's look…" Icon="{x:Static core:Glyphs.Palette}" Command="{Binding CustomizeCommand}" CommandParameter="{Binding Selected}" />
                                     <MenuItem Header="Refresh preview" Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding RefreshPreviewCommand}" />
                                     <MenuItem Header="Copy link" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyLinkCommand}" CommandParameter="{Binding Selected}" />
                                     <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
@@ -217,21 +416,24 @@
                                  b:Ui.Placeholder="Title" />
                         <TextBox Text="{Binding Url, UpdateSourceTrigger=LostFocus}" Style="{StaticResource InlineTextBox}" Foreground="{DynamicResource AccentTextBrush}" TextWrapping="Wrap"
                                  FontSize="12.5" Margin="0,4,0,0" />
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button Style="{StaticResource AccentButton}" Content="Open" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}"
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Style="{StaticResource AccentButton}" Content="Open" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Margin="0,0,8,6"
                                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                            <ToggleButton Style="{StaticResource Chip}" Content="Favorite" b:Ui.Icon="{x:Static core:Glyphs.Star}" IsChecked="{Binding IsFavorite}" Margin="8,0,0,0" MinHeight="34" />
-                            <ToggleButton Style="{StaticResource Chip}" Content="Read later" b:Ui.Icon="{x:Static core:Glyphs.Clock}" IsChecked="{Binding IsReadLater}" Margin="6,0,0,0" MinHeight="34" />
-                        </StackPanel>
+                            <ToggleButton Style="{StaticResource Chip}" Content="Favorite" b:Ui.Icon="{x:Static core:Glyphs.Star}" IsChecked="{Binding IsFavorite}" Margin="0,0,6,6" MinHeight="34" />
+                            <ToggleButton Style="{StaticResource Chip}" Content="Read later" b:Ui.Icon="{x:Static core:Glyphs.Clock}" IsChecked="{Binding IsReadLater}" Margin="0,0,6,6" MinHeight="34" />
+                            <Button Content="Look" b:Ui.Icon="{x:Static core:Glyphs.Palette}" Margin="0,0,0,6" ToolTip="The card's own style, colour, badge and picture"
+                                    Command="{Binding DataContext.CustomizeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                        </WrapPanel>
                         <TextBlock Text="Description" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="54" b:Ui.Placeholder="What is it?" />
-                        <TextBlock Text="Folder" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="Group" Style="{StaticResource FieldLabel}" />
                         <ComboBox IsEditable="True" Text="{Binding Folder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding DataContext.FolderNames, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   MinHeight="32" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" />
                         <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="70" b:Ui.Placeholder="Why you saved it…" />
+                        <CheckBox Content="Show the notes on the card" IsChecked="{Binding ShowNotes}" Margin="0,8,0,0" />
                         <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0">
                             <Run Text="Added " /><Run Text="{Binding CreatedAt, Mode=OneWay, Converter={StaticResource DateFormat}, ConverterParameter=relative}" /><Run Text=" · opened " /><Run Text="{Binding Visits, Mode=OneWay}" /><Run Text=" times" />
                         </TextBlock>

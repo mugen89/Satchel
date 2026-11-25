@@ -26,7 +26,15 @@ public sealed class YouTubePlayer : Grid
     private readonly Border _fallback;
     private readonly TextBlock _fallbackText;
     private bool _ready, _failed, _initializing, _pageReady, _wanted = true, _covered;
-    private (string Id, double Start, bool Autoplay)? _pending;
+    private (string Id, double Start, bool Autoplay, string? File, Services.Downloads.OtherSites.Stream? Stream)? _pending;
+    /// <summary>The headers another site's video wants on its requests (its Referer), while it plays.</summary>
+    private IReadOnlyDictionary<string, string>? _streamHeaders;
+    private bool _headerFilter;
+    /// <summary>The virtual host that serves the folder of a downloaded video being played.</summary>
+    public const string MediaHost = "satchel.media";
+    private double _rate = 1;
+    /// <summary>The volume asked for (music); null = whatever the player has (videos).</summary>
+    private int? _volume;
     private readonly DialogService _dialogs = App.Services.GetRequiredService<DialogService>();
     private readonly MainWindowViewModel _main = App.Services.GetRequiredService<MainWindowViewModel>();
 
@@ -71,10 +79,22 @@ public sealed class YouTubePlayer : Grid
     public bool IsReady => _ready;
     public bool HasFailed => _failed;
 
+    /// <summary>The last YouTube player state (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued).</summary>
+    public int State { get; private set; } = -1;
+
+    /// <summary>Playing (or buffering on the way to playing).</summary>
+    public bool IsPlaying => State is 1 or 3;
+
     /// <summary>Playback position (seconds) and duration, about once a second while playing.</summary>
     public event Action<double, double>? TimeChanged;
     /// <summary>YouTube player state (-1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued), time, duration.</summary>
     public event Action<int, double, double>? StateChanged;
+    /// <summary>The player's own full-screen button (or F inside the video) was used: true to enter, false to leave.</summary>
+    public event Action<bool>? FullScreenChanged;
+    /// <summary>The speed was changed in YouTube's own settings menu.</summary>
+    public event Action<double>? RateChanged;
+    /// <summary>The volume was changed in YouTube's own controls (1.5.15): 0 – 100, and muted there or not.</summary>
+    public event Action<double, bool>? VolumeChanged;
     /// <summary>YouTube error code (2 bad id, 5 HTML5 error, 100 not found, 101/150/152/153 embedding not allowed).</summary>
     public event Action<int>? ErrorOccurred;
     /// <summary>Title and channel of the loaded video (id, title, author).</summary>
@@ -125,8 +145,60 @@ public sealed class YouTubePlayer : Grid
 
     public void Load(string videoId, double start = 0, bool autoplay = true)
     {
-        _pending = (videoId, start, autoplay);
+        _pending = (videoId, start, autoplay, null, null);
+        IsLocal = false;
+        IsStream = false;
         _ = LoadCoreAsync();
+    }
+
+    /// <summary>
+    /// Plays a downloaded video file (an ordinary MP4 / M4A on disk) in the same player: same keys, speed and full screen.
+    /// The file's folder is served to the page; a file that has gone missing raises <see cref="ErrorOccurred"/> with
+    /// <see cref="FileErrorCode"/>.
+    /// </summary>
+    public void LoadFile(string path, double start = 0, bool autoplay = true)
+    {
+        _pending = ("", start, autoplay, path, null);
+        IsLocal = true;
+        IsStream = false;
+        _ = LoadCoreAsync();
+    }
+
+    /// <summary>
+    /// Plays another site's video straight from the site (1.4.11): one video file, or an HLS list (the browser engine
+    /// plays both), in the same player as a downloaded file. The site's cookies are set for this session and its headers
+    /// go with the requests; a video that can't be played raises <see cref="ErrorOccurred"/> with
+    /// <see cref="StreamErrorCode"/>.
+    /// </summary>
+    public void LoadStream(Services.Downloads.OtherSites.Stream stream, double start = 0, bool autoplay = true)
+    {
+        _pending = ("", start, autoplay, null, stream);
+        IsLocal = false;
+        IsStream = true;
+        _ = LoadCoreAsync();
+    }
+
+    /// <summary>The error code for a downloaded file that couldn't be played (missing, unreadable or not a video).</summary>
+    public const int FileErrorCode = 900;
+
+    /// <summary>The error code for another site's video that couldn't be played from the site (1.4.11).</summary>
+    public const int StreamErrorCode = 901;
+
+    /// <summary>Playing a downloaded file rather than streaming from YouTube.</summary>
+    public bool IsLocal { get; private set; }
+
+    /// <summary>Playing another site's video from the site.</summary>
+    public bool IsStream { get; private set; }
+
+    /// <summary>Requests that got a site's headers (tests).</summary>
+    public int HeaderedRequests { get; private set; }
+
+    /// <summary>Runs a script in the player page and returns its JSON result (tests).</summary>
+    public async Task<string?> EvalAsync(string script)
+    {
+        if (!_ready || !_pageReady) return null;
+        try { return await _view.CoreWebView2.ExecuteScriptAsync(script); }
+        catch { return null; }
     }
 
     private async Task LoadCoreAsync()
@@ -137,24 +209,118 @@ public sealed class YouTubePlayer : Grid
         _fallback.Visibility = Visibility.Collapsed;
         UpdateVisibility();
         var start = ((int)p.Start).ToString(CultureInfo.InvariantCulture);
-        if (_pageReady)
+        var rate = _rate.ToString(CultureInfo.InvariantCulture);
+        _streamHeaders = null;
+        if (p.Stream is { } stream)
         {
-            await RunAsync($"load('{p.Id}', {start}, {(p.Autoplay ? "true" : "false")})");
+            PrepareStream(stream);
+            var js = JsonSerializer.Serialize(stream.Url);
+            if (_pageReady) await RunAsync($"setRate({rate}); loadStream({js}, {start}, {(p.Autoplay ? "true" : "false")})");
+            else _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?s={Uri.EscapeDataString(stream.Url)}&t={start}&a={(p.Autoplay ? 1 : 0)}&r={rate}");
             return;
         }
-        _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?v={p.Id}&t={start}&a={(p.Autoplay ? 1 : 0)}");
+        if (p.File is { } file)
+        {
+            string url;
+            try
+            {
+                var folder = System.IO.Path.GetDirectoryName(file)!;
+                if (!System.IO.Directory.Exists(folder)) throw new System.IO.DirectoryNotFoundException(folder);
+                try { _view.CoreWebView2.ClearVirtualHostNameToFolderMapping(MediaHost); } catch { /* nothing mapped yet */ }
+                _view.CoreWebView2.SetVirtualHostNameToFolderMapping(MediaHost, folder, CoreWebView2HostResourceAccessKind.Allow);
+                url = $"https://{MediaHost}/" + Uri.EscapeDataString(System.IO.Path.GetFileName(file));
+            }
+            catch (Exception ex)
+            {
+                // The folder isn't there any more (drive unplugged, moved).
+                App.Log("Player: downloaded file", ex);
+                ErrorOccurred?.Invoke(FileErrorCode);
+                return;
+            }
+            var js = JsonSerializer.Serialize(url);
+            if (_pageReady) await RunAsync($"setRate({rate}); loadFile({js}, {start}, {(p.Autoplay ? "true" : "false")})");
+            else _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?f={Uri.EscapeDataString(url)}&t={start}&a={(p.Autoplay ? 1 : 0)}&r={rate}");
+            return;
+        }
+        if (_pageReady)
+        {
+            await RunAsync($"setRate({rate}); load('{p.Id}', {start}, {(p.Autoplay ? "true" : "false")})");
+            return;
+        }
+        var volume = _volume is { } vol ? $"&vol={vol}" : "";
+        _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?v={p.Id}&t={start}&a={(p.Autoplay ? 1 : 0)}&r={rate}{volume}");
+    }
+
+    /// <summary>
+    /// A stream's cookies go into this session (they end when Satchel closes), and its headers onto the page's media
+    /// requests while it plays. Only the page's own requests are looked at (YouTube's frame isn't), and the ad blocker
+    /// refuses only real ads among them.
+    /// </summary>
+    private void PrepareStream(Services.Downloads.OtherSites.Stream stream)
+    {
+        var core = _view.CoreWebView2;
+        foreach (var c in stream.Cookies)
+        {
+            try
+            {
+                var cookie = core.CookieManager.CreateCookie(c.Name, c.Value, c.Domain, c.Path);
+                cookie.IsSecure = c.Secure;
+                core.CookieManager.AddOrUpdateCookie(cookie);
+            }
+            catch (Exception ex) { App.Log("Player: a site's cookie", ex); }
+        }
+        if (stream.Headers.Count == 0) return;
+        _streamHeaders = stream.Headers;
+        if (_headerFilter) return;
+        _headerFilter = true;
+        try { core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.Media); }
+        catch (Exception ex) { App.Log("Player: stream headers", ex); return; }
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (_streamHeaders is not { } headers || e.Response != null) return;
+            var uri = e.Request.Uri;
+            if (uri.StartsWith($"https://{WebViewEnv.Host}/", StringComparison.OrdinalIgnoreCase) || uri.StartsWith($"https://{MediaHost}/", StringComparison.OrdinalIgnoreCase)) return;
+            foreach (var (name, value) in headers) e.Request.Headers.SetHeader(name, value);
+            HeaderedRequests++;
+        };
     }
 
     public void Play() => _ = RunAsync("play()");
     public void Pause() => _ = RunAsync("pause()");
+    /// <summary>Play when paused, pause when playing.</summary>
+    public void TogglePlay() => _ = RunAsync("toggle()");
     public void Seek(double seconds) => _ = RunAsync($"seek({seconds.ToString(CultureInfo.InvariantCulture)})");
-    public void SetVolume(double volume) => _ = RunAsync($"vol({Math.Clamp((int)Math.Round(volume), 0, 100)})");
+    /// <summary>Jump forward (positive) or back (negative) by some seconds.</summary>
+    public void Skip(double seconds) => _ = RunAsync($"skip({seconds.ToString(CultureInfo.InvariantCulture)})");
+
+    /// <summary>
+    /// The volume, 0 – 100. Kept, so it's there from the first second of the first video too (1.5.15): a page that isn't open
+    /// yet gets it as it opens — before, the first song played at YouTube's own volume whatever the slider said.
+    /// </summary>
+    public void SetVolume(double volume)
+    {
+        _volume = Math.Clamp((int)Math.Round(volume), 0, 100);
+        _ = RunAsync($"vol({_volume})");
+    }
+
+    public void ToggleMute() => _ = RunAsync("mute()");
+
+    /// <summary>Playback speed (0.25 – 2); kept for the next video too.</summary>
+    public void SetRate(double rate)
+    {
+        _rate = Math.Clamp(rate, 0.25, 2);
+        _ = RunAsync($"setRate({_rate.ToString(CultureInfo.InvariantCulture)})");
+    }
+
+    /// <summary>Leaves the page's own full screen (when Satchel ends full screen from its side, e.g. with Esc).</summary>
+    public void ExitFullScreen() => _ = RunAsync("exitFs()");
 
     /// <summary>Stops the video but keeps the page (and its media permission) alive.</summary>
     public void Halt() => _ = RunAsync("halt()");
 
     public void Stop()
     {
+        State = -1;
         if (!_ready) return;
         _pageReady = false;
         try { _view.CoreWebView2.Navigate("about:blank"); } catch { /* closing */ }
@@ -185,6 +351,8 @@ public sealed class YouTubePlayer : Grid
             var core = _view.CoreWebView2;
             WebViewEnv.Configure(core, env);
             core.WebMessageReceived += OnMessage;
+            // YouTube's full-screen button only fills the player's own box; the page decides what full screen really means.
+            core.ContainsFullScreenElementChanged += (_, _) => FullScreenChanged?.Invoke(core.ContainsFullScreenElement);
             // Anything that tries to leave the player (YouTube logo, end screens) opens in the normal browser.
             core.NewWindowRequested += (_, e) => { e.Handled = true; UiCommands.OpenUrl.Execute(e.Uri); };
             core.NavigationStarting += (_, e) =>
@@ -239,6 +407,12 @@ public sealed class YouTubePlayer : Grid
             {
                 case "page":
                     _pageReady = true;
+                    // set while the page was still opening
+                    if (_volume is { } volume) _ = RunAsync($"vol({volume})");
+                    break;
+                case "volume":
+                    _volume = (int)Num("volume");
+                    VolumeChanged?.Invoke(Num("volume"), root.TryGetProperty("muted", out var muted) && muted.ValueKind == JsonValueKind.True);
                     break;
                 case "ready":
                     _pageReady = true;
@@ -248,7 +422,15 @@ public sealed class YouTubePlayer : Grid
                     TimeChanged?.Invoke(Num("time"), Num("duration"));
                     break;
                 case "state":
-                    StateChanged?.Invoke((int)Num("state"), Num("time"), Num("duration"));
+                    State = (int)Num("state");
+                    StateChanged?.Invoke(State, Num("time"), Num("duration"));
+                    break;
+                case "rate":
+                    if (Num("rate") is > 0 and var r && Math.Abs(r - _rate) > 0.001)
+                    {
+                        _rate = r;
+                        RateChanged?.Invoke(r);
+                    }
                     break;
                 case "info":
                     VideoInfo?.Invoke(Str("id"), Str("title"), Str("author"));
@@ -263,22 +445,68 @@ public sealed class YouTubePlayer : Grid
 
     public static string ErrorText(int code) => code is 101 or 150 or 152 or 153
         ? "The owner of this video doesn't allow playing it inside other apps."
-        : code is 100 ? "This video isn't available any more." : "This video can't be played here.";
+        : code is 100 ? "This video isn't available any more."
+        : code == FileErrorCode ? "The downloaded file couldn't be played — it was moved, deleted, or its drive isn't connected."
+        : code == StreamErrorCode ? "The site's video couldn't be played here — download it to watch it in Satchel, or open it on the site."
+        : "This video can't be played here.";
 
     private const string PageHtml = """
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head>
-<body><div id="p"></div>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p,#v{position:absolute;inset:0;width:100%;height:100%}#v{display:none;background:#000;outline:none}</style></head>
+<body><div id="p"></div><video id="v" controls playsinline preload="auto"></video>
 <script>
 const q = new URLSearchParams(location.search);
-let player = null, ready = false, pending = null, lastId = '';
-function post(m){ try { chrome.webview.postMessage(m); } catch(e){} }
-function t(){ try { return player.getCurrentTime() || 0; } catch(e){ return 0; } }
-function d(){ try { return player.getDuration() || 0; } catch(e){ return 0; } }
-function info(){
-  try { const v = player.getVideoData(); if (v && v.video_id) { lastId = v.video_id; post({ type: 'info', id: v.video_id, title: v.title || '', author: v.author || '' }); } } catch(e){}
+let player = null, ready = false, pending = null, lastId = '', rate = parseFloat(q.get('r') || '1') || 1;
+// "yt" streams through YouTube's player; "file" plays a downloaded file — or another site's video straight from the site
+// (a file or an HLS list) — in the <video> element.
+let mode = q.get('f') || q.get('s') ? 'file' : 'yt';
+let errCode = q.get('s') ? 901 : 900;
+const v = document.getElementById('v');
+// The volume asked for (-1: the player's own, for videos). Set again once a video plays: YouTube starts with the volume it remembers.
+let volume = parseInt(q.get('vol') || '-1'), volAt = 0, volDue = true, volSeen = '', mutedSeen = false;
+function applyVolume(){
+  if (volume < 0 || !ready || !player || !player.setVolume) return;
+  volAt = Date.now();
+  try { player.setVolume(volume); if (volume > 0) player.unMute(); } catch (e) {}
 }
+// Changed in YouTube's own controls: told to Satchel, once it's the same twice in a row (and not right after a change from here).
+function watchVolume(){
+  if (volume < 0 || mode !== 'yt' || !ready || !player.getVolume || Date.now() - volAt < 3000) return;
+  try {
+    const x = Math.round(player.getVolume()), m = !!player.isMuted(), now = x + ':' + m;
+    if (x === volume && m === mutedSeen) { volSeen = ''; return; }
+    if (volSeen !== now) { volSeen = now; return; }
+    volSeen = ''; volume = x; mutedSeen = m;
+    post({ type: 'volume', volume: x, muted: m });
+  } catch (e) {}
+}
+// YouTube's player wants to know which page it's in; another site's video server is told nothing (some refuse strangers).
+function refPolicy(p){ const m = document.querySelector('meta[name=referrer]'); if (m && m.content !== p) m.content = p; }
+function post(m){ try { chrome.webview.postMessage(m); } catch(e){} }
+function t(){ if (mode === 'file') return v.currentTime || 0; try { return player.getCurrentTime() || 0; } catch(e){ return 0; } }
+function d(){ if (mode === 'file') return isFinite(v.duration) ? v.duration : 0; try { return player.getDuration() || 0; } catch(e){ return 0; } }
+function info(){
+  try { const vd = player.getVideoData(); if (vd && vd.video_id) { lastId = vd.video_id; post({ type: 'info', id: vd.video_id, title: vd.title || '', author: vd.author || '' }); } } catch(e){}
+}
+function show(which){
+  mode = which;
+  document.getElementById('p').style.visibility = which === 'yt' ? 'visible' : 'hidden';
+  v.style.display = which === 'file' ? 'block' : 'none';
+  if (which === 'yt') { try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e){} }
+  else if (ready && player) { try { player.stopVideo(); } catch(e){} }
+}
+// The file player reports in the YouTube player's terms: 1 playing, 2 paused, 3 buffering, 0 ended.
+v.addEventListener('playing', () => post({ type: 'state', state: 1, time: t(), duration: d() }));
+v.addEventListener('pause', () => { if (!v.ended) post({ type: 'state', state: 2, time: t(), duration: d() }); });
+v.addEventListener('waiting', () => post({ type: 'state', state: 3, time: t(), duration: d() }));
+v.addEventListener('ended', () => post({ type: 'state', state: 0, time: t(), duration: d() }));
+v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; post({ type: 'ready', time: t(), duration: d() }); });
+v.addEventListener('ratechange', () => { if (mode === 'file' && v.playbackRate !== rate) { rate = v.playbackRate; post({ type: 'rate', rate: rate }); } });
+v.addEventListener('error', () => { if (mode === 'file' && v.getAttribute('src')) post({ type: 'error', code: errCode }); });
+v.addEventListener('dblclick', () => { try { if (document.fullscreenElement) document.exitFullscreen(); else v.requestFullscreen(); } catch(e){} });
+let lastTick = 0;
+v.addEventListener('timeupdate', () => { const now = Date.now(); if (now - lastTick > 900) { lastTick = now; post({ type: 'time', time: t(), duration: d() }); } });
 const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
 function onYouTubeIframeAPIReady(){
   const id = q.get('v') || '';
@@ -286,23 +514,59 @@ function onYouTubeIframeAPIReady(){
   if (id) vars.start = parseInt(q.get('t') || '0');
   const opts = { width: '100%', height: '100%', host: 'https://www.youtube-nocookie.com', playerVars: vars,
     events: {
-      onReady: () => { ready = true; post({ type: 'ready', time: t(), duration: d() }); if (pending) { const p = pending; pending = null; p(); } },
-      onStateChange: e => { post({ type: 'state', state: e.data, time: t(), duration: d() }); if (e.data === 1 || e.data === 5 || e.data === -1) info(); },
-      onError: e => post({ type: 'error', code: e.data })
+      onReady: () => { ready = true; applyVolume(); if (mode === 'yt') post({ type: 'ready', time: t(), duration: d() }); if (pending) { const p = pending; pending = null; p(); } },
+      onStateChange: e => {
+        if (mode !== 'yt') return;
+        post({ type: 'state', state: e.data, time: t(), duration: d() });
+        if (e.data === 1 || e.data === 5 || e.data === -1) info();
+        if (e.data === 1 && volDue) { volDue = false; applyVolume(); }
+        // A new video starts at normal speed: give it the chosen one.
+        if (e.data === 1 && rate !== 1) { try { if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate); } catch (x) {} }
+      },
+      onPlaybackRateChange: e => { if (mode !== 'yt') return; rate = e.data; post({ type: 'rate', rate: e.data }); },
+      onError: e => { if (mode === 'yt') post({ type: 'error', code: e.data }); }
     } };
   if (id) opts.videoId = id;
   player = new YT.Player('p', opts);
-  setInterval(() => { if (ready && player.getPlayerState && player.getPlayerState() === 1) post({ type: 'time', time: t(), duration: d() }); }, 1000);
+  setInterval(() => { if (mode === 'yt' && ready && player.getPlayerState && player.getPlayerState() === 1) { post({ type: 'time', time: t(), duration: d() }); watchVolume(); } }, 1000);
 }
 function load(id, start, autoplay){
+  refPolicy('strict-origin-when-cross-origin');
+  show('yt');
+  volDue = true;
   const f = () => { if (autoplay === false) player.cueVideoById({ videoId: id, startSeconds: start || 0 }); else player.loadVideoById({ videoId: id, startSeconds: start || 0 }); };
   if (ready) f(); else pending = f;
 }
-function play(){ if (ready) player.playVideo(); }
-function pause(){ if (ready) player.pauseVideo(); }
-function seek(s){ if (ready) { player.seekTo(s, true); player.playVideo(); } }
-function vol(v){ if (ready) { player.setVolume(v); if (v > 0) player.unMute(); } }
-function halt(){ if (ready) player.stopVideo(); }
+function loadStream(url, start, autoplay){ errCode = 901; refPolicy('no-referrer'); media(url, start, autoplay); }
+function loadFile(url, start, autoplay){ errCode = 900; refPolicy('strict-origin-when-cross-origin'); media(url, start, autoplay); }
+function media(url, start, autoplay){
+  show('file');
+  v.src = url;
+  v.playbackRate = rate;
+  try { v.currentTime = start || 0; } catch(e){}
+  if (autoplay !== false) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+  v.focus();
+}
+function play(){ if (mode === 'file') { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else if (ready) player.playVideo(); }
+function pause(){ if (mode === 'file') v.pause(); else if (ready) player.pauseVideo(); }
+function seek(s){ if (mode === 'file') { v.currentTime = s; play(); } else if (ready) { player.seekTo(s, true); player.playVideo(); } }
+function vol(x){ volume = x; mutedSeen = false; if (mode === 'file') { v.volume = Math.max(0, Math.min(1, x / 100)); if (x > 0) v.muted = false; } else applyVolume(); }
+function halt(){ if (mode === 'file') { v.pause(); } else if (ready) player.stopVideo(); }
+function toggle(){
+  if (mode === 'file') { if (v.paused || v.ended) play(); else v.pause(); return; }
+  if (!ready) return; const s = player.getPlayerState(); if (s === 1 || s === 3) player.pauseVideo(); else player.playVideo();
+}
+function skip(s){
+  if (mode === 'file') { const to = Math.max(0, t() + s); v.currentTime = d() > 0 ? Math.min(to, d() - 0.5) : to; return; }
+  if (!ready) return; const to = Math.max(0, t() + s); player.seekTo(d() > 0 ? Math.min(to, d() - 0.5) : to, true);
+}
+function setRate(r){ rate = r; if (mode === 'file') { v.playbackRate = r; return; } if (ready) { try { player.setPlaybackRate(r); } catch (x) {} } }
+function mute(){ if (mode === 'file') { v.muted = !v.muted; return; } if (!ready) return; if (player.isMuted()) player.unMute(); else player.mute(); }
+function exitFs(){ try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) {} }
+// Test hook: what the file player has decoded so far (audio and video bytes).
+function decoded(){ return JSON.stringify({ mode: mode, stream: errCode === 901, t: t(), d: d(), a: v.webkitAudioDecodedByteCount || 0, vb: v.webkitVideoDecodedByteCount || 0, w: v.videoWidth, h: v.videoHeight, paused: v.paused, err: v.error ? v.error.code : 0, ref: (document.querySelector('meta[name=referrer]') || {}).content || '' }); }
+if (q.get('f')) { show('file'); loadFile(q.get('f'), parseFloat(q.get('t') || '0'), q.get('a') !== '0'); }
+else if (q.get('s')) { show('file'); loadStream(q.get('s'), parseFloat(q.get('t') || '0'), q.get('a') !== '0'); }
 post({ type: 'page' });
 </script></body></html>
 """;

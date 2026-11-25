@@ -119,9 +119,9 @@ public sealed partial class CountdownsWidget : WidgetViewModel
     public CountdownsWidget(DashboardViewModel owner) : base(owner) { }
     public override string Key => "countdowns";
     public override string Title => "Countdowns";
-    public override string Glyph => Glyphs.Flag;
+    public override string Glyph => Glyphs.CalendarClock;
     public override string ActionText => "All";
-    public override string ActionPage => "Clock";
+    public override string ActionPage => "Bucket";
     public ObservableCollection<Countdown> Items { get; } = [];
     protected override int DefaultCapacity => 5;
 
@@ -133,7 +133,7 @@ public sealed partial class CountdownsWidget : WidgetViewModel
     }
 
     [RelayCommand]
-    private void Create() => Owner.Navigator.NavigateTo("Clock", "countdown");
+    private void Create() => Owner.Navigator.NavigateTo("Bucket", "countdown");
 }
 
 /// <summary>A quote a day.</summary>
@@ -217,4 +217,58 @@ public sealed partial class MusicWidget : WidgetViewModel
     public MusicService Player => Owner.Music;
 
     public override void Update(DashboardData data) => IsEmpty = !Player.HasTrack;
+}
+
+/// <summary>Money this month: what went out (and the pace), the overall budget or the tightest one, and what's due next.</summary>
+public sealed partial class MoneyWidget : WidgetViewModel
+{
+    public MoneyWidget(DashboardViewModel owner) : base(owner) { }
+    public override string Key => "money";
+    public override string Title => "Money";
+    public override string Glyph => Glyphs.Card;
+    public override string ActionText => "Open";
+    public override string ActionPage => "Money";
+    public override bool NeedsLedger => true;
+    protected override int DefaultCapacity => 3;
+
+    public ObservableCollection<DueItem> Due { get; } = [];
+    [ObservableProperty] private string _spentText = "";
+    [ObservableProperty] private string _spentCaption = "";
+    [ObservableProperty] private bool _hasBudget;
+    [ObservableProperty] private BudgetLine? _budget;
+    [ObservableProperty] private bool _hasLedger;
+
+    public bool HasDue => Due.Count > 0;
+
+    public override void Update(DashboardData data)
+    {
+        Due.Clear();
+        if (data.Money is not { } d)
+        {
+            IsEmpty = true;
+            return;
+        }
+        HasLedger = d.Entries.Count > 0;
+        var start = d.MonthStart(DateTime.Today);
+        var end = start.AddMonths(1).AddDays(-1);
+        var (spent, _) = d.Flow(start, end);
+        SpentText = d.Exact(spent);
+        int elapsed = (DateTime.Today - start).Days + 1;
+        var perDay = spent / Math.Max(1, elapsed);
+        SpentCaption = HasLedger ? $"spent in {d.MonthShort(start)} · on course for about {d.Money(Math.Round(perDay * ((end - start).Days + 1), 0))}" : "";
+        var lines = d.BudgetLines(start);
+        Budget = lines.FirstOrDefault(l => l.IsOverall) ?? lines.OrderByDescending(l => l.Fill).FirstOrDefault();
+        HasBudget = Budget != null;
+        foreach (var item in d.Due(14).Take(Capacity)) Due.Add(item);
+        OnPropertyChanged(nameof(HasDue));
+        IsEmpty = !HasLedger && Due.Count == 0;
+    }
+
+    [RelayCommand] private void AddExpense() => Owner.Navigator.NavigateTo("Money", "expense");
+
+    [RelayCommand]
+    private void OpenDue(DueItem? item)
+    {
+        if (item != null) Owner.Navigator.NavigateTo("Money", new MoneyTarget(item.Page, item.Target));
+    }
 }

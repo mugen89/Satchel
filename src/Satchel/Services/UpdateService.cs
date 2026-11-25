@@ -46,6 +46,12 @@ public sealed partial class UpdateService
     /// <summary>The releases found by the last check (kept in Data\Updates for offline viewing), newest first.</summary>
     public IReadOnlyList<ReleaseInfo> Releases { get; private set; }
 
+    /// <summary>A check read GitHub's list again (on the UI thread): <see cref="AvailableUpdate"/> may have changed (1.5.9 — the dashboard's greeting shows it).</summary>
+    public event Action? Checked;
+
+    /// <summary>A newer version to offer on the dashboard: one found by a check, while checking is possible at all (online, a repository).</summary>
+    public ReleaseInfo? OfferedUpdate => CannotCheckReason == null ? AvailableUpdate : null;
+
     public static Version CurrentVersion { get; } = Version.Parse(AppInfo.Version);
 
     public static string UpdatesDirectory => Path.Combine(AppPaths.DataDirectory, "Updates");
@@ -138,6 +144,8 @@ public sealed partial class UpdateService
             Releases = releases;
             WriteCache(json);
             _settings.Current.LastUpdateCheck = DateTime.Now;
+            try { Checked?.Invoke(); }
+            catch (Exception ex) { App.Log("Update check listeners", ex); }
             var newest = releases.Where(r => r.CanInstall).MaxBy(r => r.Version);
             if (releases.Count == 0) return new(true, "No versions have been published in this repository yet.", null);
             if (newest == null || newest.Version <= CurrentVersion)

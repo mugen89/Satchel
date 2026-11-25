@@ -1,0 +1,88 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinGamesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core">
+    <!-- Spin & Go → Games: every game; open one for its players and hands. -->
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" Text="No games in this view yet." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <WrapPanel Margin="0,0,0,12">
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="280" MinHeight="34" Margin="0,0,14,6"
+                         b:Ui.Placeholder="A player, a country, a tournament number" />
+                <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,6" VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding Places}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                             Command="{Binding DataContext.SetPlaceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.Place" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,6" VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding Pools}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                             Command="{Binding DataContext.SetPoolCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.Pool" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <TextBlock Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,0,6" />
+            </WrapPanel>
+
+            <!-- a game opened -->
+            <Border Style="{StaticResource GambleCard}" BorderThickness="1.5" BorderBrush="{DynamicResource AccentBrush}"
+                    Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}}">
+                <StackPanel DataContext="{Binding Selected}">
+                    <DockPanel Margin="0,0,0,12">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Its session" b:Ui.Icon="{x:Static core:Glyphs.List}" Margin="0,0,8,0"
+                                    Command="{Binding DataContext.OpenSessionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" ToolTip="Close" VerticalAlignment="Center"
+                                    Command="{Binding DataContext.CloseDetailCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" FontSize="19" />
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,14" />
+                    <ContentPresenter Content="{Binding Players}" ContentTemplate="{StaticResource StatTablePlain}" />
+                    <ContentControl Focusable="False" IsTabStop="False" Content="{Binding AllIns}" ContentTemplate="{StaticResource StatTablePlain}" Visibility="{Binding HasAllIns, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Border>
+
+            <ContentPresenter Content="{Binding Table}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

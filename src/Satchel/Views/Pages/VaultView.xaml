@@ -100,6 +100,13 @@
                             <c:Avatar Image="{Binding Account.Image}" Glyph="{Binding KindGlyph}" ColorKey="{Binding DataContext.SelectedProfile.Color, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                       Size="42" VerticalAlignment="Center" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- 1.5.4: a folded card copies without opening -->
+                                <StackPanel x:Name="quick" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,6,0">
+                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Contact}" ToolTip="{Binding UserNameTip}" b:DnD.NoDrag="True"
+                                            Command="{Binding CopyUserNameCommand}" Visibility="{Binding HasUserName, Converter={StaticResource BoolToVis}}" />
+                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Key}" ToolTip="Copy the password (clears by itself)" b:DnD.NoDrag="True"
+                                            Command="{Binding CopyPasswordCommand}" Visibility="{Binding HasPassword, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
                                 <Button x:Name="star" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Star}" ToolTip="Favorite" b:DnD.NoDrag="True"
                                         Command="{Binding DataContext.ToggleAccountFavoriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                                 <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" ToolTip="Edit" b:DnD.NoDrag="True"
@@ -198,6 +205,8 @@
                                 <TextBox Text="{Binding Account.Notes, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource InlineTextBox}" TextWrapping="Wrap"
                                          Foreground="{DynamicResource TextMutedBrush}" />
                             </Border>
+                            <!-- 1.5.9: the notes that link to this account -->
+                            <c:Backlinks Kind="account" ItemId="{Binding Account.Id}" ShowEmpty="False" Margin="0,12,0,0" />
 
                             <DockPanel Margin="0,12,0,0">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{Binding HistoryHeader}" Command="{Binding ToggleHistoryCommand}" FontSize="12"
@@ -224,6 +233,8 @@
                 <DataTrigger Binding="{Binding IsExpanded}" Value="False">
                     <Setter TargetName="body" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="chevron" Property="Content" Value="{x:Static core:Glyphs.ChevronDown}" />
+                    <Setter TargetName="quick" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="header" Property="Margin" Value="16,10,12,10" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Account.IsFavorite}" Value="True">
                     <Setter TargetName="star" Property="Content" Value="{x:Static core:Glyphs.StarFilled}" />
@@ -232,6 +243,11 @@
                 <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
                     <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
                     <Setter TargetName="card" Property="BorderThickness" Value="1.5" />
+                </DataTrigger>
+                <!-- 1.5.9: opened from a link -->
+                <DataTrigger Binding="{Binding IsLinkTarget}" Value="True">
+                    <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter TargetName="card" Property="BorderThickness" Value="2" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -251,7 +267,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Vault">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Vault" Style="{StaticResource PageTitle}" Margin="10,4,0,16" />
                 <Button DockPanel.Dock="Top" Style="{StaticResource AccentButton}" Content="New profile" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewProfileCommand}"
@@ -304,7 +320,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Profiles list ===== -->
         <Border Grid.Column="1" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0" Padding="14,0,10,0">
@@ -435,13 +451,15 @@
 
                     <DockPanel Margin="2,26,0,12">
                         <Button DockPanel.Dock="Right" Style="{StaticResource SubtleAccentButton}" Content="Add account" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewAccountCommand}" />
+                        <Button DockPanel.Dock="Right" Content="{Binding FoldText}" b:Ui.Icon="{Binding FoldGlyph}" Command="{Binding ToggleFoldAllCommand}" Margin="0,0,8,0"
+                                Visibility="{Binding CanFold, Converter={StaticResource BoolToVis}}" ToolTip="Fold every account to its name (they open folded next time too) — or open them all" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="Accounts" Style="{StaticResource Subtitle}" FontSize="16" />
                             <TextBlock Text="{Binding Accounts.Count}" Style="{StaticResource Muted}" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </DockPanel>
 
-                    <ItemsControl ItemsSource="{Binding Accounts}" ItemTemplate="{StaticResource AccountCard}" Focusable="False"
+                    <ItemsControl x:Name="AccountList" ItemsSource="{Binding Accounts}" ItemTemplate="{StaticResource AccountCard}" Focusable="False"
                                   b:DnD.IsReorderable="True" b:DnD.HandleOnly="True" b:DnD.Mode="Vertical" b:DnD.Group="account"
                                   b:DnD.ReorderCommand="{Binding ReorderAccountsCommand}">
                         <ItemsControl.ItemsPanel>

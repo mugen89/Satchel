@@ -23,12 +23,18 @@ public partial class Subscription : Entity
     [ObservableProperty] private MoneyKind _kind;
     /// <summary>The vault profile with the login for this service (optional).</summary>
     [ObservableProperty] private int? _vaultProfileId;
+    /// <summary>A document in the File vault (1.5.0): the contract, or its latest bill.</summary>
+    [ObservableProperty] private int? _vaultFileId;
     [ObservableProperty] private bool _isActive = true;
     [ObservableProperty] private int _remindDays = 3;
     [ObservableProperty] private bool _autoPay;
     [ObservableProperty] private DateTime? _startedAt;
     [ObservableProperty] private string _color = "teal";
     [ObservableProperty] private double _sortOrder;
+    /// <summary>Paying it writes an entry in the ledger from this account (none = the payment is only logged here).</summary>
+    [ObservableProperty] private int? _accountId;
+    /// <summary>The ledger category those entries are filed under.</summary>
+    [ObservableProperty] private int? _ledgerCategoryId;
 
     [ObservableProperty][property: NotMapped] private string _vaultName = "";
 
@@ -149,6 +155,8 @@ public partial class Payment : Entity
     [ObservableProperty][property: Encrypted] private string _amountText = "0";
     [ObservableProperty][property: Encrypted] private string _note = "";
     [ObservableProperty] private string _currency = "EUR";
+    /// <summary>The ledger entry written for this payment, if any (deleting the payment deletes it too).</summary>
+    [ObservableProperty] private int? _entryId;
 
     [NotMapped]
     public decimal Amount

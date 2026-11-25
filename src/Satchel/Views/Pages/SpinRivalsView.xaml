@@ -1,0 +1,258 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinRivalsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <!-- Spin & Go → Head to head: the players you meet most; pick one for everything between the two of you. -->
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="Nobody to compare with yet. Tournament summaries (TS… files) list every player of a game; once you meet the same players again, pick one here for everything between the two of you. Hand histories (HH… files) add the hands between you." />
+        </Border>
+        <Grid Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- the players -->
+            <Border Style="{StaticResource GambleCard}" Padding="14" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Players you meet" Style="{StaticResource Subtitle}" FontSize="15" Margin="2,0,0,8" />
+                    <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Margin="0,0,0,8"
+                             b:Ui.Placeholder="Find a player or a country" />
+                    <Border Style="{StaticResource SegmentHost}" Margin="0,0,0,8" HorizontalAlignment="Left">
+                        <ItemsControl ItemsSource="{Binding MinChoices}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="9,0" ToolTip="Met at least this many times"
+                                                 Command="{Binding DataContext.SetMinCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                        <RadioButton.IsChecked>
+                                            <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                <Binding Path="Value" />
+                                                <Binding Path="DataContext.MinGames" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </RadioButton.IsChecked>
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="{Binding ListNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,6" />
+                    <ItemsControl ItemsSource="{Binding Players}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:RivalItem}">
+                                <Border x:Name="pick" CornerRadius="8" Margin="-6,1">
+                                    <Button Style="{StaticResource RowButton}" Padding="8,6" HorizontalContentAlignment="Stretch" ToolTip="{Binding Tip}"
+                                            Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="32" Height="32" CornerRadius="16" Margin="0,0,10,0" Background="{DynamicResource AccentSubtleBrush}">
+                                                <TextBlock Text="{Binding Code}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AccentTextBrush}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="detail" Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                <TextBlock Text="{Binding GamesText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                <TextBlock Text="games" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="pick" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsGood}" Value="True">
+                                        <Setter TargetName="detail" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                        <Setter TargetName="detail" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- the one picked -->
+            <StackPanel Grid.Column="2" DataContext="{Binding Selected}"
+                        Visibility="{Binding DataContext.HasSelected, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                <Border Style="{StaticResource GambleCard}" Padding="20,16">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="In Opponents" b:Ui.Icon="{x:Static core:Glyphs.People}" VerticalAlignment="Top"
+                                    ToolTip="This player in the Opponents list"
+                                    Command="{Binding DataContext.ShowInOpponentsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            <Border DockPanel.Dock="Left" MinWidth="46" Height="46" CornerRadius="23" Margin="0,0,14,0" Padding="8,0" Background="{DynamicResource AccentSubtleBrush}">
+                                <TextBlock Text="{Binding Code}" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource Title}" FontSize="20" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" />
+                    </StackPanel>
+                </Border>
+
+                <c:AdaptiveWrapPanel MinItemWidth="360" MaxColumns="2" Spacing="16" RowSpacing="0">
+                    <Border Style="{StaticResource GambleCard}" Padding="18,14">
+                        <StackPanel>
+                            <TextBlock Text="Your net with them, game by game" Style="{StaticResource Subtitle}" FontSize="14" />
+                            <TextBlock Text="Dashed: the same without the multiplier luck." Style="{StaticResource Caption}" />
+                            <c:ProfitChart Points="{Binding RunPoints}" Currency="{Binding Currency}" ExpectedLabel="without the multiplier luck" Height="210" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource GambleCard}" Padding="18,14">
+                        <StackPanel>
+                            <TextBlock Text="When you meet" Style="{StaticResource Subtitle}" FontSize="14" />
+                            <TextBlock Text="Your win rate with them by time of day, against break-even. Faded: few games." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            <c:ResultBars Points="{Binding Hours}" Unit="%" ZeroLabel="break-even" Height="210" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                </c:AdaptiveWrapPanel>
+
+                <Border Style="{StaticResource GambleCard}" Padding="20,16">
+                    <StackPanel>
+                        <TextBlock Text="Between you in the hands" Style="{StaticResource Subtitle}" FontSize="15" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding NoHands}" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasHands, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <ContentControl Focusable="False" IsTabStop="False" Content="{Binding HandTiles}" ContentTemplate="{StaticResource StatTiles}"
+                                          Visibility="{Binding HasHands, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Visibility="{Binding HasChips, Converter={StaticResource BoolToVis}}" Margin="0,16,0,0">
+                            <TextBlock Text="The chips between you, hand by hand" Style="{StaticResource Subtitle}" FontSize="14" />
+                            <TextBlock Text="In big blinds: up when chips went from them to you, down when they went the other way." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            <c:ProfitChart Points="{Binding ChipPoints}" Unit="bb" Height="200" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== their style, in detail (1.4.9) ===== -->
+                <Border Style="{StaticResource GambleCard}" Padding="20,16" Visibility="{Binding HasStyle, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="19" Margin="0,0,12,0" VerticalAlignment="Top" Background="{DynamicResource AccentSubtleBrush}">
+                                <TextBlock Text="{x:Static core:Glyphs.Pulse}" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentTextBrush}" />
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Caption}" Text="Their style" />
+                                <TextBlock Text="{Binding StyleLabel}" Style="{StaticResource Title}" FontSize="19" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="{Binding StyleSummary}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                        <ItemsControl ItemsSource="{Binding StyleChips}" Focusable="False" Margin="0,0,0,10" Visibility="{Binding HasStyleChips, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="12" Padding="10,3" Margin="0,0,6,6" Background="{DynamicResource AccentSubtleBrush}">
+                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource AccentTextBrush}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <c:AdaptiveWrapPanel MinItemWidth="340" MaxColumns="2" Spacing="20" RowSpacing="12">
+                            <StackPanel>
+                                <TextBlock Text="The style map" Style="{StaticResource Subtitle}" FontSize="14" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Across: how many hands they play; up: how many of those they raise. Dashed ring: the average opponent at your tables; grey dots: your other regulars." />
+                                <c:StyleMap Points="{Binding StylePoints}" Height="270" Margin="0,8,0,0" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="How to play them" Style="{StaticResource Subtitle}" FontSize="14" />
+                                <TextBlock Text="From what stands out, with their numbers. Worth a thought, not a rule — players change." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                <ItemsControl ItemsSource="{Binding Tips}" Focusable="False" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <Border DockPanel.Dock="Left" Width="7" Height="7" CornerRadius="4" Margin="2,6,10,0" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}" />
+                                                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </c:AdaptiveWrapPanel>
+                        <ContentPresenter Content="{Binding Traits}" ContentTemplate="{StaticResource StatTablePlain}" Margin="0,14,0,0" />
+                        <c:AdaptiveWrapPanel MinItemWidth="340" MaxColumns="2" Spacing="20" RowSpacing="0">
+                            <StackPanel DataContext="{Binding Ranges}" Margin="0,0,0,16">
+                                <TextBlock Text="Their ranges, estimated" Style="{StaticResource Subtitle}" FontSize="14" />
+                                <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Margin="0,6,0,6">
+                                    <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                                             Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                                    <RadioButton.IsChecked>
+                                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                            <Binding Path="Value" />
+                                                            <Binding Path="DataContext.Kind" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                        </MultiBinding>
+                                                    </RadioButton.IsChecked>
+                                                </RadioButton>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                                <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                <c:HeatGrid Cells="{Binding Cells}" Square="True" CellText="True" Sequential="True" MaxCell="28" Margin="0,8,0,0"
+                                            RowLabels="{Binding DataContext.GridRows, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            ColumnLabels="{Binding DataContext.GridColumns, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <ContentPresenter Content="{Binding Streets}" ContentTemplate="{StaticResource StatTablePlain}" />
+                                <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Trend}" ContentTemplate="{StaticResource StatTablePlain}" Visibility="{Binding HasTrend, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </c:AdaptiveWrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <c:AdaptiveWrapPanel MinItemWidth="360" MaxColumns="2" Spacing="16" RowSpacing="0" Visibility="{Binding HasHands, Converter={StaticResource BoolToVis}}">
+                    <ContentPresenter Content="{Binding Answers}" />
+                    <ContentPresenter Content="{Binding Styles}" />
+                </c:AdaptiveWrapPanel>
+
+                <c:AdaptiveWrapPanel MinItemWidth="360" MaxColumns="2" Spacing="16" RowSpacing="0">
+                    <Border Style="{StaticResource GambleCard}" Padding="18,14" Visibility="{Binding HasShown, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Hands they showed" Style="{StaticResource Subtitle}" FontSize="14" />
+                            <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            <c:HeatGrid Cells="{Binding ShownGrid}" Square="True" CellText="True" Sequential="True" MaxCell="30" Margin="0,10,0,0"
+                                        RowLabels="{Binding DataContext.GridRows, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        ColumnLabels="{Binding DataContext.GridColumns, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        </StackPanel>
+                    </Border>
+                    <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Pots}" Visibility="{Binding HasPots, Converter={StaticResource BoolToVis}}" />
+                </c:AdaptiveWrapPanel>
+
+                <ContentPresenter Content="{Binding Games}" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -20,7 +20,7 @@ namespace Satchel;
 ///   Satchel.exe --data .\testdata --debug-password "pw" --debug-shots "Dashboard=a.png;Notes=b.png" --debug-exit
 /// Never compiled into Release builds.
 /// </summary>
-internal static class DebugAutomation
+internal static partial class DebugAutomation
 {
     public static async void Run(MainWindow window)
     {
@@ -31,6 +31,14 @@ internal static class DebugAutomation
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
         bool Has(string name) => args.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+
+        // 1.5.0: the database probe wants every call from start-up on
+        if (Has("--debug-v150-db-probe") || Has("--debug-db-trace")) Data.DataStore.TraceHolders = true;
+        if (Arg("--debug-sql-log") is { } sqlLog)
+        {
+            var sqlWriter = new StreamWriter(sqlLog, append: false) { AutoFlush = true };
+            Data.AppDbContext.SqlLog = line => { lock (sqlWriter) sqlWriter.WriteLine(line); };
+        }
 
         if (Arg("--debug-schema-log") is { } schemaLog)
             File.WriteAllLines(schemaLog, Data.DatabaseInitializer.AppliedChanges.DefaultIfEmpty("(no schema changes)"));
@@ -63,6 +71,19 @@ internal static class DebugAutomation
             {
                 await Task.Delay(900);
                 Capture(window, lockShot);
+            }
+
+            // 1.5.13: data folders as profiles — on the sign-in window, before it's unlocked
+            if (Arg("--debug-v1513-after") is { } after1513)
+            {
+                await V1513AfterAsync(window, vm, after1513);
+                return;
+            }
+            if (Arg("--debug-v1513-lock") is { } lock1513 && vm.CurrentView is LockViewModel lock1513Vm)
+            {
+                // it ends by opening Satchel again on a new profile (this one closes); else it's over here
+                if (!await V1513LockAsync(window, vm, lock1513Vm, lock1513)) window.Close();
+                return;
             }
 
             if (vm.CurrentView is LockViewModel lockVm)
@@ -117,6 +138,13 @@ internal static class DebugAutomation
                 var store = App.Services.GetRequiredService<Data.DataStore>();
                 if (await store.CountAsync<Models.LibraryDoc>() == 0)
                     await store.AddAsync(new Models.LibraryDoc { Title = "Welcome to your Library", Markdown = SampleDocs.Guide, Collection = "Guides", LastOpenedAt = DateTime.Now });
+            }
+            // Screenshots at a given window size ("1366x728") or maximized ("max").
+            if (Arg("--debug-window") is { } windowSize)
+            {
+                if (windowSize == "max") window.WindowState = WindowState.Maximized;
+                else if (windowSize.Split('x') is [var ws, var hs] && double.TryParse(ws, out var ww) && double.TryParse(hs, out var wh)) { window.Width = ww; window.Height = wh; }
+                await Task.Delay(900);
             }
             if (Arg("--debug-shots") is { } shots)
             {
@@ -227,6 +255,65 @@ internal static class DebugAutomation
             if (Arg("--debug-library-folders") is { } foldersDir) await LibraryFoldersTestAsync(window, vm, foldersDir);
             if (Arg("--debug-update-test") is { } updateDir && await UpdateTestAsync(window, vm, updateDir, Arg("--debug-update-feed")!)) return; // closing for the restart
             if (Arg("--debug-after-update") is { } afterDir) await AfterUpdateTestAsync(window, vm, afterDir);
+            if (Arg("--debug-layout-test") is { } layoutDir) await LayoutTestAsync(window, vm, layoutDir);
+            if (Arg("--debug-v14-test") is { } v14Dir) await V14TestAsync(window, vm, v14Dir);
+            if (Arg("--debug-player-test") is { } playerDir) await PlayerTestAsync(window, vm, playerDir);
+            if (Arg("--debug-pages-pass") is { } pagesDir) await PagesPassAsync(window, vm, pagesDir, Arg("--debug-pages"));
+            if (Arg("--debug-channel-drag") is { } channelDragDir) await ChannelDragTestAsync(window, vm, channelDragDir);
+            if (Arg("--debug-money-test") is { } moneyDir) await MoneyTestAsync(window, vm, moneyDir);
+            if (Arg("--debug-files-test") is { } filesDir) await FilesTestAsync(window, vm, filesDir);
+            if (Arg("--debug-pdf-probe") is { } pdfDir) await PdfProbeAsync(window, vm, pdfDir);
+            if (Arg("--debug-gamble-test") is { } gambleDir) await GambleTestAsync(window, vm, gambleDir);
+            if (Arg("--debug-cv-test") is { } cvDir) await CvTestAsync(window, vm, cvDir);
+            if (Arg("--debug-portfolio-test") is { } portfolioDir) await PortfolioTestAsync(window, vm, portfolioDir);
+            if (Arg("--debug-online-test") is { } onlineDir) await OnlineTestAsync(window, vm, onlineDir);
+            if (Arg("--debug-v143-test") is { } v143Dir) await V143TestAsync(window, vm, v143Dir);
+            if (Arg("--debug-v144-test") is { } v144Dir) await V144TestAsync(window, vm, v144Dir);
+            if (Arg("--debug-v145-test") is { } v145Dir) await V145TestAsync(window, vm, v145Dir);
+            if (Arg("--debug-v146-test") is { } v146Dir) await V146TestAsync(window, vm, v146Dir);
+            if (Arg("--debug-v146-online") is { } v146OnlineDir) await V146OnlineAsync(window, vm, v146OnlineDir);
+            if (Arg("--debug-v147-test") is { } v147Dir) await V147TestAsync(window, vm, v147Dir);
+            if (Arg("--debug-v148-test") is { } v148Dir) await V148TestAsync(window, vm, v148Dir);
+            if (Arg("--debug-v149-test") is { } v149Dir) await V149TestAsync(window, vm, v149Dir);
+            if (Arg("--debug-v149-online") is { } v149OnlineDir) await V149OnlineAsync(window, vm, v149OnlineDir);
+            if (Arg("--debug-v1410-test") is { } v1410Dir) await V1410TestAsync(window, vm, v1410Dir);
+            if (Arg("--debug-v1411-test") is { } v1411Dir) await V1411TestAsync(window, vm, v1411Dir);
+            if (Arg("--debug-v1411-online") is { } v1411OnlineDir) await V1411OnlineAsync(window, vm, v1411OnlineDir);
+            if (Arg("--debug-v150-perf") is { } v150PerfDir) await V150PerfAsync(window, vm, v150PerfDir);
+            if (Arg("--debug-v150-test") is { } v150Dir) await V150TestAsync(window, vm, v150Dir);
+            if (Arg("--debug-v150-money-probe") is { } moneyProbeDir) await MoneyProbe150Async(window, vm, moneyProbeDir);
+            if (Arg("--debug-v150-db-probe") is { } dbProbeDir) await DbProbe150Async(window, vm, dbProbeDir);
+            if (Arg("--debug-v151-test") is { } v151Dir) await V151TestAsync(window, vm, v151Dir);
+            if (Arg("--debug-v152-test") is { } v152Dir) await V152TestAsync(window, vm, v152Dir);
+            if (Arg("--debug-v153-test") is { } v153Dir) await V153TestAsync(window, vm, v153Dir);
+            if (Arg("--debug-v153-online") is { } v153Online) await V153OnlineAsync(window, vm, v153Online);
+            if (Arg("--debug-v154-test") is { } v154Dir) await V154TestAsync(window, vm, v154Dir);
+            if (Arg("--debug-v155-test") is { } v155Dir) await V155TestAsync(window, vm, v155Dir);
+            if (Arg("--debug-v156-test") is { } v156Dir) await V156TestAsync(window, vm, v156Dir);
+            if (Arg("--debug-v157-test") is { } v157Dir) await V157TestAsync(window, vm, v157Dir);
+            if (Arg("--debug-v158-test") is { } v158Dir) await V158TestAsync(window, vm, v158Dir);
+            if (Arg("--debug-v159-test") is { } v159Dir) await V159TestAsync(window, vm, v159Dir);
+            if (Arg("--debug-v1510-test") is { } v1510Dir) await V1510TestAsync(window, vm, v1510Dir);
+            if (Arg("--debug-v1511-test") is { } v1511Dir) await V1511TestAsync(window, vm, v1511Dir);
+            if (Arg("--debug-v1511-upgrade") is { } v1511UpgradeDir) await V1511UpgradeAsync(window, vm, v1511UpgradeDir);
+            if (Arg("--debug-v1512-test") is { } v1512Dir) await V1512TestAsync(window, vm, v1512Dir);
+            if (Arg("--debug-v1512-upgrade") is { } v1512UpgradeDir) await V1512UpgradeAsync(window, vm, v1512UpgradeDir);
+            if (Arg("--debug-v1514-test") is { } v1514Dir) await V1514TestAsync(window, vm, v1514Dir);
+            if (Arg("--debug-v1514-upgrade") is { } v1514UpgradeDir) await V1514UpgradeAsync(window, vm, v1514UpgradeDir);
+            if (Arg("--debug-io-probe") is { } ioDir) await IoProbeAsync(ioDir);
+            if (Arg("--debug-v1517-perf") is { } v1517PerfDir) await V1517PerfAsync(window, vm, v1517PerfDir);
+            if (Arg("--debug-v1517-look") is { } v1517LookDir) await V1517LookAsync(window, vm, v1517LookDir);
+            if (Arg("--debug-v1517-test") is { } v1517Dir) await V1517TestAsync(window, vm, v1517Dir);
+            if (Arg("--debug-v1517-before") is { } v1517BeforeDir) await V1517BeforeAsync(vm, v1517BeforeDir);
+            if (Arg("--debug-v1517-upgrade") is { } v1517UpgradeDir) await V1517UpgradeAsync(window, vm, v1517UpgradeDir);
+            if (Arg("--debug-v1516-look") is { } v1516LookDir) await V1516LookAsync(window, vm, v1516LookDir);
+            if (Arg("--debug-v1516-test") is { } v1516Dir) await V1516TestAsync(window, vm, v1516Dir);
+            if (Arg("--debug-v1515-look") is { } v1515LookDir) await V1515LookAsync(window, vm, v1515LookDir);
+            if (Arg("--debug-v1515-test") is { } v1515Dir) await V1515TestAsync(window, vm, v1515Dir);
+            if (Arg("--debug-v1515-online") is { } v1515OnlineDir) await V1515OnlineAsync(window, vm, v1515OnlineDir);
+            if (Arg("--debug-v1515-before") is { } v1515BeforeDir) await V1515BeforeAsync(window, vm, v1515BeforeDir);
+            if (Arg("--debug-v1515-upgrade") is { } v1515UpgradeDir) await V1515UpgradeAsync(window, vm, v1515UpgradeDir);
+            if (Arg("--debug-spin-real") is { } realDir && Arg("--debug-spin-files") is { } realFiles) await SpinRealAsync(window, vm, realDir, realFiles);
 
             if (Arg("--debug-richtext-test") is { } rtDir)
             {
@@ -486,6 +573,21 @@ internal static class DebugAutomation
 
     // ----- Library speed: opening big documents, coming back to the tab, typing in the editor -----
 
+    /// <summary>Database calls that waited or held the database over 250 ms (only with --debug-db-trace, 1.5.8).</summary>
+    private static string SlowDbCalls()
+    {
+        double Ms(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in Data.DataStore.Calls.ToArray())
+        {
+            double wait = Ms(c.Acquired - c.Called), hold = Ms(c.Released - c.Acquired);
+            if (wait < 250 && hold < 250) continue;
+            var frames = c.Who.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("at Satchel.", StringComparison.Ordinal) && !l.Contains("DataStore")).Take(3);
+            sb.AppendLine($"  db: waited {wait:0} ms, held {hold:0} ms — {string.Join(" < ", frames.Select(f => f[3..Math.Min(f.Length, 110)]))}");
+        }
+        return sb.ToString();
+    }
+
     private static async Task<long> UntilIdle(Func<Task> action)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -736,6 +838,7 @@ internal static class DebugAutomation
             back = await UntilIdle(async () => { shell.NavigateTo("Dashboard"); await Task.Delay(400); shell.NavigateTo("Library"); await Task.Delay(50); });
             back2 = await UntilIdle(async () => { shell.NavigateTo("Notes"); await Task.Delay(400); shell.NavigateTo("Library"); await Task.Delay(50); });
             log.AppendLine($"{title}: open {open} ms · back to the tab {back} ms, {back2} ms (incl. 400 ms on the other page) — renders so far {Views.Pages.LibraryView.RenderCount}, building {Views.Pages.LibraryView.RenderMs} ms, padding changes {Views.Pages.LibraryView.PaddingChanges}");
+            log.Append(SlowDbCalls());
             Capture(window, Path.Combine(dir, "perf-" + title.Replace(' ', '-').ToLowerInvariant() + ".png"));
         }
 
@@ -1513,6 +1616,8 @@ internal static class DebugAutomation
         log.AppendLine($"fetched: title='{track.Title}' artist='{track.Artist}' thumb={track.Thumbnail?.Length ?? 0} bytes");
         vm.Shell?.NavigateTo("Music");
         await Task.Delay(1500);
+        // without a sound (1.5.15)
+        await Muted1515Async();
         music.PlayList([track], track, "Test mix");
         await Task.Delay(9000);
         log.AppendLine($"after 9s (page, cover): playing={music.IsPlaying} buffering={music.IsBuffering} pos={music.Position:0.0} dur={music.Duration:0.0}");
@@ -1652,7 +1757,10 @@ internal static class DebugAutomation
 
         await Step("money", async () =>
         {
-            var money = await Open<MoneyViewModel>("Money");
+            var page = await Open<MoneyViewModel>("Money");
+            page.Show("Bills");
+            var money = page.Bills;
+            await money.LoadAsync();
             var s = money.Items.First(x => x.Name == "Netflix");
             var before = s.NextDue;
             await money.MarkPaidCommand.ExecuteAsync(s);
@@ -1811,6 +1919,13 @@ internal static class DebugAutomation
     private static async Task DragTestAsync(MainWindow window, MainWindowViewModel vm, string dir)
     {
         var log = new System.Text.StringBuilder();
+        // It moves the real mouse: only when that's asked for (nobody else is using the computer). The other suites' drags are
+        // simulated inside the program (SimMouse).
+        if (!Environment.GetCommandLineArgs().Contains("--debug-real-mouse"))
+        {
+            File.WriteAllText(Path.Combine(dir, "drag-test.txt"), "skipped: it moves the real mouse (add --debug-real-mouse)");
+            return;
+        }
         Behaviors.DnD.Trace = m => log.AppendLine("   dnd: " + m);
         SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(window).Handle);
         window.Activate();
@@ -1934,6 +2049,9 @@ internal static class DebugAutomation
         public override void WriteLine(string? message)
         {
             base.WriteLine(message);
+            // which check came before it, and what was going on (1.5.15)
+            if (message != null && message.Contains("Cannot find source"))
+                base.WriteLine($"   AFTER: {_lastCheck} | " + string.Join(" < ", Environment.StackTrace.Split('\n').Where(l => l.Contains("Satchel.") && !l.Contains("StackTraceListener")).Take(6).Select(l => l.Trim())));
             if (message != null && message.Contains("path error"))
             {
                 var frames = Environment.StackTrace.Split('\n')
@@ -2272,6 +2390,8 @@ internal static class DebugAutomation
     public static void Capture(Window window, string path)
     {
         if (window.Content is not FrameworkElement root) return;
+        // Lay out (and so redraw) what changed since the last pass, or the shot shows the page as it was a moment ago.
+        root.UpdateLayout();
         var dpi = VisualTreeHelper.GetDpi(window);
         double w = root.ActualWidth, h = root.ActualHeight;
         var rtb = new RenderTargetBitmap((int)Math.Ceiling(w * dpi.DpiScaleX), (int)Math.Ceiling(h * dpi.DpiScaleY),

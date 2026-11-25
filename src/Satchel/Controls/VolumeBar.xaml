@@ -1,0 +1,24 @@
+<UserControl x:Class="Satchel.Controls.VolumeBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             x:Name="Root" Background="Transparent" Focusable="False">
+    <!-- 1.5.15: the music's volume, always in sight: the speaker mutes, the bar (or the mouse wheel over it) changes it. Its DataContext is the MusicService. -->
+    <DockPanel>
+        <Button DockPanel.Dock="Left" Style="{StaticResource IconButtonSmall}" Width="26" Height="26" FontSize="13" Content="{Binding VolumeGlyph}" Command="{Binding ToggleMuteCommand}"
+                ToolTip="{Binding VolumeTip}" />
+        <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeText}" Style="{StaticResource Caption}" FontSize="11.5" VerticalAlignment="Center" MinWidth="24" TextAlignment="Right"
+                   Margin="6,0,0,0" Visibility="{Binding ShowNumber, ElementName=Root, Converter={StaticResource BoolToVis}}" />
+        <c:SeekBar x:Name="Bar" IsLevel="True" Thickness="4" Value="{Binding VolumeFraction}" Command="{Binding SetVolumeFractionCommand}" VerticalAlignment="Center" MinWidth="36">
+            <c:SeekBar.Style>
+                <Style TargetType="c:SeekBar">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </c:SeekBar.Style>
+        </c:SeekBar>
+    </DockPanel>
+</UserControl>

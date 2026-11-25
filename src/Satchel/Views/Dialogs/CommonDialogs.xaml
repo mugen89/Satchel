@@ -27,6 +27,9 @@
                     <TextBlock Text="{Binding Message}" Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,6,0,0" />
                 </StackPanel>
             </DockPanel>
+            <CheckBox Content="{Binding DontAskText}" IsChecked="{Binding DontAsk}" Margin="58,14,0,-8" HorizontalAlignment="Left" FontSize="13"
+                      ToolTip="Deleting goes ahead without this window (there's Undo). The switch at the bottom of the tab's side panel turns it on again."
+                      Visibility="{Binding HasDontAsk, Converter={StaticResource BoolToVis}}" />
             <StackPanel Style="{StaticResource DialogButtons}">
                 <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" MinWidth="92" />
                 <Button x:Name="confirm" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" Style="{StaticResource AccentButton}"

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,8 +14,14 @@ using Satchel.Services;
 
 namespace Satchel.ViewModels;
 
-public sealed partial class NotesViewModel : PageViewModel, IDisposable
+/// <remarks>
+/// 1.5.0: the page keeps its view while you're on other tabs (<see cref="Controls.IKeepAlivePage"/>) — building the cards of
+/// 150 notes took over a second every time you came back to Notes.
+/// </remarks>
+public sealed partial class NotesViewModel : PageViewModel, IDisposable, Controls.IKeepAlivePage
 {
+    public bool IsDisposed { get; private set; }
+
     private readonly INavigator _nav;
     private readonly DataStore _store;
     private readonly DialogService _dialogs;
@@ -44,6 +50,9 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable
     }
 
     public override string Title => "Notes";
+
+    /// <summary>After the pages are read again (F5, private items shown or hidden), the note that was open opens again.</summary>
+    public override object? ReloadParameter => Editor?.Note.Id;
 
     public SideFilter AllFilter { get; }
     public SideFilter JournalFilter { get; }
@@ -135,6 +144,8 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         if (!_loaded) await LoadAsync();
+        // A note made on another page since the list was loaded (e.g. a board turned into a checklist).
+        if (parameter is int newId && _all.All(n => n.Id != newId)) await LoadAsync();
         if (parameter is int noteId && _all.FirstOrDefault(n => n.Id == noteId) is { } note)
         {
             if (note.IsTrashed) SelectedFilter = TrashFilter;
@@ -405,6 +416,7 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable
         if (note == null) return;
         if (Editor?.Note == note)
         {
+            Editor.PushItems(); // the last changes go into the trash with it
             Editor.Dispose();
             Editor = null;
         }
@@ -521,6 +533,8 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable
 
     public async Task ToggleCardItemAsync(Note note, int index)
     {
+        // the open editor's latest changes first (they're written into the note when it saves)
+        if (Editor?.Note == note) Editor.PushItems();
         var items = Note.ParseItems(note.Content);
         if (index < 0 || index >= items.Count) return;
         items[index].IsChecked = !items[index].IsChecked;
@@ -630,6 +644,7 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable
     {
         var dialog = new OpenFolderDialog { Title = "Choose a folder for the exported notes" };
         if (dialog.ShowDialog() != true) return;
+        if (Editor != null) await Editor.SaveAsync();
         int count = 0;
         foreach (var note in _all.Where(n => !n.IsTrashed))
         {
@@ -666,5 +681,9 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable
         return sb.ToString();
     }
 
-    public void Dispose() => Editor?.Dispose();
+    public void Dispose()
+    {
+        IsDisposed = true;
+        Editor?.Dispose();
+    }
 }

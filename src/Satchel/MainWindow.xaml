@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:Satchel.Controls"
         xmlns:core="clr-namespace:Satchel.Core"
-        Title="Satchel" Width="1320" Height="840" MinWidth="980" MinHeight="640"
+        Title="Satchel" Width="1320" Height="840" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="{DynamicResource UiFont}" FontSize="14" UseLayoutRounding="True"
@@ -53,10 +53,11 @@
                         <Button Style="{StaticResource IconButtonSmall}" Command="{Binding Music.PlayPauseCommand}" ToolTip="Play / pause"
                                 Content="{Binding Music.IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
                         <Button Style="{StaticResource IconButtonSmall}" Content="&#xE893;" Command="{Binding Music.NextCommand}" ToolTip="Next" />
+                        <c:VolumeBar DataContext="{Binding Music}" Width="112" Margin="6,0,8,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
 
-                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Panel.ZIndex="10"
+                <StackPanel x:Name="CaptionButtons" HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Panel.ZIndex="10"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Style="{StaticResource CaptionButton}" Content="{x:Static core:Glyphs.ChromeMinimize}" Click="OnMinimize" ToolTip="Minimize" />
                     <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="{x:Static core:Glyphs.ChromeMaximize}" Click="OnMaximize" ToolTip="Maximize" />

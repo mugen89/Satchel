@@ -29,9 +29,44 @@
             </Grid>
         </DataTemplate>
 
+        <!-- A show's menu on the board and in the posters (Tag = the page's view model). -->
+        <ContextMenu x:Key="ItemMenu" x:Shared="False">
+            <MenuItem Header="Move to…" Icon="{x:Static core:Glyphs.Move}"
+                      Command="{Binding PlacementTarget.Tag.MoveItemToCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- A built-in column's menu: a name of your own, or off the board. -->
+        <ContextMenu x:Key="StatusMenu" x:Shared="False">
+            <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}"
+                      Command="{Binding PlacementTarget.Tag.RenameColumnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding ResetText}" Icon="{x:Static core:Glyphs.Undo}" Visibility="{Binding IsRenamed, Converter={StaticResource BoolToVis}}"
+                      Command="{Binding PlacementTarget.Tag.ResetColumnNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Hide this column" Icon="{x:Static core:Glyphs.Hide}" ToolTip="Its shows stay in the posters; show it again from the header"
+                      Command="{Binding PlacementTarget.Tag.HideColumnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- A section's menu. -->
+        <ContextMenu x:Key="SectionMenu" x:Shared="False">
+            <MenuItem Header="Edit section…" Icon="{x:Static core:Glyphs.Edit}"
+                      Command="{Binding PlacementTarget.Tag.EditSectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move left" Icon="{x:Static core:Glyphs.ChevronLeft}"
+                      Command="{Binding PlacementTarget.Tag.MoveSectionLeftCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move right" Icon="{x:Static core:Glyphs.ChevronRight}"
+                      Command="{Binding PlacementTarget.Tag.MoveSectionRightCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Make section private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Category}" />
+            <Separator />
+            <MenuItem Header="Delete section" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeleteSectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
         <DataTemplate x:Key="BoardCard" DataType="{x:Type m:WatchItem}">
             <Button Style="{StaticResource CardButton}" Padding="8" Margin="0,0,0,8" HorizontalContentAlignment="Stretch"
-                    Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource ItemMenu}">
                 <DockPanel>
                     <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource Poster}" Width="50" Height="74" Focusable="False" />
                     <StackPanel Margin="10,2,0,0" VerticalAlignment="Center">
@@ -55,12 +90,11 @@
             </Button>
         </DataTemplate>
 
+        <!-- A board column (its width comes from the panel: they fill wide screens, and scroll sideways when there are many). -->
         <Style x:Key="Column" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource SegmentBrush}" />
             <Setter Property="CornerRadius" Value="{DynamicResource Radius}" />
             <Setter Property="Padding" Value="10" />
-            <Setter Property="Margin" Value="0,0,12,0" />
-            <Setter Property="Width" Value="262" />
         </Style>
 
         <Style x:Key="StarButton" TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
@@ -85,65 +119,84 @@
                             <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Grid}" ToolTip="Posters" IsChecked="{Binding IsLibraryView, Mode=OneWay}" Command="{Binding ShowLibraryCommand}" Padding="10,0" />
                         </StackPanel>
                     </Border>
+                    <Button Content="{Binding HiddenColumnsText}" b:Ui.Icon="{x:Static core:Glyphs.View}" b:Ui.MenuOnClick="True" Margin="0,0,8,0"
+                            Visibility="{Binding HasHiddenColumns, Converter={StaticResource BoolToVis}}" ToolTip="Columns you took off the board — pick one to show it again">
+                        <Button.ContextMenu>
+                            <ContextMenu ItemsSource="{Binding HiddenColumns}">
+                                <ContextMenu.ItemContainerStyle>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                        <Setter Property="Header" Value="{Binding Label, StringFormat='Show “{0}”'}" />
+                                        <Setter Property="Command" Value="{Binding DataContext.ShowColumnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <Setter Property="CommandParameter" Value="{Binding Value}" />
+                                    </Style>
+                                </ContextMenu.ItemContainerStyle>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Content="Section" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewSectionCommand}" Margin="0,0,8,0"
+                            ToolTip="Add a column of your own to the board — Not completed, Rewatch, With friends…" />
                     <Button Style="{StaticResource AccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" ToolTip="Add a show or movie (Ctrl+N)" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="Watching" Style="{StaticResource PageTitle}" />
                     <TextBlock Style="{StaticResource Caption}">
-                        <Run Text="{Binding Watching.Count, Mode=OneWay}" /><Run Text=" watching · " /><Run Text="{Binding Planned.Count, Mode=OneWay}" /><Run Text=" planned · " /><Run Text="{Binding EpisodesThisMonth, Mode=OneWay}" /><Run Text=" episodes this month · " /><Run Text="{Binding FinishedThisYear, Mode=OneWay}" /><Run Text=" finished this year" />
+                        <Run Text="{Binding WatchingCount, Mode=OneWay}" /><Run Text=" watching · " /><Run Text="{Binding PlannedCount, Mode=OneWay}" /><Run Text=" planned · " /><Run Text="{Binding EpisodesThisMonth, Mode=OneWay}" /><Run Text=" episodes this month · " /><Run Text="{Binding FinishedThisYear, Mode=OneWay}" /><Run Text=" finished this year" />
                     </TextBlock>
                 </StackPanel>
             </DockPanel>
 
             <Grid>
-                <!-- board -->
+                <!-- board: the four built-in columns, then your own sections (1.5.0, like Games); they fill the width and scroll sideways when there are many -->
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="{Binding IsBoardView, Converter={StaticResource BoolToVis}}" Padding="0,0,0,16">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Style="{StaticResource Column}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Margin="4,0,0,10" FontWeight="SemiBold"><Run Text="{x:Static core:Glyphs.Play}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentTextBrush}" /><Run Text="  Watching  " /><Run Text="{Binding Watching.Count, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" /></TextBlock>
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding Watching}" ItemTemplate="{StaticResource BoardCard}" MinHeight="140" Focusable="False" Background="Transparent"
-                                                  b:DnD.IsReorderable="True" b:DnD.Group="watch" b:DnD.Mode="Vertical" b:DnD.ListTag="Watching" b:DnD.ReorderCommand="{Binding ReorderCommand}">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:AnimatedStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                        <Border Style="{StaticResource Column}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Margin="4,0,0,10" FontWeight="SemiBold"><Run Text="{x:Static core:Glyphs.Bookmark}" FontFamily="{StaticResource IconFont}" FontSize="11" /><Run Text="  Plan to watch  " /><Run Text="{Binding Planned.Count, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" /></TextBlock>
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding Planned}" ItemTemplate="{StaticResource BoardCard}" MinHeight="140" Focusable="False" Background="Transparent"
-                                                  b:DnD.IsReorderable="True" b:DnD.Group="watch" b:DnD.Mode="Vertical" b:DnD.ListTag="Planned" b:DnD.ReorderCommand="{Binding ReorderCommand}">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:AnimatedStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                        <Border Style="{StaticResource Column}">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Margin="4,0,0,10" FontWeight="SemiBold"><Run Text="{x:Static core:Glyphs.Completed}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource SuccessBrush}" /><Run Text="  Completed  " /><Run Text="{Binding Completed.Count, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" /></TextBlock>
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding Completed}" ItemTemplate="{StaticResource BoardCard}" MinHeight="140" Focusable="False" Background="Transparent"
-                                                  b:DnD.IsReorderable="True" b:DnD.Group="watch" b:DnD.Mode="Vertical" b:DnD.ListTag="Completed" b:DnD.ReorderCommand="{Binding ReorderCommand}">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:AnimatedStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                        <Border Style="{StaticResource Column}" Margin="0">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Margin="4,0,0,10" FontWeight="SemiBold"><Run Text="{x:Static core:Glyphs.Pause}" FontFamily="{StaticResource IconFont}" FontSize="11" /><Run Text="  On hold · dropped  " /><Run Text="{Binding OnHold.Count, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" /></TextBlock>
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding OnHold}" ItemTemplate="{StaticResource BoardCard}" MinHeight="140" Focusable="False" Background="Transparent"
-                                                  b:DnD.IsReorderable="True" b:DnD.Group="watch" b:DnD.Mode="Vertical" b:DnD.ListTag="OnHold" b:DnD.ReorderCommand="{Binding ReorderCommand}">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:AnimatedStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Columns}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:FillColumnsPanel ColumnMinWidth="236" ColumnMaxWidth="340" Spacing="12" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:WatchColumn}">
+                                <Border Style="{StaticResource Column}">
+                                    <DockPanel>
+                                        <DockPanel DockPanel.Dock="Top" Margin="4,0,0,10">
+                                            <Button x:Name="menu" DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Width="24" Height="24" FontSize="11" Content="{x:Static core:Glyphs.More}"
+                                                    b:Ui.MenuOnClick="True" ToolTip="Column options" Margin="0,-3,-4,0" Opacity="0.55"
+                                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource StatusMenu}" />
+                                            <TextBlock x:Name="privateMark" DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Hide}" FontFamily="{StaticResource IconFont}" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed" ToolTip="Private section" />
+                                            <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                                <Run x:Name="icon" Text="{Binding Glyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource TextBrush}" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Count, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" />
+                                            </TextBlock>
+                                        </DockPanel>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource BoardCard}" MinHeight="140" Focusable="False" Background="Transparent"
+                                                          b:DnD.IsReorderable="True" b:DnD.Group="watch" b:DnD.Mode="Vertical" b:DnD.ListTag="{Binding Key}"
+                                                          b:DnD.ReorderCommand="{Binding DataContext.ReorderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:AnimatedStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsCustom}" Value="True">
+                                        <Setter TargetName="menu" Property="ContextMenu" Value="{StaticResource SectionMenu}" />
+                                        <Setter TargetName="menu" Property="ToolTip" Value="Section options" />
+                                        <Setter TargetName="menu" Property="Opacity" Value="1" />
+                                        <Setter TargetName="icon" Property="Foreground" Value="{Binding ColorKey, Converter={StaticResource PaletteBrush}}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsPrivate}" Value="True">
+                                        <Setter TargetName="privateMark" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Key}" Value="Watching">
+                                        <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Key}" Value="Completed">
+                                        <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </ScrollViewer>
 
                 <!-- posters -->
@@ -151,12 +204,27 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                         <TextBox DockPanel.Dock="Left" Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Search titles and genres"
                                  Width="280" MinHeight="34" b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,12,0" />
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource ChipRadio}" Content="All" GroupName="wf" Margin="0,0,6,0" IsChecked="{Binding LibraryFilter, Converter={StaticResource Equals}, ConverterParameter=All, Mode=OneWay}" Command="{Binding SetLibraryFilterCommand}" CommandParameter="All" />
-                            <RadioButton Style="{StaticResource ChipRadio}" Content="Shows" GroupName="wf" Margin="0,0,6,0" IsChecked="{Binding LibraryFilter, Converter={StaticResource Equals}, ConverterParameter=Shows, Mode=OneWay}" Command="{Binding SetLibraryFilterCommand}" CommandParameter="Shows" />
-                            <RadioButton Style="{StaticResource ChipRadio}" Content="Movies" GroupName="wf" Margin="0,0,6,0" IsChecked="{Binding LibraryFilter, Converter={StaticResource Equals}, ConverterParameter=Movies, Mode=OneWay}" Command="{Binding SetLibraryFilterCommand}" CommandParameter="Movies" />
-                            <RadioButton Style="{StaticResource ChipRadio}" Content="Completed" GroupName="wf" Margin="0,0,6,0" IsChecked="{Binding LibraryFilter, Converter={StaticResource Equals}, ConverterParameter=Completed, Mode=OneWay}" Command="{Binding SetLibraryFilterCommand}" CommandParameter="Completed" />
-                        </StackPanel>
+                        <!-- All, Shows, Movies, Not completed, Completed, the other columns and your sections (they wrap on a narrow window) -->
+                        <ItemsControl ItemsSource="{Binding LibraryFilters}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" b:Ui.Icon="{Binding Glyph}" GroupName="wf" Margin="0,0,6,6"
+                                                 Command="{Binding DataContext.SetLibraryFilterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Value}">
+                                        <RadioButton.IsChecked>
+                                            <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                <Binding Path="Value" />
+                                                <Binding Path="DataContext.LibraryFilter" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            </MultiBinding>
+                                        </RadioButton.IsChecked>
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </DockPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24">
                         <ItemsControl ItemsSource="{Binding LibraryItems}" Focusable="False">
@@ -168,7 +236,8 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type m:WatchItem}">
                                     <Button Style="{StaticResource RowButton}" Width="160" Margin="0,0,12,16" Padding="4" VerticalContentAlignment="Top" b:Motion.Enter="True"
-                                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource ItemMenu}">
                                         <StackPanel>
                                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Poster}" Width="148" Height="222" Focusable="False" b:Motion.Lift="True" />
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="2,8,2,0" />
@@ -202,6 +271,8 @@
                                 <ContextMenu>
                                     <MenuItem Header="Choose poster…" Icon="{x:Static core:Glyphs.Picture}" Command="{Binding PickPosterCommand}" />
                                     <MenuItem Header="Update episodes" Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding RefreshEpisodesCommand}" />
+                                    <MenuItem Header="Tell me about new episodes" IsCheckable="True" IsChecked="{Binding EpisodeAlerts}"
+                                              ToolTip="A reminder on the day a new episode of a show you're watching airs (episode lists are updated once a day)" />
                                     <MenuItem Header="Open page" Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenPageCommand}" />
                                     <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
                                               Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
@@ -268,6 +339,27 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                        <!-- 1.5.0: a section of your own (it keeps the status above) -->
+                        <StackPanel Visibility="{Binding DataContext.HasSections, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" Margin="0,2,0,0">
+                            <TextBlock Text="Section" Style="{StaticResource FieldLabel}" Margin="0,4,0,6" />
+                            <ItemsControl ItemsSource="{Binding DataContext.SectionChoices, RelativeSource={RelativeSource AncestorType=UserControl}}" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" b:Ui.Icon="{Binding Glyph}" GroupName="wsection" Margin="0,0,6,6"
+                                                     Command="{Binding DataContext.SetSectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Value}">
+                                            <RadioButton.IsChecked>
+                                                <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                    <Binding Path="Value" />
+                                                    <Binding Path="DataContext.SelectedSection" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                </MultiBinding>
+                                            </RadioButton.IsChecked>
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
 
                         <TextBlock Text="{Binding Overview}" Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" MaxHeight="160" TextTrimming="WordEllipsis"
                                    Visibility="{Binding Overview, Converter={StaticResource HasValueToVis}}" />

@@ -9,12 +9,12 @@
              xmlns:vm="clr-namespace:Satchel.ViewModels">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ===== List ===== -->
-        <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0" Padding="20,0,12,16">
+        <c:SidePane Key="Contacts" PaneWidth="340" Padding="20,0,12,16">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="6,4,0,14">
                     <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="New" b:Ui.Icon="{x:Static core:Glyphs.AddPerson}"
@@ -87,7 +87,7 @@
                                Visibility="{Binding IsListEmpty, Converter={StaticResource BoolToVis}}" />
                 </Grid>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Detail ===== -->
         <Grid Grid.Column="1">
@@ -190,6 +190,8 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                    <!-- 1.5.9: the notes that link to this person -->
+                    <c:Backlinks Kind="contact" ItemId="{Binding Selected.Id}" ShowEmpty="False" Margin="2,16,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

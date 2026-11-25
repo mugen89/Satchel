@@ -1,5 +1,6 @@
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Satchel.Core;
 
@@ -28,7 +29,16 @@ public partial class ChecklistItem : ObservableObject
 {
     [ObservableProperty] private string _text = "";
     [ObservableProperty] private bool _isChecked;
+    /// <summary>Sub-level (0 = top): the items right under an item with a deeper indent are its sub-items.</summary>
     [ObservableProperty] private int _indent;
+    /// <summary>"2/3" — how many of the items right under this one are done (empty when it has none). Not saved.</summary>
+    [ObservableProperty][property: JsonIgnore] private string _subProgress = "";
+    /// <summary>Its sub-items are folded away (1.4.5; saved, so the list opens as you left it).</summary>
+    [ObservableProperty][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] private bool _isCollapsed;
+    /// <summary>It has sub-items (so it can be folded). Not saved.</summary>
+    [ObservableProperty][property: JsonIgnore] private bool _hasChildren;
+    /// <summary>An item above it is folded: it isn't shown. Not saved.</summary>
+    [ObservableProperty][property: JsonIgnore] private bool _isFolded;
 }
 
 public partial class Note : Entity

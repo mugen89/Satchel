@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
@@ -155,6 +155,7 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
         foreach (var s in Stickies) s.PropertyChanged -= OnStickyChanged;
         Stickies.Clear();
         Links.Clear();
+        NotifySelection();
         if (SelectedBoard == null) return;
         var id = SelectedBoard.Id;
         var stickies = await _store.ListAsync<StickyNote>(q => q.Where(s => s.BoardId == id).OrderBy(s => s.ZIndex));
@@ -175,6 +176,7 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
         foreach (var l in links.Where(l => ids.Contains(l.FromId) && ids.Contains(l.ToId))) Links.Add(l);
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(HasVideoCards));
+        NotifySelection();
         if (_dirty.Count > 0) ScheduleSave();
         BoardLoaded?.Invoke();
         await RefreshLiveAsync();
@@ -202,7 +204,7 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
         if (sender is not StickyNote s || e.PropertyName is nameof(StickyNote.UpdatedAt) or nameof(StickyNote.IsText) or nameof(StickyNote.IsImage)
             or nameof(StickyNote.IsLink) or nameof(StickyNote.IsVideo) or nameof(StickyNote.VideoId) or nameof(StickyNote.Domain) or nameof(StickyNote.EffectiveFontSize)
             or nameof(StickyNote.Live) or nameof(StickyNote.IsLive) or nameof(StickyNote.TimeVideoId) or nameof(StickyNote.TimeSeconds) or nameof(StickyNote.HasTimeLink)
-            or nameof(StickyNote.TimeText) or nameof(StickyNote.PinPoint)) return;
+            or nameof(StickyNote.TimeText) or nameof(StickyNote.PinPoint) or nameof(StickyNote.IsSelected)) return;
         _dirty.Add(s);
         ScheduleSave();
     }
@@ -397,7 +399,8 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
     private void OpenLink(StickyNote? sticky)
     {
         if (sticky == null || string.IsNullOrWhiteSpace(sticky.Url)) return;
-        if (sticky.VideoId is { } id && _settings.Current.VideoPlayInApp && (_nav as ShellViewModel)?.FindNav("Videos") != null)
+        // In the Videos player — unless Videos is a private tab that's hidden right now; then the browser opens it.
+        if (sticky.VideoId is { } id && _settings.Current.VideoPlayInApp && (_nav as ShellViewModel)?.CanOpen("Videos") == true)
             _nav.NavigateTo("Videos", new VideoRequest(id, sticky.Caption, sticky.Subtitle, YouTube.StartSeconds(sticky.Url)));
         else UiCommands.OpenUrl.Execute(sticky.Url);
     }
@@ -414,6 +417,11 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
         foreach (var l in removedLinks) Links.Remove(l);
         if (removedLinks.Contains(SelectedLink!)) SelectedLink = null;
         Stickies.Remove(sticky);
+        if (sticky.IsSelected)
+        {
+            sticky.IsSelected = false;
+            NotifySelection();
+        }
         await _store.DeleteAsync(sticky); // links go with it (cascade)
         OnPropertyChanged(nameof(IsEmpty));
         _toasts.Show(sticky.IsImage ? "Image removed" : sticky.IsLink ? "Link removed" : "Note removed", ToastKind.Info, "Undo", async () =>

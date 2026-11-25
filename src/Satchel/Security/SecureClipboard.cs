@@ -18,9 +18,22 @@ public static class SecureClipboard
 
     public static event Action<string>? Copied;
 
+#if DEBUG
+    internal static Action<string>? Catcher { get; set; }
+#endif
+
     public static bool Copy(string? text, bool sensitive, string? what = null)
     {
         if (string.IsNullOrEmpty(text)) return false;
+#if DEBUG
+        // tests look at what would be copied: the clipboard is the user's
+        if (Catcher is { } catcher)
+        {
+            catcher(text);
+            Copied?.Invoke(what ?? "Copied");
+            return true;
+        }
+#endif
         var data = new DataObject();
         data.SetText(text, TextDataFormat.UnicodeText);
         if (sensitive)

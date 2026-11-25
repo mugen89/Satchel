@@ -82,4 +82,44 @@ public static partial class YouTube
         }
         return total;
     }
+
+    // "0:00 Intro", "01:02:03 - Part two", "(12:30) Q&A", "• 4:05 – Setup"
+    [GeneratedRegex(@"^\s*[\-–•*\[(]?\s*((?:\d{1,2}:)?\d{1,2}:\d{2})\s*[\])]?\s*[\-–—:|.]?\s*(.+?)\s*$")]
+    private static partial Regex ChapterLine();
+
+    /// <summary>
+    /// Chapters written in a video description, one per line ("0:00 Intro"). Like YouTube, it needs at least two
+    /// timestamps in order; lines that only mention a time inside a sentence are ignored.
+    /// </summary>
+    public static List<(double Seconds, string Title)> ParseChapters(string? description)
+    {
+        var result = new List<(double, string)>();
+        if (string.IsNullOrWhiteSpace(description)) return result;
+        foreach (var raw in description.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length is 0 or > 160) continue;
+            var m = ChapterLine().Match(line);
+            if (!m.Success || ParseTime(m.Groups[1].Value) is not { } seconds) continue;
+            var title = m.Groups[2].Value.Trim();
+            if (title.Length == 0) continue;
+            // Keep them in order; a time that goes backwards starts a different list (e.g. "timestamps of the bonus part").
+            if (result.Count > 0 && seconds <= result[^1].Item1) continue;
+            result.Add((seconds, title));
+        }
+        return result.Count >= 2 ? result : [];
+    }
+
+    [GeneratedRegex(@"""shortDescription""\s*:\s*(""(?:[^""\\]|\\.)*"")")]
+    private static partial Regex ShortDescription();
+
+    /// <summary>The description on a YouTube watch page (from the player data embedded in the page), or null.</summary>
+    public static string? DescriptionFromWatchPage(string? html)
+    {
+        if (string.IsNullOrEmpty(html)) return null;
+        var m = ShortDescription().Match(html);
+        if (!m.Success) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<string>(m.Groups[1].Value); }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
 }

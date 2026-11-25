@@ -1,0 +1,32 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinStreaksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls">
+    <!-- Spin & Go → Streaks (1.4.9): runs of wins and losses, what's normal, the money's best and worst stretches, days in a row. -->
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="No games in this view yet. With games in, this shows your best and worst streaks — wins in a row, games without a win, the best and worst stretches for the money — next to what your win rate makes normal." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,18" />
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Game by game" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <TextBlock Text="{Binding StripNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    <c:HeatGrid Cells="{Binding Strip}" Square="True" MaxCell="20" Margin="0,10,0,0" CellCommand="{Binding OpenCommand}" />
+                    <TextBlock Text="{Binding NormalNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+            <c:AdaptiveWrapPanel MinItemWidth="460" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <ContentPresenter Content="{Binding WinRuns}" />
+                <ContentPresenter Content="{Binding LossRuns}" />
+                <ContentPresenter Content="{Binding WinCounts}" />
+                <ContentPresenter Content="{Binding LossCounts}" />
+                <ContentPresenter Content="{Binding Stretches}" />
+                <ContentPresenter Content="{Binding DayRuns}" />
+            </c:AdaptiveWrapPanel>
+            <ContentPresenter Content="{Binding Droughts}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

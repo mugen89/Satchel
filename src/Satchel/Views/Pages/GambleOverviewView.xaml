@@ -1,0 +1,149 @@
+<UserControl x:Class="Satchel.Views.Pages.GambleOverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:svc="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar Margin="0,4,0,8" MinTitleWidth="220">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Overview" Style="{StaticResource Title}" FontSize="22" />
+                    <TextBlock Text="Poker, sports bets and slots together." Style="{StaticResource Caption}" />
+                </StackPanel>
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource GamblePeriods}" VerticalAlignment="Center" />
+            </c:HeaderBar>
+
+            <!-- nothing yet -->
+            <Border Style="{StaticResource GambleCard}" Padding="28,26" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                <StackPanel HorizontalAlignment="Center" MaxWidth="600">
+                    <Border Style="{StaticResource EmptyIcon}" HorizontalAlignment="Center">
+                        <TextBlock Text="{x:Static core:Glyphs.Dice}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="Know where you stand" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Write down every poker session, bet and slots session — what went in and what came out. The numbers here show how it really adds up, month by month. Set a monthly limit under Limits and breaks before you start." />
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button Style="{StaticResource AccentButton}" Content="Add a bet" b:Ui.Icon="{x:Static core:Glyphs.Target}" Command="{Binding Owner.AddBetCommand}" Margin="0,0,8,8" />
+                        <Button Content="Log a poker session" b:Ui.Icon="{x:Static core:Glyphs.Diamond}" Command="{Binding Owner.LogPokerCommand}" Margin="0,0,8,8" />
+                        <Button Content="Log a slots session" b:Ui.Icon="{x:Static core:Glyphs.Seven}" Command="{Binding Owner.LogSlotsCommand}" Margin="0,0,8,8" />
+                        <Button Style="{StaticResource GhostButton}" Content="Set a limit" b:Ui.Icon="{x:Static core:Glyphs.Shield}" Command="{Binding Owner.SelectSectionCommand}"
+                                CommandParameter="Limits" Margin="0,0,0,8" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource GambleTiles}" Margin="0,0,0,12" />
+
+                <!-- running now -->
+                <ItemsControl ItemsSource="{Binding Owner.Running}" ItemTemplate="{StaticResource RunningTemplate}" Focusable="False" />
+
+                <!-- the three kinds -->
+                <ItemsControl ItemsSource="{Binding Cards}" Focusable="False" Margin="0,0,0,6">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <c:AdaptiveWrapPanel MinItemWidth="220" Spacing="12" RowSpacing="12" MaxColumns="3" Balanced="True" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:GambleKindCard}">
+                            <Button Style="{StaticResource CardButton}" Padding="16,14" HorizontalContentAlignment="Stretch"
+                                    Command="{Binding DataContext.OpenKindCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource GambleBadge}" Margin="0,0,12,0" VerticalAlignment="Top" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Caption}" />
+                                        <TextBlock x:Name="net" Text="{Binding NetText}" FontSize="19" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" />
+                                        <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                    <Setter TargetName="net" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                    <Setter TargetName="net" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                    <Setter TargetName="net" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="2*" MinWidth="280" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Border Style="{StaticResource GambleCard}">
+                            <StackPanel>
+                                <TextBlock Text="Running total" Style="{StaticResource Subtitle}" />
+                                <TextBlock Text="Each step is a settled bet or session." Style="{StaticResource Caption}" Margin="0,2,0,8" />
+                                <c:ProfitChart Points="{Binding Points}" Currency="{Binding Owner.Currency}" Height="220" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource GambleCard}" Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Latest" Style="{StaticResource Subtitle}" Margin="0,0,0,6" />
+                                <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource GambleRowTemplate}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Border Style="{StaticResource GambleCard}" Visibility="{Binding HasOpenBets, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Sports bets" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Sports" />
+                                    <TextBlock Text="Open bets" Style="{StaticResource Subtitle}" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding OpenBets}" ItemTemplate="{StaticResource GambleRowTemplate}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource GambleCard}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Limits" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Limits" />
+                                    <TextBlock Text="Month by month" Style="{StaticResource Subtitle}" />
+                                </DockPanel>
+                                <StackPanel Visibility="{Binding Owner.HasLimit, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <c:Meter Value="{Binding Owner.LimitUse}" Level="{Binding Owner.LimitLevel}" ColorKey="teal" Height="8" />
+                                    <TextBlock Text="{Binding Owner.LimitText}" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Months}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type svc:GambleGroup}">
+                                            <StackPanel Margin="0,0,0,10">
+                                                <DockPanel>
+                                                    <TextBlock x:Name="net" DockPanel.Dock="Right" Text="{Binding NetText}" FontWeight="SemiBold" Margin="8,0,0,0" />
+                                                    <TextBlock Text="{Binding Name}" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                                <c:ShareBar Share="{Binding Share}" IsDown="{Binding IsDown}" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                                    <Setter TargetName="net" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                                    <Setter TargetName="net" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

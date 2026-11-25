@@ -1,0 +1,196 @@
+<UserControl x:Class="Satchel.Views.Pages.StockDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" b:Motion.Enter="True">
+            <!-- header -->
+            <DockPanel Margin="0,2,0,14">
+                <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" Command="{Binding BackCommand}" ToolTip="Back (Esc)"
+                        VerticalAlignment="Top" Margin="-6,4,8,0" />
+                <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource StockBadge}" VerticalAlignment="Top" Margin="0,4,12,0" />
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,4,0,0">
+                    <Button Style="{StaticResource AccentButton}" Content="Buy" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding BuyCommand}" Margin="0,0,8,6" ToolTip="Ctrl+N" />
+                    <Button Content="Sell" b:Ui.Icon="{x:Static core:Glyphs.Remove}" Command="{Binding SellCommand}" Margin="0,0,8,6" IsEnabled="{Binding CanSell}" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="{Binding WatchText}" b:Ui.Icon="{x:Static core:Glyphs.View}" IsChecked="{Binding IsWatched, Mode=OneWay}" MinHeight="32"
+                                  Command="{Binding ToggleWatchCommand}" Margin="0,0,8,6" />
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More" Margin="0,0,0,6">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Notes, alerts, target, a date…" Icon="{x:Static core:Glyphs.Bell}" Command="{Binding PlacementTarget.Tag.EditCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="A dividend from it…" Icon="{x:Static core:Glyphs.Cash}" Command="{Binding PlacementTarget.Tag.DividendCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Open on Yahoo Finance" Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding PlacementTarget.Tag.OpenWebCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                        <Button.Tag>
+                            <Binding />
+                        </Button.Tag>
+                    </Button>
+                </WrapPanel>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis"><Run Text="{Binding Symbol, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Name, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="17" /></TextBlock>
+                    <TextBlock Text="{Binding DetailText}" Style="{StaticResource Caption}" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <TextBlock Text="{Binding PriceText}" Style="{StaticResource StockFigure}" FontSize="28" Margin="0,0,14,0" VerticalAlignment="Bottom" />
+                        <TextBlock Text="{Binding ChangeText}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,0,0,4">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding QuoteText}" Style="{StaticResource Caption}" />
+                </StackPanel>
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="2*" MinWidth="270" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <!-- the chart -->
+                    <Border Style="{StaticResource StocksCard}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <ContentPresenter DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource RangeSegments}" />
+                                <TextBlock Text="{Binding RangeChangeText}" FontWeight="SemiBold" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RangeUp}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding RangeDown}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DockPanel>
+                            <Grid>
+                                <c:PriceChart Points="{Binding Points}" Markers="{Binding Markers}" Currency="{Binding Currency}" Target="{Binding TargetValue}" Intraday="{Binding IsIntraday}" Height="280" />
+                                <TextBlock Text="Loading…" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding IsChartLoading, Converter={StaticResource BoolToVis}}" />
+                            </Grid>
+                            <TextBlock Text="{Binding ChartNote}" Style="{StaticResource Caption}" Margin="0,6,0,0" Visibility="{Binding ChartNote, Converter={StaticResource HasValueToVis}}" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Filled dots are your buys, rings your sales. The dotted line is where the range started." />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- your notes -->
+                    <Border Style="{StaticResource StocksCard}">
+                        <StackPanel>
+                            <TextBlock Text="Your notes" Style="{StaticResource Subtitle}" />
+                            <TextBlock Text="Why you follow it, what you expect, what would change your mind. Read it again before you sell." Style="{StaticResource Caption}" Margin="0,2,0,8" />
+                            <TextBox Style="{StaticResource MultilineTextBox}" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="90"
+                                     b:Ui.Placeholder="What does the company do? Why would it be worth more in five years? What's the risk?" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- trades -->
+                    <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasTrades, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Your trades" Style="{StaticResource Subtitle}" Margin="0,0,0,6" />
+                            <ItemsControl ItemsSource="{Binding Trades}" ItemTemplate="{StaticResource TradeRowTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <!-- what you hold -->
+                    <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasPosition, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding PositionTitle}" Style="{StaticResource Caption}" />
+                            <TextBlock Text="{Binding SharesText}" Style="{StaticResource StockFigure}" FontSize="20" />
+                            <TextBlock Text="{Binding AverageText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            <DockPanel Margin="0,10,0,0">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding GainText}" FontWeight="SemiBold" VerticalAlignment="Bottom">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding GainUp}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding GainDown}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding ValueText}" FontSize="16" FontWeight="SemiBold" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding PositionExtra}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding PositionExtra, Converter={StaticResource HasValueToVis}}" />
+                            <TextBlock Text="{Binding ElsewhereText}" Style="{StaticResource Caption}" Margin="0,4,0,0" Visibility="{Binding HasElsewhere, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- the numbers -->
+                    <Border Style="{StaticResource StocksCard}">
+                        <StackPanel>
+                            <TextBlock Text="The year" Style="{StaticResource Caption}" />
+                            <c:RangeBar Value="{Binding InRange}" Margin="0,6,0,2" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding YearHighText}" Style="{StaticResource Caption}" />
+                                <TextBlock Text="{Binding YearLowText}" Style="{StaticResource Caption}" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Facts}" Focusable="False" Margin="0,10,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:StockFact}">
+                                        <DockPanel Margin="0,3">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding DividendText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Visibility="{Binding HasDividend, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- alerts and dates -->
+                    <Border Style="{StaticResource StocksCard}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" Command="{Binding EditCommand}" />
+                                <TextBlock Text="Alerts and dates" Style="{StaticResource Subtitle}" FontSize="15" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding AlertText}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding HasAlert, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding EventText}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding HasEvent, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="A price alert tells you once, while Satchel is open. A date (results day, a meeting) goes on the calendar." />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- news -->
+                    <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasNews, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="In the news" Style="{StaticResource Subtitle}" Margin="0,0,0,6" />
+                            <ItemsControl ItemsSource="{Binding News}" ItemTemplate="{StaticResource NewsRowTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,24"
+                       Text="Prices from Yahoo Finance, delayed and for information only. Satchel doesn't tell you what to buy." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,128 @@
+<UserControl x:Class="Satchel.Views.Pages.StocksHoldingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar Margin="0,4,0,10" MinTitleWidth="220">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis"><Run Text="Holdings" /><Run Text="  " /><Run Text="{Binding PortfolioName, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="17" /></TextBlock>
+                    <TextBlock Text="{Binding LimitText}" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Sell" b:Ui.Icon="{x:Static core:Glyphs.Remove}" Command="{Binding Owner.SellCommand}" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource AccentButton}" Content="Buy" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding Owner.BuyCommand}" ToolTip="Ctrl+N" />
+                </StackPanel>
+            </c:HeaderBar>
+
+            <Grid Visibility="{Binding HasRows, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="2*" MinWidth="260" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <Border Style="{StaticResource StocksCard}" Padding="18,12">
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,40,0">
+                                <TextBlock Text="The shares are worth" Style="{StaticResource Caption}" />
+                                <TextBlock Text="{Binding ValueText}" Style="{StaticResource StockFigure}" />
+                                <TextBlock Text="{Binding CostText}" Style="{StaticResource Caption}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,40,0">
+                                <TextBlock Text="Up or down on them" Style="{StaticResource Caption}" />
+                                <TextBlock x:Name="gain" Text="{Binding GainText}" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="not counted until you sell" Style="{StaticResource Caption}" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding IncomeText, Converter={StaticResource HasValueToVis}}">
+                                <TextBlock Text="Already made or paid" Style="{StaticResource Caption}" />
+                                <TextBlock Text="{Binding IncomeText}" Margin="0,6,0,0" TextWrapping="Wrap" MaxWidth="260" />
+                            </StackPanel>
+                        </WrapPanel>
+                    </Border>
+                    <Border Style="{StaticResource StocksCard}" Padding="18,8">
+                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource HoldingRowTemplate}" Focusable="False" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <Border Style="{StaticResource StocksCard}">
+                        <StackPanel>
+                            <TextBlock Text="The mix" Style="{StaticResource Subtitle}" Margin="0,0,0,8" />
+                            <c:DonutChart Slices="{Binding Slices}" CenterText="{Binding CenterText}" CenterCaption="with the cash" Height="180" Margin="0,0,0,12" />
+                            <ItemsControl ItemsSource="{Binding Legend}" ItemTemplate="{StaticResource AllocationLegend}" Focusable="False" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Text="Spreading money over many companies (an index fund does it in one buy) means one bad year at one company can't sink the rest." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- nothing held -->
+            <Border Style="{StaticResource StocksCard}" Padding="28,26" HorizontalAlignment="Center" MaxWidth="600" Margin="0,20,0,18"
+                    Visibility="{Binding HasRows, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" b:Motion.Enter="True">
+                <StackPanel>
+                    <Border Style="{StaticResource EmptyIcon}" HorizontalAlignment="Center">
+                        <TextBlock Text="{x:Static core:Glyphs.PieChart}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="Nothing held here yet" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="What you buy shows here: shares, what they cost, what they're worth, and each one's share of the portfolio." />
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button Style="{StaticResource AccentButton}" Content="Buy" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding Owner.BuyCommand}" Margin="0,0,8,0" />
+                        <Button Content="Practice money" b:Ui.Icon="{x:Static core:Glyphs.Education}" Command="{Binding Owner.NewPracticeCommand}"
+                                Visibility="{Binding HasPortfolio, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- sold out -->
+            <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasClosed, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Sold" Style="{StaticResource Subtitle}" />
+                    <TextBlock Text="Everything sold, with what it made in the end (sales and dividends)." Style="{StaticResource Caption}" Margin="0,2,0,8" />
+                    <ItemsControl ItemsSource="{Binding Closed}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open"
+                                        Command="{Binding DataContext.Owner.OpenHoldingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <DockPanel>
+                                        <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource StockBadge}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="made" DockPanel.Dock="Right" Text="{Binding RealizedText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Symbol, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Name, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                                            <TextBlock Text="{Binding ClosedText}" Style="{StaticResource Caption}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding RealizedUp}" Value="True">
+                                        <Setter TargetName="made" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding RealizedDown}" Value="True">
+                                        <Setter TargetName="made" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border Height="16" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

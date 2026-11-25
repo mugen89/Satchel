@@ -1,0 +1,33 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinHeadsUpView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls">
+    <!-- Spin & Go → Heads-up (1.4.10): how games end — heads-up against your chips, the first knockout, knockouts, exits, lengths, records. -->
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="No games with a known place in this view yet. With games in, this shows how they end: how often you reach heads-up and win it against what your chips said, who knocks out whom, how you go out and how long games last." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <TextBlock Text="{Binding WaitNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,12" Foreground="{DynamicResource WarningBrush}"
+                       Visibility="{Binding HasWait, Converter={StaticResource BoolToVis}}" />
+            <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,18" />
+            <c:AdaptiveWrapPanel MinItemWidth="460" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <Border Style="{StaticResource GambleCard}">
+                    <StackPanel>
+                        <ContentPresenter Content="{Binding ByShare}" ContentTemplate="{StaticResource StatTablePlain}" Margin="0,0,0,-16" />
+                        <TextBlock Text="{Binding ShareNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+                <ContentPresenter Content="{Binding FirstKnockout}" />
+                <ContentPresenter Content="{Binding ExitWhen}" />
+                <ContentPresenter Content="{Binding ExitHow}" />
+                <ContentPresenter Content="{Binding OutBy}" />
+                <ContentPresenter Content="{Binding Knocked}" />
+                <ContentPresenter Content="{Binding Lengths}" />
+                <ContentPresenter Content="{Binding Records}" />
+            </c:AdaptiveWrapPanel>
+            <ContentPresenter Content="{Binding LastExits}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

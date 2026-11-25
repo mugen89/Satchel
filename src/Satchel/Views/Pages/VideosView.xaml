@@ -6,7 +6,8 @@
              xmlns:core="clr-namespace:Satchel.Core"
              xmlns:s="clr-namespace:Satchel.Services"
              xmlns:m="clr-namespace:Satchel.Models"
-             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             Focusable="True" FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
         <Style x:Key="ThumbAction" TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
             <Setter Property="Foreground" Value="White" />
@@ -16,22 +17,235 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Margin" Value="0,0,4,0" />
         </Style>
+
+        <!-- A video card's menu: downloads (Tag = the page's view model). -->
+        <ContextMenu x:Key="VideoMenu" x:Shared="False">
+            <MenuItem Header="Play in the mini player" Icon="&#xEE49;"
+                      Command="{Binding PlacementTarget.Tag.PlayMiniCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Open on the site" Icon="{x:Static core:Glyphs.OpenExternal}"
+                      Command="{Binding PlacementTarget.Tag.OpenVideoInBrowserCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move to tab…" Icon="{x:Static core:Glyphs.Tiles}"
+                      Command="{Binding PlacementTarget.Tag.MoveVideoToTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Download for offline…" Icon="{x:Static core:Glyphs.Download}"
+                      Command="{Binding PlacementTarget.Tag.DownloadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+            <MenuItem Header="Cancel the download" Icon="{x:Static core:Glyphs.Close}"
+                      Command="{Binding PlacementTarget.Tag.CancelDownloadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Header="Show in folder" Icon="{x:Static core:Glyphs.FolderOpen}"
+                      Command="{Binding PlacementTarget.Tag.ShowDownloadInFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding CanDeleteFile, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Header="Clear the failed download" Icon="{x:Static core:Glyphs.Close}"
+                      Command="{Binding PlacementTarget.Tag.ClearFailedDownloadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding IsDownloadFailed, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Header="Find the file…" Icon="{x:Static core:Glyphs.Search}"
+                      Command="{Binding PlacementTarget.Tag.LocateDownloadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding IsDownloadMissing, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Header="Forget the missing copy" Icon="{x:Static core:Glyphs.Remove}"
+                      Command="{Binding PlacementTarget.Tag.ForgetDownloadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding IsDownloadMissing, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Header="Delete the downloaded file" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeleteDownloadCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding CanDeleteFile, Converter={StaticResource BoolToVis}}" />
+            <Separator />
+            <MenuItem Header="Delete video…" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeleteVideoCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- A channel's menu (Tag = the page's view model). -->
+        <ContextMenu x:Key="ChannelMenu" x:Shared="False">
+            <MenuItem Header="Move to group…" Icon="{x:Static core:Glyphs.Folder}"
+                      Command="{Binding PlacementTarget.Tag.MoveChannelToGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move to tab…" Icon="{x:Static core:Glyphs.Tiles}"
+                      Command="{Binding PlacementTarget.Tag.MoveChannelToTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Notifications on/off" Icon="{x:Static core:Glyphs.Bell}"
+                      Command="{Binding PlacementTarget.Tag.ToggleNotifyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Open on YouTube" Icon="{x:Static core:Glyphs.OpenExternal}"
+                      Command="{Binding PlacementTarget.Tag.OpenChannelOnYouTubeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark channel private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Unfollow" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.UnfollowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- A channel group's menu. The list of channels outside any group only offers a new group. -->
+        <ContextMenu x:Key="GroupMenu" x:Shared="False">
+            <MenuItem Header="Edit group…" Icon="{x:Static core:Glyphs.Edit}" Visibility="{Binding IsUngrouped, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                      Command="{Binding PlacementTarget.Tag.EditGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Mark all as seen" Icon="{x:Static core:Glyphs.Check}"
+                      Command="{Binding PlacementTarget.Tag.MarkGroupSeenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Notifications on/off for all" Icon="{x:Static core:Glyphs.Bell}"
+                      Command="{Binding PlacementTarget.Tag.ToggleGroupNotifyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Make group private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Visibility="{Binding IsUngrouped, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Group}" />
+            <MenuItem Header="Move up" Icon="{x:Static core:Glyphs.ChevronUp}" Visibility="{Binding IsUngrouped, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                      Command="{Binding PlacementTarget.Tag.MoveGroupUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move down" Icon="{x:Static core:Glyphs.ChevronDown}" Visibility="{Binding IsUngrouped, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                      Command="{Binding PlacementTarget.Tag.MoveGroupDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="New group…" Icon="{x:Static core:Glyphs.NewFolder}"
+                      Command="{Binding PlacementTarget.Tag.NewGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <Separator Visibility="{Binding IsUngrouped, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+            <MenuItem Header="Delete group" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Visibility="{Binding IsUngrouped, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                      Command="{Binding PlacementTarget.Tag.DeleteGroupCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- A channel in the side panel: click to see its videos, drag to another group, right-click for more. -->
+        <DataTemplate x:Key="ChannelRow" DataType="{x:Type m:VideoChannel}">
+            <Grid>
+                <Border x:Name="sel" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
+                <Button Style="{StaticResource RowButton}" Padding="8,5" Command="{Binding DataContext.SelectChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        CommandParameter="{Binding}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource ChannelMenu}"
+                        ToolTip="{Binding Title}">
+                    <DockPanel>
+                        <c:Avatar Image="{Binding Avatar}" Text="{Binding Title}" ColorKey="{Binding Color}" Size="24" Roundness="-1" />
+                        <Border DockPanel.Dock="Right" MinWidth="18" Height="18" CornerRadius="9" Padding="5,0" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                Visibility="{Binding NewCount, Converter={StaticResource HasValueToVis}}">
+                            <TextBlock Text="{Binding NewCount}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="bell" DockPanel.Dock="Right" Text="{x:Static core:Glyphs.BellOff}" FontFamily="{StaticResource IconFont}" FontSize="10"
+                                   Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed" ToolTip="No notifications" />
+                        <TextBlock Text="{Binding Title}" Margin="10,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Button>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Value="True">
+                    <DataTrigger.Binding>
+                        <MultiBinding Converter="{StaticResource SameObject}">
+                            <Binding />
+                            <Binding Path="DataContext.SelectedChannel" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                        </MultiBinding>
+                    </DataTrigger.Binding>
+                    <Setter TargetName="sel" Property="Opacity" Value="1" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Notify}" Value="False">
+                    <Setter TargetName="bell" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A video card: the thumbnail keeps 16:9 at any card width. -->
+        <DataTemplate x:Key="VideoCard" DataType="{x:Type m:Video}">
+            <Grid x:Name="card" Background="Transparent">
+                <Button Style="{StaticResource RowButton}" Padding="0" VerticalContentAlignment="Top" HorizontalContentAlignment="Stretch"
+                        Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource VideoMenu}">
+                    <StackPanel>
+                        <Grid x:Name="thumbBox" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Multiply}, ConverterParameter=0.5625}">
+                            <Border CornerRadius="10" Background="#1A1A1A" ClipToBounds="True">
+                                <Image Source="{Binding Thumbnail, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                            </Border>
+                            <Border Background="{DynamicResource AccentBrush}" CornerRadius="5" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                                    Visibility="{Binding IsUnseen, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="NEW" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}" />
+                            </Border>
+                            <Border Background="#CC000000" CornerRadius="5" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                                    Visibility="{Binding IsExternal, Converter={StaticResource BoolToVis}}" ToolTip="From another site: it plays here straight from the site (read with yt-dlp), or downloaded">
+                                <TextBlock Text="{Binding Site}" FontSize="10" FontWeight="Bold" Foreground="White" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8">
+                                <Border Background="#CC000000" CornerRadius="5" Padding="6,1" Margin="4,0,0,0" Visibility="{Binding IsShort, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="SHORT" FontSize="10" FontWeight="Bold" Foreground="White" />
+                                </Border>
+                                <Border Background="#CC000000" CornerRadius="5" Padding="6,1" Margin="4,0,0,0" Visibility="{Binding DurationText, Converter={StaticResource HasValueToVis}}">
+                                    <TextBlock Text="{Binding DurationText}" FontSize="10.5" FontWeight="SemiBold" Foreground="White" />
+                                </Border>
+                            </StackPanel>
+                            <!-- the downloaded copy: quality, progress, or missing -->
+                            <Border x:Name="dlBadge" CornerRadius="5" Padding="5,1,6,1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Background="#CC000000"
+                                    Visibility="{Binding ShowDownloadBadge, Converter={StaticResource BoolToVis}}" ToolTip="{Binding DownloadStatus}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="dlIcon" Text="{x:Static core:Glyphs.Download}" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="White" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding DownloadBadgeText}" FontSize="10.5" FontWeight="SemiBold" Foreground="White" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <Border CornerRadius="10" Background="#99000000" Visibility="{Binding IsWatched, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{x:Static core:Glyphs.Completed}" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <Border Height="3" VerticalAlignment="Bottom" Margin="6,0,6,1" Background="#E53935" HorizontalAlignment="Left"
+                                    Visibility="{Binding WatchProgress, Converter={StaticResource HasValueToVis}}">
+                                <Border.Width>
+                                    <MultiBinding Converter="{StaticResource ProgressWidth}">
+                                        <Binding Path="WatchProgress" />
+                                        <Binding Path="ActualWidth" ElementName="thumbBox" />
+                                    </MultiBinding>
+                                </Border.Width>
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Margin="2,8,2,0" ToolTip="{Binding Title}" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="2,3,2,0" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding PublishedAt, Mode=OneWay, Converter={StaticResource DateFormat}, ConverterParameter=relative}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Button>
+                <StackPanel x:Name="actions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,4,0" Opacity="0">
+                    <Button Style="{StaticResource ThumbAction}" Content="&#xEE49;" ToolTip="Play in the mini player"
+                            Command="{Binding DataContext.PlayMiniCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.Clock}" ToolTip="Watch later"
+                            Command="{Binding DataContext.ToggleWatchLaterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.Check}" ToolTip="Mark watched / unwatched"
+                            Command="{Binding DataContext.ToggleWatchedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.Download}" ToolTip="Download for offline (right-click for more)"
+                            Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                            Visibility="{Binding ShowDownloadBadge, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <Button Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.OpenExternal}" ToolTip="Open on the site"
+                            Command="{Binding DataContext.OpenVideoInBrowserCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <!-- in Downloads the bin takes the download away (the video stays); everywhere else it deletes the video -->
+                    <Button x:Name="removeDownload" Style="{StaticResource ThumbAction}" Content="{Binding RemoveDownloadGlyph}" ToolTip="{Binding RemoveDownloadTip}" Visibility="Collapsed"
+                            Command="{Binding DataContext.RemoveDownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button x:Name="deleteVideo" Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.Delete}" ToolTip="Delete the video"
+                            Command="{Binding DataContext.DeleteVideoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="actions" Property="Opacity" Value="1" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsWatchLater}" Value="True">
+                    <Setter TargetName="actions" Property="Opacity" Value="1" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.IsDownloadsSection, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter TargetName="removeDownload" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="deleteVideo" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDownloaded}" Value="True">
+                    <Setter TargetName="dlIcon" Property="Text" Value="{x:Static core:Glyphs.CheckFilled}" />
+                    <Setter TargetName="dlBadge" Property="Background" Value="#E0137333" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDownloadMissing}" Value="True">
+                    <Setter TargetName="dlIcon" Property="Text" Value="{x:Static core:Glyphs.Warning}" />
+                    <Setter TargetName="dlBadge" Property="Background" Value="#E0B45309" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDownloadFailed}" Value="True">
+                    <Setter TargetName="dlIcon" Property="Text" Value="{x:Static core:Glyphs.Error}" />
+                    <Setter TargetName="dlBadge" Property="Background" Value="#E0B91C1C" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel (hidden while watching, to give the player room) ===== -->
-        <Border Style="{StaticResource SidePanel}" Width="250" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+        <c:SidePane Key="Videos" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Videos" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
                 <StackPanel DockPanel.Dock="Bottom" Margin="6,8,0,0">
                     <DockPanel Margin="0,0,0,8">
                         <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding HideShorts}" />
                         <TextBlock Text="Hide Shorts" VerticalAlignment="Center" Style="{StaticResource Caption}" FontSize="12.5" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8" ToolTip="Off: deleting goes ahead without a window in the way. There's an Undo either way.">
+                        <CheckBox x:Name="AskSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding AskBeforeDeleting}" />
+                        <TextBlock Text="Ask before deleting" VerticalAlignment="Center" Style="{StaticResource Caption}" FontSize="12.5" />
                     </DockPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Refresh}" Command="{Binding RefreshNowCommand}" ToolTip="Check for new videos now" />
@@ -42,6 +256,9 @@
                     <StackPanel>
                         <RadioButton Style="{StaticResource SideItem}" Content="New" b:Ui.Icon="{x:Static core:Glyphs.Bell}" b:Ui.Badge="{Binding NewCount, Converter={StaticResource CountBadge}}"
                                      IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=New, Mode=OneWay}" Command="{Binding SelectSectionCommand}" CommandParameter="New" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Continue watching" b:Ui.Icon="{x:Static core:Glyphs.Play}" b:Ui.Badge="{Binding InProgressCount, Converter={StaticResource CountBadge}}"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Continue, Mode=OneWay}" Command="{Binding SelectSectionCommand}" CommandParameter="Continue"
+                                     ToolTip="Videos you started and didn't finish" />
                         <RadioButton Style="{StaticResource SideItem}" Content="Watch later" b:Ui.Icon="{x:Static core:Glyphs.Clock}" b:Ui.Badge="{Binding LaterCount, Converter={StaticResource CountBadge}}"
                                      IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Later, Mode=OneWay}" Command="{Binding SelectSectionCommand}" CommandParameter="Later" />
                         <RadioButton Style="{StaticResource SideItem}" Content="Saved" b:Ui.Icon="{x:Static core:Glyphs.Bookmark}" b:Ui.Badge="{Binding SavedCount, Converter={StaticResource CountBadge}}"
@@ -50,47 +267,133 @@
                                      IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=History, Mode=OneWay}" Command="{Binding SelectSectionCommand}" CommandParameter="History" />
                         <RadioButton Style="{StaticResource SideItem}" Content="All videos" b:Ui.Icon="{x:Static core:Glyphs.Video}"
                                      IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=All, Mode=OneWay}" Command="{Binding SelectSectionCommand}" CommandParameter="All" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Downloads" b:Ui.Icon="{x:Static core:Glyphs.Download}" b:Ui.Badge="{Binding DownloadCount, Converter={StaticResource CountBadge}}"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Downloads, Mode=OneWay}" Command="{Binding SelectSectionCommand}" CommandParameter="Downloads"
+                                     ToolTip="Videos saved on this drive for watching offline" />
+
+                        <!-- playlists (1.4.9): brought in whole, watched in order -->
                         <DockPanel Margin="0,8,0,0">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding FollowChannelCommand}" ToolTip="Follow a channel"
-                                    FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
-                            <TextBlock Text="Channels" Style="{StaticResource SectionLabel}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding AddPlaylistCommand}"
+                                    ToolTip="Bring in a whole playlist (YouTube, or another site)" FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                            <TextBlock Text="Playlists" Style="{StaticResource SectionLabel}" />
                         </DockPanel>
-                        <ItemsControl ItemsSource="{Binding Channels}" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding Playlists}" Focusable="False">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type m:VideoChannel}">
+                                <DataTemplate DataType="{x:Type m:VideoPlaylist}">
                                     <Grid>
                                         <Border x:Name="sel" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
-                                        <Button Style="{StaticResource RowButton}" Padding="8,6" Command="{Binding DataContext.SelectChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}">
-                                            <Button.ContextMenu>
-                                                <ContextMenu>
-                                                    <MenuItem Header="Notifications on/off" Icon="{x:Static core:Glyphs.Bell}"
-                                                              Command="{Binding PlacementTarget.DataContext.ToggleNotifyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                                    <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark channel private'}" Icon="{x:Static core:Glyphs.Hide}"
-                                                              Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
-                                                    <MenuItem Header="Unfollow" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
-                                                              Command="{Binding PlacementTarget.DataContext.UnfollowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                                </ContextMenu>
-                                            </Button.ContextMenu>
+                                        <Button Style="{StaticResource RowButton}" Padding="8,5" ToolTip="{Binding Name}"
+                                                Command="{Binding DataContext.SelectPlaylistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                             <DockPanel>
-                                                <c:Avatar Image="{Binding Avatar}" Text="{Binding Title}" ColorKey="{Binding Color}" Size="26" Roundness="-1" />
-                                                <Border DockPanel.Dock="Right" MinWidth="18" Height="18" CornerRadius="9" Padding="5,0" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center"
-                                                        Visibility="{Binding NewCount, Converter={StaticResource HasValueToVis}}">
-                                                    <TextBlock Text="{Binding NewCount}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <TextBlock Text="{Binding Title}" Margin="10,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.List}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"
+                                                           Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" Margin="2,0,10,0" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Caption}" FontSize="11" />
+                                                </StackPanel>
                                             </DockPanel>
                                         </Button>
                                     </Grid>
                                     <DataTemplate.Triggers>
-                                        <DataTrigger Value="True">
-                                            <DataTrigger.Binding>
-                                                <MultiBinding Converter="{StaticResource SameObject}">
-                                                    <Binding />
-                                                    <Binding Path="DataContext.SelectedChannel" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                                </MultiBinding>
-                                            </DataTrigger.Binding>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                             <Setter TargetName="sel" Property="Opacity" Value="1" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource LinkButton}" Content="Bring in a playlist…" Command="{Binding AddPlaylistCommand}" FontSize="12" HorizontalAlignment="Left" Margin="10,2,0,0"
+                                Visibility="{Binding HasPlaylists, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding FollowChannelCommand}" ToolTip="Follow a channel"
+                                    FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.NewFolder}" Command="{Binding NewGroupCommand}"
+                                    ToolTip="New channel group — then drag channels onto it" FontSize="11" VerticalAlignment="Bottom" Margin="0,0,2,2" />
+                            <TextBlock Text="Channels" Style="{StaticResource SectionLabel}" />
+                        </DockPanel>
+
+                        <!-- groups of channels; the last one is the channels outside any group -->
+                        <ItemsControl ItemsSource="{Binding ChannelGroups}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ChannelGroupView}">
+                                    <StackPanel>
+                                        <Grid x:Name="header" Margin="0,4,0,1" Background="Transparent" Visibility="{Binding ShowHeader, Converter={StaticResource BoolToVis}}"
+                                              Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource GroupMenu}"
+                                              b:DnD.Group="channels" b:DnD.DropCommand="{Binding DataContext.DropOnGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <Border x:Name="sel" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
+                                            <Border x:Name="drop" CornerRadius="{DynamicResource RadiusSmall}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" Opacity="0" />
+                                            <DockPanel>
+                                                <Button x:Name="chevron" DockPanel.Dock="Left" Style="{StaticResource IconButtonSmall}" Width="22" Height="22" FontSize="8" Margin="2,0,0,0"
+                                                        Content="{x:Static core:Glyphs.ChevronDown}" ToolTip="Fold / unfold"
+                                                        Command="{Binding DataContext.ToggleGroupCollapsedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource RowButton}" Padding="4,6,8,6" Command="{Binding DataContext.SelectGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" ToolTip="All videos of this group — drag channels here, right-click for more">
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right" MinWidth="18" Height="18" CornerRadius="9" Padding="5,0" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                                                Visibility="{Binding NewCount, Converter={StaticResource HasValueToVis}}">
+                                                            <TextBlock Text="{Binding NewCount}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Hide}" FontFamily="{StaticResource IconFont}" FontSize="10.5" Margin="4,0,6,0"
+                                                                   Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" ToolTip="Private group"
+                                                                   Visibility="{Binding IsPrivate, Converter={StaticResource BoolToVis}}" />
+                                                        <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"
+                                                                   Foreground="{Binding ColorKey, Converter={StaticResource PaletteBrush}}" />
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="9,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </Button>
+                                            </DockPanel>
+                                        </Grid>
+                                        <StackPanel x:Name="body">
+                                            <!-- The "drag channels here" line is inside the list, so a channel dropped on it lands in this group. -->
+                                            <ItemsControl x:Name="channels" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelRow}" Focusable="False" Background="Transparent" MinHeight="8"
+                                                          b:DnD.IsReorderable="True" b:DnD.Group="channels" b:DnD.Mode="Vertical" b:DnD.ListTag="{Binding}"
+                                                          b:DnD.ReorderCommand="{Binding DataContext.ReorderChannelsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                <ItemsControl.Template>
+                                                    <ControlTemplate TargetType="ItemsControl">
+                                                        <Border x:Name="zone" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RadiusSmall}">
+                                                            <Grid>
+                                                                <ItemsPresenter />
+                                                                <TextBlock x:Name="hint" Text="{Binding EmptyHint}" Style="{StaticResource Caption}" Margin="20,3,0,7" Visibility="Collapsed"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="HasItems" Value="False">
+                                                                <Setter TargetName="hint" Property="Visibility" Value="Visible" />
+                                                            </Trigger>
+                                                            <!-- after the one above, so it wins -->
+                                                            <DataTrigger Binding="{Binding ShowHint}" Value="False">
+                                                                <Setter TargetName="hint" Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                            <!-- the list a dragged channel is over -->
+                                                            <Trigger Property="b:DnD.IsDragOver" Value="True">
+                                                                <Setter TargetName="zone" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </ItemsControl.Template>
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <c:AnimatedStackPanel Entrance="False" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                            <Setter TargetName="body" Property="Visibility" Value="Collapsed" />
+                                            <Setter TargetName="chevron" Property="Content" Value="{x:Static core:Glyphs.ChevronRight}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter TargetName="sel" Property="Opacity" Value="1" />
+                                        </DataTrigger>
+                                        <Trigger SourceName="header" Property="b:DnD.IsDragOver" Value="True">
+                                            <Setter TargetName="drop" Property="Opacity" Value="1" />
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding ShowHeader}" Value="True">
+                                            <Setter TargetName="channels" Property="Margin" Value="12,0,0,0" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>
@@ -101,79 +404,214 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Video grid ===== -->
-        <DockPanel Grid.Column="1" Margin="24,0,24,0" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-            <DockPanel DockPanel.Dock="Top" Margin="0,4,0,16">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}"
+                   Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <!-- the mini player is showing a video -->
+            <Border DockPanel.Dock="Top" Margin="0,4,0,10" Padding="12,8" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}"
+                    Visibility="{Binding IsMiniOpen, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SubtleAccentButton}" Content="Watch it here" b:Ui.Icon="&#xEE47;" Command="{Binding TakeBackFromMiniCommand}" MinHeight="28" />
+                    <TextBlock Text="&#xEE49;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <Run Text="In the mini player: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding MiniTitle, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
+            <!-- Downloads: where they are, how much room, the tools, and what's missing -->
+            <Border DockPanel.Dock="Top" Margin="0,4,0,12" Padding="16,12" CornerRadius="{DynamicResource Radius}" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Visibility="{Binding IsDownloadsSection, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button Content="Open folder" b:Ui.Icon="{x:Static core:Glyphs.FolderOpen}" Command="{Binding OpenDownloadsFolderCommand}" Margin="0,0,6,4" />
+                            <Button Content="Change folder…" Command="{Binding ChangeDownloadsFolderCommand}" Margin="0,0,6,4" />
+                            <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="Tools" Margin="0,0,0,4">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Set up / get FFmpeg…" Icon="{x:Static core:Glyphs.Tools}" Command="{Binding SetUpDownloadsCommand}" />
+                                        <MenuItem Header="Update yt-dlp" Icon="{x:Static core:Glyphs.Sync}" Command="{Binding UpdateYtDlpCommand}" />
+                                        <MenuItem Header="Clear finished and failed" Icon="{x:Static core:Glyphs.Close}" Command="{Binding ClearFinishedDownloadsCommand}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </WrapPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding DownloadFolder}">
+                                <Run Text="{x:Static core:Glyphs.Folder}" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentTextBrush}" />
+                                <Run Text=" " /><Run Text="{Binding DownloadFolder, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource Caption}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding DownloadsInfo, Mode=OneWay}" /><Run Text="   ·   " /><Run Text="{Binding ToolsText, Mode=OneWay}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Margin="0,10,0,0" Padding="12,8" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource WarningSubtleBrush}"
+                            Visibility="{Binding HasFolderProblem, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding FolderProblem}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border Margin="0,10,0,0" Padding="12,8" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource WarningSubtleBrush}"
+                            Visibility="{Binding HasMissing, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Look in a folder…" b:Ui.Icon="{x:Static core:Glyphs.Search}" Command="{Binding FindMissingDownloadsCommand}" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0">
+                                <Run Text="{Binding MissingTitle, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding MissingText, Mode=OneWay}" />
+                            </TextBlock>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- the tabs (1.4.9): each its own channels, groups, playlists and saved videos -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,4,0,6">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding NewTabCommand}" VerticalAlignment="Center"
+                        ToolTip="A new tab — like a profile, with channels of its own" />
+                <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:VideoTabView}">
+                            <RadioButton Style="{StaticResource ChipRadio}" Margin="0,0,6,4" Padding="10,0" GroupName="vtabs" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                         Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                         Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0"
+                                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Hide}" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFaintBrush}" Visibility="{Binding IsPrivate, Converter={StaticResource BoolToVis}}" />
+                                    <Border MinWidth="18" Height="18" CornerRadius="9" Padding="5,0" Margin="7,0,0,0" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                            Visibility="{Binding NewCount, Converter={StaticResource HasValueToVis}}">
+                                        <TextBlock Text="{Binding NewCount}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </StackPanel>
+                                <RadioButton.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Edit}"
+                                                  Command="{Binding PlacementTarget.Tag.EditTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        <MenuItem Header="Move left" Icon="{x:Static core:Glyphs.ChevronLeft}" Visibility="{Binding IsMain, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                  Command="{Binding PlacementTarget.Tag.MoveTabLeftCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        <MenuItem Header="Move right" Icon="{x:Static core:Glyphs.ChevronRight}" Visibility="{Binding IsMain, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                  Command="{Binding PlacementTarget.Tag.MoveTabRightCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Make the tab private'}" Icon="{x:Static core:Glyphs.Hide}"
+                                                  Visibility="{Binding IsMain, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                  Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Tab}" />
+                                    </ContextMenu>
+                                </RadioButton.ContextMenu>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+
+            <!-- bringing in a playlist or a link -->
+            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="12,7" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}"
+                    Visibility="{Binding IsImporting, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <c:Spinner Width="16" Height="16" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding ImportText}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- title and actions (they wrap under the title when the window is narrow) -->
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,12" MinTitleWidth="200">
+                <TextBlock Text="{Binding SectionTitle}" Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Mark all seen" b:Ui.Icon="{x:Static core:Glyphs.Check}" Command="{Binding MarkAllSeenCommand}" Margin="0,0,8,0"
                             Visibility="{Binding Section, Converter={StaticResource EqualsToVis}, ConverterParameter=New}" />
                     <Button Content="Follow channel" b:Ui.Icon="{x:Static core:Glyphs.AddPerson}" Command="{Binding FollowChannelCommand}" Margin="0,0,8,0" />
+                    <Button Content="Playlist" b:Ui.Icon="{x:Static core:Glyphs.List}" Command="{Binding AddPlaylistCommand}" Margin="0,0,8,0" ToolTip="Bring in a whole playlist" />
                     <Button Style="{StaticResource AccentButton}" Content="Save a video" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding SaveVideoCommand}" />
                 </StackPanel>
-                <TextBlock Text="{Binding SectionTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" />
-            </DockPanel>
+            </c:HeaderBar>
+
+            <!-- a playlist: its progress, play it in order, refresh it -->
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="16,12" CornerRadius="{DynamicResource Radius}" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Visibility="{Binding Section, Converter={StaticResource EqualsToVis}, ConverterParameter=Playlist}">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource AccentButton}" Content="Play" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding PlayPlaylistCommand}" Margin="0,0,6,4"
+                                ToolTip="From the first video not watched yet; the next ones follow in order" />
+                        <Button Content="Refresh" b:Ui.Icon="{x:Static core:Glyphs.Sync}" Command="{Binding RefreshPlaylistCommand}" Margin="0,0,6,4" ToolTip="Videos added to it since come in at the end" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Tag="{Binding}" Margin="0,0,0,4">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Download all" Icon="{x:Static core:Glyphs.Download}" Command="{Binding PlacementTarget.Tag.DownloadPlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <MenuItem Header="Open on the site" Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding PlacementTarget.Tag.OpenPlaylistOnSiteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding PlacementTarget.Tag.RenamePlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <MenuItem Header="{Binding PlacementTarget.Tag.SelectedPlaylist.IsPrivate, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
+                                              Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}"
+                                              CommandParameter="{Binding PlacementTarget.Tag.SelectedPlaylist, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <Separator />
+                                    <MenuItem Header="Delete the playlist…" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                              Command="{Binding PlacementTarget.Tag.DeletePlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding PlaylistInfo}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <!-- search and view options -->
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Search titles and channels"
+                             Width="260" MinHeight="34" b:Ui.EscapeCommand="{Binding ClearQueryCommand}" />
+                    <TextBlock Text="{Binding ResultText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:VideosViewModel.GroupByChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectedValue="{Binding GroupBy}" Width="170" Margin="0,0,8,0" ToolTip="Group the videos" />
+                    <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:VideosViewModel.SortChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectedValue="{Binding Sort}" Width="150" Margin="0,0,8,0" ToolTip="Sort the videos" />
+                    <Border Style="{StaticResource SegmentHost}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Grid9}" ToolTip="Small thumbnails" Padding="9,0" GroupName="videoSize"
+                                         IsChecked="{Binding CardSize, Converter={StaticResource Equals}, ConverterParameter=S, Mode=OneWay}" Command="{Binding SetCardSizeCommand}" CommandParameter="S" />
+                            <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Grid}" ToolTip="Medium thumbnails" Padding="9,0" GroupName="videoSize"
+                                         IsChecked="{Binding CardSize, Converter={StaticResource Equals}, ConverterParameter=M, Mode=OneWay}" Command="{Binding SetCardSizeCommand}" CommandParameter="M" />
+                            <RadioButton Style="{StaticResource Segment}" b:Ui.Icon="{x:Static core:Glyphs.Photo}" ToolTip="Large thumbnails" Padding="9,0" GroupName="videoSize"
+                                         IsChecked="{Binding CardSize, Converter={StaticResource Equals}, ConverterParameter=L, Mode=OneWay}" Command="{Binding SetCardSizeCommand}" CommandParameter="L" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </WrapPanel>
+
             <Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24">
-                    <ItemsControl ItemsSource="{Binding Visible}" Focusable="False">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                <ScrollViewer x:Name="GridScroll" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24">
+                    <ItemsControl x:Name="SectionList" ItemsSource="{Binding Sections}" Focusable="False">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type m:Video}">
-                                <Grid x:Name="card" Width="272" Margin="0,0,16,20" Background="Transparent">
-                                    <Button Style="{StaticResource RowButton}" Padding="0" VerticalContentAlignment="Top"
-                                            Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                                        <StackPanel>
-                                            <Grid Height="153">
-                                                <Border CornerRadius="10" Background="#1A1A1A" ClipToBounds="True">
-                                                    <Image x:Name="thumb" Source="{Binding Thumbnail, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
-                                                </Border>
-                                                <Border x:Name="newBadge" Background="{DynamicResource AccentBrush}" CornerRadius="5" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
-                                                        Visibility="{Binding IsUnseen, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="NEW" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}" />
-                                                </Border>
-                                                <Border Background="#CC000000" CornerRadius="5" Padding="6,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8"
-                                                        Visibility="{Binding IsShort, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="SHORT" FontSize="10" FontWeight="Bold" Foreground="White" />
-                                                </Border>
-                                                <Border x:Name="watched" CornerRadius="10" Background="#99000000" Visibility="{Binding IsWatched, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="{x:Static core:Glyphs.Completed}" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <Border Height="3" VerticalAlignment="Bottom" Margin="6,0,6,1" Background="#E53935" HorizontalAlignment="Left"
-                                                        Visibility="{Binding WatchProgress, Converter={StaticResource HasValueToVis}}">
-                                                    <Border.Width>
-                                                        <MultiBinding Converter="{StaticResource ProgressWidth}">
-                                                            <Binding Path="WatchProgress" />
-                                                            <Binding Path="ActualWidth" ElementName="card" />
-                                                        </MultiBinding>
-                                                    </Border.Width>
-                                                </Border>
-                                            </Grid>
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Margin="2,8,2,0" />
-                                            <TextBlock Style="{StaticResource Caption}" Margin="2,3,2,0" TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding PublishedAt, Mode=OneWay, Converter={StaticResource DateFormat}, ConverterParameter=relative}" />
-                                            </TextBlock>
+                            <DataTemplate DataType="{x:Type vm:VideoSection}">
+                                <StackPanel Margin="0,0,0,8">
+                                    <Button x:Name="sectionHeader" Style="{StaticResource RowButton}" Padding="4,6" Margin="-4,0,0,8" HorizontalAlignment="Left"
+                                            Visibility="{Binding HasHeader, Converter={StaticResource BoolToVis}}"
+                                            Command="{Binding DataContext.ToggleSectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="sectionChevron" Text="{x:Static core:Glyphs.ChevronDown}" FontFamily="{StaticResource IconFont}" FontSize="9" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,10,0" />
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Subtitle}" FontSize="16" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,2,0,0" />
                                         </StackPanel>
                                     </Button>
-                                    <StackPanel x:Name="actions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,4,0" Opacity="0">
-                                        <Button Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.Clock}" ToolTip="Watch later"
-                                                Command="{Binding DataContext.ToggleWatchLaterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                        <Button Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.Check}" ToolTip="Mark watched / unwatched"
-                                                Command="{Binding DataContext.ToggleWatchedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                        <Button Style="{StaticResource ThumbAction}" Content="{x:Static core:Glyphs.OpenExternal}" ToolTip="Open on YouTube"
-                                                Command="{Binding DataContext.OpenVideoInBrowserCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                    </StackPanel>
-                                </Grid>
+                                    <ItemsControl x:Name="cards" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource VideoCard}" Focusable="False" Margin="0,0,0,12">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <c:AdaptiveWrapPanel MinItemWidth="{Binding DataContext.CardMinWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" Spacing="16" RowSpacing="20" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
                                 <DataTemplate.Triggers>
-                                    <Trigger SourceName="card" Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="actions" Property="Opacity" Value="1" />
-                                    </Trigger>
-                                    <DataTrigger Binding="{Binding IsWatchLater}" Value="True">
-                                        <Setter TargetName="actions" Property="Opacity" Value="1" />
+                                    <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                        <Setter TargetName="cards" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="sectionChevron" Property="Text" Value="{x:Static core:Glyphs.ChevronRight}" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
@@ -195,20 +633,28 @@
             </Grid>
         </DockPanel>
 
-        <!-- ===== Player ===== -->
-        <Grid Grid.Column="1" Margin="24,0,24,20" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}}">
+        <!-- ===== Player: as big as the window allows at 16:9 — never cut off, on narrow or ultra-wide screens ===== -->
+        <Grid x:Name="PlayerArea" Grid.Column="1" Margin="24,0,24,16" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="20" />
-                <ColumnDefinition Width="330" />
+                <ColumnDefinition x:Name="NotesGap" Width="20" />
+                <ColumnDefinition x:Name="NotesColumn" Width="330" />
             </Grid.ColumnDefinitions>
-            <DockPanel>
-                <DockPanel DockPanel.Dock="Top" Margin="0,4,0,12">
-                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" Command="{Binding ClosePlayerCommand}" ToolTip="Back to videos" Margin="0,0,8,0" />
-                    <TextBlock Text="{Binding Playing.Title}" Style="{StaticResource Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <c:VideoStagePanel x:Name="Stage" IsFullStage="{Binding IsFullscreen}">
+                <!-- 0: title and the player's buttons -->
+                <DockPanel Margin="0,4,0,12">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" Command="{Binding ClosePlayerCommand}" ToolTip="Back to videos (Esc)" Margin="0,0,8,0" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                        <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" FontSize="14" Content="&#xE9A6;" IsChecked="{Binding IsTheater, Mode=OneWay}"
+                                      Command="{Binding ToggleTheaterCommand}" ToolTip="Theater mode — the video takes the whole width (T)" Margin="0,0,4,0" />
+                        <Button Style="{StaticResource IconButton}" Content="&#xEE49;" Command="{Binding PopOutCommand}" ToolTip="Mini player — keep watching while you use other tabs or apps (I)" Margin="0,0,4,0" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.FullScreen}" Command="{Binding ToggleFullscreenCommand}" ToolTip="Full screen (F) — Esc to leave" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Playing.Title}" Style="{StaticResource Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Playing.Title}" />
                 </DockPanel>
-                <Grid x:Name="PlayerHost" DockPanel.Dock="Top" Background="Black" ClipToBounds="True"
-                      Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Multiply}, ConverterParameter=0.5625}">
+
+                <!-- 1: the video -->
+                <Grid x:Name="PlayerHost" Background="Black" ClipToBounds="True">
                     <c:YouTubePlayer x:Name="Player" />
                     <!-- shown when the player can't run in the app -->
                     <Grid x:Name="Fallback" Visibility="Collapsed">
@@ -216,28 +662,80 @@
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock x:Name="FallbackText" Text="Watch this video on YouTube" Foreground="White" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"
                                        TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" />
-                            <Button Style="{StaticResource AccentButton}" Content="Open on YouTube" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding OpenInBrowserCommand}"
+                            <Button x:Name="FallbackButton" Style="{StaticResource AccentButton}" Content="{Binding OpenOnSiteLong}" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding OpenInBrowserCommand}"
                                     HorizontalAlignment="Center" Margin="0,14,0,0" />
                         </StackPanel>
                     </Grid>
                 </Grid>
-                <StackPanel DockPanel.Dock="Top" Margin="0,12,0,0">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ToggleButton Style="{StaticResource Chip}" Content="Watch later" b:Ui.Icon="{x:Static core:Glyphs.Clock}" IsChecked="{Binding Playing.IsWatchLater, Mode=OneWay}"
-                                          Command="{Binding ToggleWatchLaterCommand}" Margin="0,0,6,0" />
-                            <ToggleButton Style="{StaticResource Chip}" Content="Saved" b:Ui.Icon="{x:Static core:Glyphs.Bookmark}" IsChecked="{Binding Playing.IsSaved, Mode=OneWay}"
-                                          Command="{Binding ToggleSavedCommand}" Margin="0,0,6,0" />
-                            <ToggleButton Style="{StaticResource Chip}" Content="Watched" b:Ui.Icon="{x:Static core:Glyphs.Check}" IsChecked="{Binding Playing.IsWatched, Mode=OneWay}"
-                                          Command="{Binding ToggleWatchedCommand}" Margin="0,0,6,0" />
-                            <ToggleButton Style="{StaticResource Chip}" Content="Private" b:Ui.Icon="{x:Static core:Glyphs.Hide}" IsChecked="{Binding Playing.IsPrivate, Mode=OneWay}"
-                                          Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Playing}" Margin="0,0,6,0" />
-                            <Button Content="YouTube" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenInBrowserCommand}" ToolTip="Open on YouTube at the current time" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding Playing.Author}" Style="{StaticResource Muted}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                    </DockPanel>
+
+                <!-- 2: channel and actions -->
+                <StackPanel Margin="0,12,0,0">
+                    <TextBlock Text="{Binding Playing.Author}" Style="{StaticResource Muted}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <ToggleButton Style="{StaticResource Chip}" Content="Watch later" b:Ui.Icon="{x:Static core:Glyphs.Clock}" IsChecked="{Binding Playing.IsWatchLater, Mode=OneWay}"
+                                      Command="{Binding ToggleWatchLaterCommand}" Margin="0,0,6,6" />
+                        <ToggleButton Style="{StaticResource Chip}" Content="Saved" b:Ui.Icon="{x:Static core:Glyphs.Bookmark}" IsChecked="{Binding Playing.IsSaved, Mode=OneWay}"
+                                      Command="{Binding ToggleSavedCommand}" Margin="0,0,6,6" />
+                        <ToggleButton Style="{StaticResource Chip}" Content="Watched" b:Ui.Icon="{x:Static core:Glyphs.Check}" IsChecked="{Binding Playing.IsWatched, Mode=OneWay}"
+                                      Command="{Binding ToggleWatchedCommand}" Margin="0,0,6,6" />
+                        <ToggleButton Style="{StaticResource Chip}" Content="Private" b:Ui.Icon="{x:Static core:Glyphs.Hide}" IsChecked="{Binding Playing.IsPrivate, Mode=OneWay}"
+                                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Playing}" Margin="0,0,6,6" />
+                        <ToggleButton Style="{StaticResource Chip}" b:Ui.Icon="&#xEC4A;" Margin="0,0,6,6" b:Ui.MenuOnClick="True" ToolTip="Playback speed (Shift+. faster, Shift+, slower)"
+                                      Content="{Binding SpeedText}" IsChecked="{Binding IsSpeedChanged, Mode=OneWay}">
+                            <ToggleButton.ContextMenu>
+                                <ContextMenu ItemsSource="{x:Static vm:VideosViewModel.SpeedChoices}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding Label}" />
+                                            <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.SetSpeedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Setter Property="CommandParameter" Value="{Binding Value}" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </ToggleButton.ContextMenu>
+                        </ToggleButton>
+                        <ToggleButton Style="{StaticResource Chip}" Content="Autoplay" b:Ui.Icon="&#xE893;" IsChecked="{Binding Autoplay, Mode=OneWay}"
+                                      Command="{Binding ToggleAutoplayCommand}" Margin="0,0,6,6" ToolTip="When the video ends, play the next one in Up next" />
+                        <ToggleButton Style="{StaticResource Chip}" Content="Description" b:Ui.Icon="{x:Static core:Glyphs.Document}" IsChecked="{Binding ShowDescription, Mode=OneWay}"
+                                      Command="{Binding ToggleDescriptionCommand}" Margin="0,0,6,6" Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                        <Button Content="{Binding OpenOnSiteText}" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenInBrowserCommand}" ToolTip="Open it on the site (YouTube: at the current time)" Margin="0,0,6,6" />
+                        <Button Content="Download" b:Ui.Icon="{x:Static core:Glyphs.Download}" Command="{Binding DownloadCommand}" Margin="0,0,6,6"
+                                ToolTip="Save it on the drive to watch offline" Visibility="{Binding Playing.ShowDownloadBadge, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <Button b:Ui.Icon="{x:Static core:Glyphs.Download}" Command="{Binding CancelDownloadCommand}" Margin="0,0,6,6" ToolTip="Downloading — click to cancel"
+                                Visibility="{Binding Playing.IsDownloading, Converter={StaticResource BoolToVis}}">
+                            <TextBlock><Run Text="Downloading " /><Run Text="{Binding Playing.DownloadBadgeText, Mode=OneWay}" /></TextBlock>
+                        </Button>
+                        <Border Style="{StaticResource Pill}" Margin="0,0,6,6" Padding="10,0" MinHeight="30" Background="{DynamicResource AccentSubtleBrush}"
+                                Visibility="{Binding IsStreaming, Converter={StaticResource BoolToVis}}" ToolTip="Playing straight from the site (read with yt-dlp) — download it to watch offline">
+                            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}">
+                                <Run Text="{x:Static core:Glyphs.Globe}" FontFamily="{StaticResource IconFont}" /><Run Text=" " /><Run Text="{Binding StreamText, Mode=OneWay}" />
+                            </TextBlock>
+                        </Border>
+                        <Border Style="{StaticResource Pill}" Margin="0,0,6,6" Padding="10,0" MinHeight="30" Background="{DynamicResource AccentSubtleBrush}"
+                                Visibility="{Binding IsPlayingOffline, Converter={StaticResource BoolToVis}}" ToolTip="Playing the downloaded file — no internet needed">
+                            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}">
+                                <Run Text="{x:Static core:Glyphs.CheckFilled}" FontFamily="{StaticResource IconFont}" /><Run Text=" Offline copy · " /><Run Text="{Binding Playing.DownloadQuality, Mode=OneWay}" />
+                            </TextBlock>
+                        </Border>
+                        <Button Content="Find the file…" b:Ui.Icon="{x:Static core:Glyphs.Warning}" Command="{Binding LocateDownloadCommand}" Margin="0,0,6,6"
+                                ToolTip="The downloaded copy is missing — point Satchel to it" Visibility="{Binding Playing.IsDownloadMissing, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteVideoCommand}" Margin="0,0,6,6"
+                                ToolTip="Delete the video — its notes and its downloaded file go too" />
+                    </WrapPanel>
+                    <!-- 1.5.9: the notes that link to this video -->
+                    <c:Backlinks Kind="video" ItemId="{Binding Playing.Id}" ShowEmpty="False" Compact="True" Margin="0,2,0,4" />
                 </StackPanel>
-                <DockPanel Margin="0,18,0,0">
+
+                <!-- 3: the description -->
+                <Border Margin="0,6,0,0" Padding="14,10" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}" MaxHeight="200"
+                        Visibility="{Binding ShowDescription, Converter={StaticResource BoolToVis}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <TextBlock Text="{Binding Playing.Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" FontSize="13" />
+                    </ScrollViewer>
+                </Border>
+
+                <!-- 4: up next (steps aside when the window is short) -->
+                <DockPanel Margin="0,14,0,0">
                     <TextBlock DockPanel.Dock="Top" Text="Up next" Style="{StaticResource Overline}" Margin="2,0,0,8" />
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" VerticalAlignment="Top">
                         <ItemsControl ItemsSource="{Binding UpNext}" Focusable="False">
@@ -263,55 +761,96 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </DockPanel>
-            </DockPanel>
+            </c:VideoStagePanel>
 
-            <!-- notes -->
-            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16,14">
+            <!-- notes and chapters -->
+            <Border x:Name="NotesPanel" Grid.Column="2" Style="{StaticResource Card}" Padding="16,14"
+                    Visibility="{Binding ShowNotesPanel, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Copy}" Command="{Binding CopyNotesCommand}" ToolTip="Copy notes with links" />
                             <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Tiles}" Command="{Binding OpenBoardCommand}" ToolTip="Open a notes board for this video" />
                         </StackPanel>
-                        <TextBlock Text="Notes" Style="{StaticResource Overline}" VerticalAlignment="Center" />
+                        <TextBlock Text="Notes" Style="{StaticResource Overline}" VerticalAlignment="Center"
+                                   Visibility="{Binding HasChapters, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Visibility="{Binding HasChapters, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="Notes" GroupName="videoSide" Padding="12,0"
+                                             IsChecked="{Binding IsChaptersTab, Converter={StaticResource Not}, Mode=OneWay}" Command="{Binding SetSideTabCommand}" CommandParameter="Notes" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="videoSide" Padding="12,0"
+                                             IsChecked="{Binding IsChaptersTab, Mode=OneWay}" Command="{Binding SetSideTabCommand}" CommandParameter="Chapters">
+                                    <TextBlock><Run Text="Chapters " /><Run Text="{Binding Chapters.Count, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" /></TextBlock>
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
                     </DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                        <TextBox Text="{Binding NewNote, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="56" b:Ui.Placeholder="Note at the current moment…"
-                                 b:Ui.EnterCommand="{Binding AddNoteCommand}" />
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" Visibility="{Binding IsChaptersTab, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <TextBox x:Name="NoteBox" Text="{Binding NewNote, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="56"
+                                 b:Ui.Placeholder="Note at the current moment…" b:Ui.EnterCommand="{Binding AddNoteCommand}" />
                         <DockPanel Margin="0,6,0,0">
                             <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Command="{Binding AddNoteCommand}" MinHeight="30">
                                 <TextBlock><Run Text="Add at " /><Run Text="{Binding CurrentTimeText, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" /></TextBlock>
                             </Button>
-                            <TextBlock Text="Tip: start with 1:23 to set a time" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="Tip: start with 1:23 to set a time" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <Button Content="Open notes board" b:Ui.Icon="{x:Static core:Glyphs.Tiles}" Command="{Binding OpenBoardCommand}" HorizontalAlignment="Stretch" Margin="0,10,0,0"
                                 ToolTip="A corkboard with this video and your notes — connect and arrange them" />
                     </StackPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type m:VideoNote}">
-                                    <Grid x:Name="row" Margin="0,0,0,6" Background="Transparent">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button Style="{StaticResource SubtleAccentButton}" Content="{Binding TimeText}" FontFamily="{StaticResource MonoFont}" MinHeight="24" Padding="8,0" VerticalAlignment="Top"
-                                                Command="{Binding DataContext.SeekToCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Jump to this moment" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" Margin="10,3,6,0" />
-                                        <Button x:Name="del" Grid.Column="2" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" Opacity="0" VerticalAlignment="Top"
-                                                Command="{Binding DataContext.DeleteNoteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                    </Grid>
-                                    <DataTemplate.Triggers>
-                                        <Trigger SourceName="row" Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="del" Property="Opacity" Value="1" />
-                                        </Trigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                    <Grid>
+                        <!-- notes -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsChaptersTab, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:VideoNote}">
+                                        <Grid x:Name="row" Margin="0,0,0,6" Background="Transparent">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Style="{StaticResource SubtleAccentButton}" Content="{Binding TimeText}" FontFamily="{StaticResource MonoFont}" MinHeight="24" Padding="8,0" VerticalAlignment="Top"
+                                                    Command="{Binding DataContext.SeekToCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Jump to this moment" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" Margin="10,3,6,0" />
+                                            <Button x:Name="del" Grid.Column="2" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" Opacity="0" VerticalAlignment="Top"
+                                                    Command="{Binding DataContext.DeleteNoteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="del" Property="Opacity" Value="1" />
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <!-- chapters from the description -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsChaptersTab, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding Chapters}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:VideoChapter}">
+                                        <Grid>
+                                            <Border x:Name="cur" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
+                                            <Button Style="{StaticResource RowButton}" Padding="6,6" HorizontalContentAlignment="Stretch"
+                                                    Command="{Binding DataContext.SeekToChapterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding TimeText}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentTextBrush}"
+                                                               MinWidth="52" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                                    <TextBlock x:Name="title" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                </DockPanel>
+                                            </Button>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                <Setter TargetName="cur" Property="Opacity" Value="1" />
+                                                <Setter TargetName="title" Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
                 </DockPanel>
             </Border>
         </Grid>

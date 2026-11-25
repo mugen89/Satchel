@@ -50,12 +50,12 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="320" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ===== Document list ===== -->
-        <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0" Padding="20,0,12,16">
+        <c:SidePane Key="Library" PaneWidth="320" Padding="20,0,12,16">
             <DockPanel x:Name="ListPane">
                 <DockPanel DockPanel.Dock="Top" Margin="6,4,0,14">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -146,9 +146,11 @@
                                             </DockPanel>
                                             <TextBlock Text="{Binding Excerpt}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,3,0,6" />
                                             <DockPanel>
-                                                <TextBlock Style="{StaticResource Caption}" DockPanel.Dock="Left" Margin="0,0,10,0">
+                                                <TextBlock Style="{StaticResource Caption}" DockPanel.Dock="Left" Margin="0,0,10,0" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
                                                     <Run Text="{Binding ReadingMinutes, Mode=OneWay}" /><Run Text=" min read" />
                                                 </TextBlock>
+                                                <TextBlock Style="{StaticResource Caption}" DockPanel.Dock="Left" Margin="0,0,10,0" Text="{Binding PdfText}"
+                                                           Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}" />
                                                 <Grid VerticalAlignment="Center" Height="3" Visibility="{Binding IsStarted, Converter={StaticResource BoolToVis}}">
                                                     <Border Background="{DynamicResource SegmentBrush}" CornerRadius="1.5" />
                                                     <Border Background="{DynamicResource AccentBrush}" CornerRadius="1.5" HorizontalAlignment="Left">
@@ -181,7 +183,7 @@
                 </ScrollViewer>
                 </Grid>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Empty library ===== -->
         <Border Grid.Column="1" Margin="40" CornerRadius="{DynamicResource RadiusLarge}" BorderThickness="2" BorderBrush="{DynamicResource StrokeStrongBrush}"
@@ -204,17 +206,23 @@
         <DockPanel Grid.Column="1" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
             <DockPanel DockPanel.Dock="Top" Margin="28,2,24,10">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Search}" Command="{Binding OpenFindCommand}" ToolTip="Find in document (Ctrl+F)" />
-                    <Button x:Name="StyleButton" Style="{StaticResource IconButton}" Click="OnStyleMenu" ToolTip="Reading options" Margin="2,0,0,0">
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Search}" Command="{Binding OpenFindCommand}" ToolTip="Find in document (Ctrl+F)"
+                            Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}" />
+                    <Button x:Name="StyleButton" Style="{StaticResource IconButton}" Click="OnStyleMenu" ToolTip="Reading options" Margin="2,0,0,0"
+                            Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Aa" FontFamily="Georgia" FontSize="15" FontWeight="SemiBold" />
                     </Button>
                     <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Page}"
                                   IsChecked="{Binding Settings.ReaderLayout, Converter={StaticResource Equals}, ConverterParameter=pages, Mode=OneWay}"
-                                  Command="{Binding ToggleLayoutCommand}" ToolTip="Page view — read it like a PDF (← → to turn pages)" Margin="2,0,0,0" />
+                                  Command="{Binding ToggleLayoutCommand}" ToolTip="Page view — read it like a PDF (← → to turn pages)" Margin="2,0,0,0"
+                                  Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}" />
                     <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.BulletedList}" IsChecked="{Binding Settings.ReaderShowToc}"
-                                  ToolTip="Table of contents" Margin="2,0,0,0" />
+                                  ToolTip="Table of contents" Margin="2,0,0,0" Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}" />
+                    <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Highlight}" IsChecked="{Binding Settings.ReaderShowNotes}"
+                                  ToolTip="Highlights and notes beside the text (select words to highlight them)" Margin="2,0,0,0" />
                     <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Edit}" IsChecked="{Binding IsEditing, Mode=OneWay}"
-                                  Command="{Binding ToggleEditCommand}" ToolTip="Edit (live preview)" Margin="2,0,0,0" />
+                                  Command="{Binding ToggleEditCommand}" ToolTip="Edit (live preview)" Margin="2,0,0,0"
+                                  Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}" />
                     <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More" Margin="2,0,0,0">
                         <Button.ContextMenu>
                             <ContextMenu>
@@ -229,8 +237,12 @@
                                     </MenuItem.ItemContainerStyle>
                                 </MenuItem>
                                 <Separator />
-                                <MenuItem Header="Export as .md…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportCommand}" />
-                                <MenuItem Header="Print or save as PDF…" Icon="{x:Static core:Glyphs.Pdf}" Click="OnPrint" />
+                                <MenuItem Header="Export as .md…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportCommand}"
+                                          Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Print or save as PDF…" Icon="{x:Static core:Glyphs.Pdf}" Click="OnPrint"
+                                          Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Save the PDF…" Icon="{x:Static core:Glyphs.Pdf}" Command="{Binding SavePdfCommand}"
+                                          Visibility="{Binding SelectedDoc.IsPdf, Converter={StaticResource BoolToVis}}" />
                                 <MenuItem Header="{Binding SelectedDoc.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
                                           Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding SelectedDoc}" />
                                 <Separator />
@@ -241,9 +253,12 @@
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding SelectedDoc.Title}" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Style="{StaticResource Caption}">
+                    <TextBlock Style="{StaticResource Caption}" Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}">
                         <Run Text="{Binding SelectedDoc.ReadingMinutes, Mode=OneWay}" /><Run Text=" min read · " /><Run Text="{Binding SelectedDoc.WordCount, Mode=OneWay}" /><Run Text=" words · " /><Run Text="{Binding SelectedDoc.Progress, Mode=OneWay, Converter={StaticResource Percent}}" /><Run Text=" read" />
                     </TextBlock>
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding SelectedDoc.PdfText}" Visibility="{Binding SelectedDoc.IsPdf, Converter={StaticResource BoolToVis}}" />
+                    <!-- 1.5.5: what links to this document -->
+                    <c:Backlinks Kind="doc" ItemId="{Binding SelectedDoc.Id}" ShowEmpty="False" Margin="0,8,0,0" />
                 </StackPanel>
             </DockPanel>
 
@@ -267,6 +282,7 @@
                     <ColumnDefinition x:Name="EditorColumn" Width="0" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition x:Name="TocColumn" Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <!-- editor (edit mode) -->
@@ -286,6 +302,29 @@
                                                   ContextMenu="{DynamicResource EditContextMenu}" />
                         <Border x:Name="ProgressTrack" Height="3" VerticalAlignment="Top" Background="Transparent">
                             <Border x:Name="ProgressFill" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" Width="0" />
+                        </Border>
+                        <!-- 1.5.8: a PDF, in the built-in viewer -->
+                        <c:WebPreview x:Name="PdfView" Visibility="Collapsed" />
+                        <!-- 1.5.8: words selected: highlight them -->
+                        <Border x:Name="SelectionBar" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0" Padding="10,6" CornerRadius="19"
+                                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeStrongBrush}" BorderThickness="1" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Highlight" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="2,0,8,0" />
+                                <ItemsControl ItemsSource="{Binding Source={x:Static vm:LibraryViewModel.HighlightColors}}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="22" Height="22" CornerRadius="11" Margin="0,0,6,0" Cursor="Hand" Tag="{Binding}" MouseLeftButtonUp="OnHighlightColor"
+                                                    Background="{Binding Converter={StaticResource PaletteBrush}}" ToolTip="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Style="{StaticResource GhostButton}" Content="With a note" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Padding="8,2" MinHeight="26" Click="OnHighlightWithNote" />
+                            </StackPanel>
                         </Border>
                     </Grid>
                 </Border>
@@ -307,6 +346,60 @@
                                                 <Setter TargetName="text" Property="FontWeight" Value="SemiBold" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- 1.5.8: highlights and their notes (a PDF: notes for its pages) -->
+                <Border x:Name="NotesPanel" Grid.Column="3" Width="290" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1,0,0,0" Padding="14,4,14,16"
+                        Visibility="{Binding ShowNotesPanel, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="6,0,0,8">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Export}" Command="{Binding ExportHighlightsCommand}"
+                                    ToolTip="Copy them all into a note" Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Style="{StaticResource Overline}" VerticalAlignment="Center">
+                                <Run Text="{Binding HighlightsTitle, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding HighlightsCount, Mode=OneWay}" />
+                            </TextBlock>
+                        </DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="{Binding SelectedDoc.IsPdf, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="Page" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <Button DockPanel.Dock="Right" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddPageNoteCommand}" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding NewNotePage, UpdateSourceTrigger=PropertyChanged}" Width="60" HorizontalAlignment="Left" MinHeight="30" />
+                            </DockPanel>
+                            <TextBox Text="{Binding NewNoteText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" Margin="0,6,0,0"
+                                     b:Ui.Placeholder="A note for that page" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="6,0,0,10"
+                                   Text="Select words in the text, then pick a colour — or “With a note”."
+                                   Visibility="{Binding SelectedDoc.IsText, Converter={StaticResource BoolToVis}}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="NotesList" ItemsSource="{Binding Highlights}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:DocHighlight}">
+                                        <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="8" Background="{DynamicResource InputBrush}" BorderThickness="3,0,0,0"
+                                                BorderBrush="{Binding Color, Converter={StaticResource PaletteBrush}}">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" ToolTip="Delete"
+                                                            Command="{Binding DataContext.DeleteHighlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.ChevronRight}" FontSize="11" ToolTip="Show it"
+                                                            Command="{Binding DataContext.JumpToHighlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Page, StringFormat='Page {0}'}" FontWeight="SemiBold" Visibility="{Binding IsPageNote, Converter={StaticResource BoolToVis}}" />
+                                                        <TextBlock Text="{Binding Quote}" FontStyle="Italic" TextWrapping="Wrap" MaxHeight="76" TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding IsPageNote, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <TextBox x:Name="NoteBox" Style="{StaticResource InlineTextBox}" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                                                         AcceptsReturn="True" Margin="0,6,0,0" b:Ui.Placeholder="A note in the margin…" />
+                                                <TextBlock Text="Not found in the text any more" Style="{StaticResource Caption}" Margin="0,4,0,0"
+                                                           Visibility="{Binding IsLost, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

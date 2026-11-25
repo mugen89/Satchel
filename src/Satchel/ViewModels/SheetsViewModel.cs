@@ -474,6 +474,117 @@ public sealed partial class SheetsViewModel : PageViewModel, IDisposable, Contro
         FocusGridRequested?.Invoke();
     }
 
+    // ===== find and replace (Ctrl+F, Ctrl+H) =====
+
+    private List<SheetDocument.FindHit> _hits = [];
+    private int _hitIndex = -1;
+
+    [ObservableProperty] private bool _isFindOpen;
+    [ObservableProperty] private bool _isReplaceOpen;
+    [ObservableProperty] private string _findText = "";
+    [ObservableProperty] private string _replaceText = "";
+    [ObservableProperty] private bool _findMatchCase;
+    [ObservableProperty] private bool _findWholeCell;
+    [ObservableProperty] private bool _findAllSheets;
+    [ObservableProperty] private string _findStatus = "";
+
+    /// <summary>The find box should take the keyboard (after Ctrl+F).</summary>
+    public event Action? FindFocusRequested;
+
+    partial void OnFindTextChanged(string value) => RunFind(keepPlace: false);
+    partial void OnFindMatchCaseChanged(bool value) => RunFind(keepPlace: false);
+    partial void OnFindWholeCellChanged(bool value) => RunFind(keepPlace: false);
+    partial void OnFindAllSheetsChanged(bool value) => RunFind(keepPlace: false);
+
+    /// <summary>Ctrl+F: find in the sheet (the selected cell's text is a start when the box is empty).</summary>
+    public override void OnSearchShortcut() => OpenFind(false);
+
+    public void OpenFind(bool replace)
+    {
+        if (Document == null) return;
+        IsFindOpen = true;
+        if (replace) IsReplaceOpen = true;
+        if (FindText.Length == 0 && Document.ActiveRaw is { Length: > 0 and < 60 } raw && !raw.StartsWith('=')) FindText = raw;
+        else RunFind(keepPlace: true);
+        FindFocusRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void ToggleReplace() => IsReplaceOpen = !IsReplaceOpen;
+
+    [RelayCommand]
+    private void ShowFind() => OpenFind(false);
+
+    [RelayCommand]
+    private void HideFind() => CloseFind();
+
+    public void CloseFind()
+    {
+        IsFindOpen = false;
+        IsReplaceOpen = false;
+        _hits = [];
+        _hitIndex = -1;
+        FindStatus = "";
+        FocusGridRequested?.Invoke();
+    }
+
+    /// <summary>Finds again (after typing or a change). With <paramref name="keepPlace"/>, stays on the same cell if it still matches.</summary>
+    private void RunFind(bool keepPlace)
+    {
+        if (Document is not { } doc || !IsFindOpen) return;
+        var current = _hitIndex >= 0 && _hitIndex < _hits.Count ? _hits[_hitIndex] : null;
+        _hits = doc.FindAll(FindText, FindMatchCase, FindWholeCell, FindAllSheets);
+        if (_hits.Count == 0) { _hitIndex = -1; UpdateFindStatus(); return; }
+        // The first match from the selected cell on (or the same one again).
+        int index = keepPlace && current != null ? _hits.FindIndex(h => h.Sheet == current.Sheet && h.Row == current.Row && h.Col == current.Col) : -1;
+        if (index < 0) index = Math.Max(0, _hits.FindIndex(h => h.Sheet == doc.SheetIndex && (h.Row > doc.ActiveRow || (h.Row == doc.ActiveRow && h.Col >= doc.ActiveCol))));
+        _hitIndex = index;
+        doc.Reveal(_hits[_hitIndex]);
+        UpdateFindStatus();
+    }
+
+    private void UpdateFindStatus() => FindStatus = FindText.Length == 0 ? "" : _hits.Count == 0 ? "No matches" : $"{_hitIndex + 1} of {_hits.Count}";
+
+    [RelayCommand]
+    private void FindNext() => StepFind(+1);
+
+    [RelayCommand]
+    private void FindPrevious() => StepFind(-1);
+
+    private void StepFind(int delta)
+    {
+        if (Document is not { } doc || _hits.Count == 0) return;
+        _hitIndex = (_hitIndex + delta + _hits.Count) % _hits.Count;
+        doc.Reveal(_hits[_hitIndex]);
+        UpdateFindStatus();
+    }
+
+    /// <summary>Replaces in the cell found now, then goes on to the next match.</summary>
+    [RelayCommand]
+    private void ReplaceOne()
+    {
+        if (Document is not { } doc || _hitIndex < 0 || _hitIndex >= _hits.Count) return;
+        var hit = _hits[_hitIndex];
+        if (doc.Replace([hit], FindText, ReplaceText, FindMatchCase, FindWholeCell) == 0) { StepFind(+1); return; }
+        int at = _hitIndex;
+        _hits = doc.FindAll(FindText, FindMatchCase, FindWholeCell, FindAllSheets);
+        if (_hits.Count == 0) { _hitIndex = -1; UpdateFindStatus(); return; }
+        _hitIndex = Math.Min(at, _hits.Count - 1);
+        doc.Reveal(_hits[_hitIndex]);
+        UpdateFindStatus();
+    }
+
+    [RelayCommand]
+    private void ReplaceAll()
+    {
+        if (Document is not { } doc || _hits.Count == 0) return;
+        int changed = doc.Replace(_hits, FindText, ReplaceText, FindMatchCase, FindWholeCell);
+        _toasts.Show(changed == 0 ? "Nothing to replace in the cells' contents (the matches are only in how numbers are shown)"
+            : $"Replaced in {changed} cell{(changed == 1 ? "" : "s")}", changed == 0 ? ToastKind.Info : ToastKind.Success, changed > 0 ? "Undo" : null,
+            changed > 0 ? () => { doc.Undo(); RunFind(keepPlace: false); } : null, durationMs: 4000);
+        RunFind(keepPlace: false);
+    }
+
     /// <summary>The name box: type B12 or A1:C20 to go there.</summary>
     public bool GoTo(string address)
     {

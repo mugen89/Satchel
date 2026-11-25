@@ -34,9 +34,37 @@
                     <TextBlock Text="{Binding AppName}" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold"
                                HorizontalAlignment="Center" Margin="0,14,0,2" b:Motion.Enter="True" b:Motion.Delay="60" />
                     <TextBlock Text="{Binding Tagline}" Style="{StaticResource Muted}" HorizontalAlignment="Center" b:Motion.Enter="True" b:Motion.Delay="110" />
+                    <!-- 1.5.13: another data folder than the usual one is open (a profile) -->
+                    <Border Style="{StaticResource Pill}" HorizontalAlignment="Center" Margin="0,12,0,0" Padding="10,3" ToolTip="{Binding DataFolderTip}"
+                            Visibility="{Binding IsOtherDataFolder, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True" b:Motion.Delay="130">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{x:Static core:Glyphs.Folder}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentTextBrush}"
+                                       VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding DataFolderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <!-- 1.5.13: the folder picked last time isn't there (or can't be written to): the usual one opened -->
+                    <Border x:Name="DataProblemBanner" Background="{DynamicResource WarningSubtleBrush}" CornerRadius="{DynamicResource RadiusSmall}" Padding="14,10" Margin="0,18,0,-10"
+                            Visibility="{Binding HasDataProblem, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Warning}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource WarningBrush}"
+                                       Margin="0,1,10,0" VerticalAlignment="Top" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9" Width="22" Height="22" Margin="8,-2,-4,0"
+                                    VerticalAlignment="Top" Command="{Binding DismissDataProblemCommand}" ToolTip="OK" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding DataProblem}" TextWrapping="Wrap" FontSize="12.5" />
+                                <Button Style="{StaticResource LinkButton}" Content="Data folders…" Command="{Binding OpenDataFoldersCommand}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
 
                     <Grid x:Name="Card" Margin="0,28,0,0" b:Motion.Enter="True" b:Motion.Delay="160">
                         <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource RadiusLarge}" Effect="{DynamicResource DialogShadow}" />
+                        <!-- 1.5.13: the gear — which data folder (profile) Satchel opens; not while a new vault's recovery key is shown -->
+                        <Button x:Name="DataFolderButton" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Settings}" Panel.ZIndex="1"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,14,0" Command="{Binding OpenDataFoldersCommand}"
+                                ToolTip="Data folder — open another Satchel (a profile), or back to the usual one"
+                                Visibility="{Binding ShowDataFolderGear, Converter={StaticResource BoolToVis}}" />
                         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
                                 CornerRadius="{DynamicResource RadiusLarge}" Padding="30,28">
                             <Grid x:Name="Panels">

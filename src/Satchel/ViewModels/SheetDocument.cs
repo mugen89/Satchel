@@ -279,6 +279,82 @@ public sealed partial class SheetDocument : ObservableObject
         Apply([(row, col, after)]);
     }
 
+    // ===== find and replace =====
+
+    /// <summary>A cell that matched a search: which sheet, where, and what it shows.</summary>
+    public sealed record FindHit(int Sheet, int Row, int Col, string Address, string Shown);
+
+    private static bool Matches(string text, string query, StringComparison cmp, bool wholeCell) =>
+        wholeCell ? string.Equals(text.Trim(), query.Trim(), cmp) : text.Contains(query, cmp);
+
+    /// <summary>
+    /// Every cell that has the text — in what it shows, or in its formula — on this sheet or the whole workbook (this sheet
+    /// first, then the ones after it), row by row.
+    /// </summary>
+    public List<FindHit> FindAll(string query, bool matchCase, bool wholeCell, bool allSheets)
+    {
+        var hits = new List<FindHit>();
+        if (string.IsNullOrEmpty(query)) return hits;
+        var cmp = matchCase ? StringComparison.CurrentCulture : StringComparison.CurrentCultureIgnoreCase;
+        int n = Book.Sheets.Count;
+        var order = allSheets ? Enumerable.Range(0, n).Select(i => (SheetIndex + i) % n) : [SheetIndex];
+        foreach (var si in order)
+        {
+            var sheet = Book.Sheets[si];
+            foreach (var (row, col, cell) in sheet.All().OrderBy(x => x.Row).ThenBy(x => x.Col))
+            {
+                if (cell.IsBlank) continue;
+                if (Matches(cell.Display, query, cmp, wholeCell) || (cell.IsFormula && Matches(cell.Raw, query, cmp, wholeCell)) || (!cell.IsFormula && Matches(cell.Raw, query, cmp, wholeCell)))
+                    hits.Add(new FindHit(si, row, col, (allSheets && n > 1 ? sheet.Name + "!" : "") + CellRef.Name(row, col), cell.Display));
+            }
+        }
+        return hits;
+    }
+
+    /// <summary>Goes to a found cell (its sheet first) and asks the grid to show it.</summary>
+    public void Reveal(FindHit hit)
+    {
+        if (hit.Sheet != SheetIndex && hit.Sheet < Book.Sheets.Count) SheetIndex = hit.Sheet;
+        Select(hit.Row, hit.Col);
+        RevealRequested?.Invoke();
+    }
+
+    /// <summary>What a cell's content becomes with the text replaced (null: nothing to replace in it).</summary>
+    public static string? ReplaceIn(string raw, string query, string replacement, bool matchCase, bool wholeCell)
+    {
+        var cmp = matchCase ? StringComparison.CurrentCulture : StringComparison.CurrentCultureIgnoreCase;
+        if (wholeCell) return string.Equals(raw.Trim(), query.Trim(), cmp) ? replacement : null;
+        if (query.Length == 0 || raw.IndexOf(query, cmp) < 0) return null;
+        return System.Text.RegularExpressions.Regex.Replace(raw, System.Text.RegularExpressions.Regex.Escape(query), replacement.Replace("$", "$$"),
+            matchCase ? System.Text.RegularExpressions.RegexOptions.None : System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    /// <summary>
+    /// Replaces the text in these cells' contents (what was typed, or the formula) as one undoable step, on whichever sheets
+    /// they're on. A cell whose match was only in its shown value (a formatted number) is left as it is. Returns how many changed.
+    /// </summary>
+    public int Replace(IEnumerable<FindHit> hits, string query, string replacement, bool matchCase, bool wholeCell)
+    {
+        var step = new UndoStep { SheetIndex = SheetIndex, Selection = Selection };
+        foreach (var h in hits.DistinctBy(h => (h.Sheet, h.Row, h.Col)))
+        {
+            if (h.Sheet >= Book.Sheets.Count) continue;
+            var sheet = Book.Sheets[h.Sheet];
+            if (sheet.Get(h.Row, h.Col) is not { } cell || ReplaceIn(cell.Raw, query, replacement, matchCase, wholeCell) is not { } raw || raw == cell.Raw) continue;
+            var before = cell.ToRecord(h.Row, h.Col);
+            var after = before.Clone();
+            after.Value = raw;
+            step.Cells.Add(new CellChange(h.Sheet, h.Row, h.Col, before, after.Clone()));
+            Book.SetCell(sheet, h.Row, h.Col, after);
+        }
+        if (step.Cells.Count == 0) return 0;
+        Book.Recalculate();
+        CopyRange = null;
+        Push(step);
+        Done();
+        return step.Cells.Count;
+    }
+
     /// <summary>Delete: empties the selected cells (their formatting stays).</summary>
     public void ClearSelection(bool formatsToo = false)
     {

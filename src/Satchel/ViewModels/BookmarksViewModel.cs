@@ -17,7 +17,35 @@ using Satchel.Services;
 
 namespace Satchel.ViewModels;
 
-/// <summary>Bookmarks: saved links with previews, folders, favorites, read-later; import from browsers, export as HTML.</summary>
+/// <summary>
+/// A part of the Bookmarks page (1.4.9): a group (a folder) with its colour and icon, or the bookmarks of one site or tag;
+/// folds away; in groups, cards are dragged in, out and around.
+/// </summary>
+public sealed partial class BookmarkSection : ObservableObject
+{
+    public string Key { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Color { get; init; } = "slate";
+    public string Icon { get; init; } = Glyphs.Folder;
+    /// <summary>A folder group: it can be renamed, styled, moved, and cards dropped in it.</summary>
+    public bool IsGroup { get; init; }
+    public bool HasHeader { get; init; }
+    public ObservableCollection<Bookmark> Items { get; } = [];
+    [ObservableProperty] private bool _isCollapsed;
+    public string CountText => Items.Count == 1 ? "1 link" : $"{Items.Count} links";
+    public bool IsEmpty => Items.Count == 0;
+    public bool ShowBody => !IsCollapsed;
+    public bool IsUngrouped => IsGroup && Key.Length == 0;
+    partial void OnIsCollapsedChanged(bool value) => OnPropertyChanged(nameof(ShowBody));
+
+    public void RaiseCount()
+    {
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+}
+
+/// <summary>Bookmarks: saved links with previews, groups, favorites, read-later; import from browsers, export as HTML.</summary>
 public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
 {
     private readonly DataStore _store;
@@ -56,6 +84,11 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
     public ObservableCollection<SideFilter> Folders { get; } = [];
     public ObservableCollection<Bookmark> Visible { get; } = [];
     public ObservableCollection<string> FolderNames { get; } = [];
+    /// <summary>The page in parts: groups (folders), sites or tags (1.4.9).</summary>
+    public ObservableCollection<BookmarkSection> Sections { get; } = [];
+    /// <summary>Each group's colour, icon, place and folding — empty groups too (kept encrypted).</summary>
+    private List<BookmarkGroupStyle> _groups = [];
+    private const string GroupsKey = "bookmarks.groups";
 
     [ObservableProperty] private SideFilter _selectedFilter;
     [ObservableProperty] private string _search = "";
@@ -71,6 +104,80 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
         set { _settings.Current.BookmarksView = value ? "Cards" : "List"; OnPropertyChanged(); OnPropertyChanged(nameof(IsList)); }
     }
     public bool IsList => !IsCards;
+
+    // ----- the page's look (1.4.9) -----
+
+    public static IReadOnlyList<Choice<string>> GroupByChoices { get; } =
+        [new("folder", "By group"), new("site", "By site"), new("tag", "By tag"), new("none", "No grouping")];
+    public static IReadOnlyList<Choice<string>> StyleChoices { get; } =
+        [new("full", "Full cards"), new("compact", "Compact"), new("tile", "Tiles"), new("image", "Pictures")];
+
+    public string GroupBy
+    {
+        get => _settings.Current.BookmarksGroupBy is { Length: > 0 } g ? g : "folder";
+        set
+        {
+            if (value == null || value == GroupBy) return;
+            _settings.Current.BookmarksGroupBy = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanDragBetween));
+            Apply();
+        }
+    }
+
+    /// <summary>Cards move between groups only when the page shows groups.</summary>
+    public bool CanDragBetween => GroupBy == "folder";
+
+    public string CardStyle
+    {
+        get => _settings.Current.BookmarksCardStyle is { Length: > 0 } c ? c : "full";
+        set
+        {
+            if (value == null || value == CardStyle) return;
+            _settings.Current.BookmarksCardStyle = value;
+            OnPropertyChanged();
+            foreach (var b in _all) b.EffectiveStyle = b.CardStyle.Length > 0 ? b.CardStyle : value;
+        }
+    }
+
+    public string CardSize
+    {
+        get => _settings.Current.BookmarksCardSize is { Length: > 0 } c ? c : "M";
+        set
+        {
+            if (value == null || value == CardSize) return;
+            _settings.Current.BookmarksCardSize = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CardMinWidth));
+        }
+    }
+
+    public double CardMinWidth => CardSize switch { "S" => 180, "L" => 320, _ => 240 };
+
+    /// <summary>One click on a card opens the link (the details: the pencil); otherwise it shows the details.</summary>
+    public bool ClickOpens
+    {
+        get => _settings.Current.BookmarksClickOpens;
+        set
+        {
+            _settings.Current.BookmarksClickOpens = value;
+            OnPropertyChanged();
+        }
+    }
+
+    [RelayCommand] private void SetGroupBy(string? g) => GroupBy = g ?? "folder";
+    [RelayCommand] private void SetCardStyle(string? c) => CardStyle = c ?? "full";
+    [RelayCommand] private void SetCardSize(string? size) => CardSize = size ?? "M";
+    [RelayCommand] private void ToggleClickOpens() => ClickOpens = !ClickOpens;
+
+    /// <summary>A card clicked: the link, or its details (as set).</summary>
+    [RelayCommand]
+    private async Task CardClick(Bookmark? b)
+    {
+        if (b == null) return;
+        if (ClickOpens) await Open(b);
+        else Selected = b;
+    }
 
     partial void OnSelectedFilterChanged(SideFilter? oldValue, SideFilter newValue)
     {
@@ -91,11 +198,14 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
     private void OnBookmarkChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not Bookmark b || e.PropertyName is nameof(Bookmark.UpdatedAt) or nameof(Bookmark.Domain) or nameof(Bookmark.DisplayTitle)
-                or nameof(Bookmark.TagList) or nameof(Bookmark.HasDescription) or nameof(Bookmark.Initial) or nameof(Entity.IsPrivate)) return;
+                or nameof(Bookmark.TagList) or nameof(Bookmark.HasDescription) or nameof(Bookmark.Initial) or nameof(Entity.IsPrivate)
+                or nameof(Bookmark.EffectiveStyle) or nameof(Bookmark.IsCompact) or nameof(Bookmark.IsTile) or nameof(Bookmark.IsImageCard) or nameof(Bookmark.IsFull)
+                or nameof(Bookmark.ShowImage) or nameof(Bookmark.ShowDescriptionOnCard) or nameof(Bookmark.ShowNotesOnCard) or nameof(Bookmark.HasBadge) or nameof(Bookmark.HasAccent)) return;
         _dirty.Add(b);
         _saveTimer.Stop();
         _saveTimer.Start();
-        if (e.PropertyName is nameof(Bookmark.Folder) or nameof(Bookmark.IsFavorite) or nameof(Bookmark.IsReadLater)) RefreshSide();
+        if (e.PropertyName is nameof(Bookmark.Folder) or nameof(Bookmark.IsFavorite) or nameof(Bookmark.IsReadLater)) { RefreshSide(); if (e.PropertyName == nameof(Bookmark.Folder)) Apply(); }
+        if (e.PropertyName == nameof(Bookmark.CardStyle)) b.EffectiveStyle = b.CardStyle.Length > 0 ? b.CardStyle : CardStyle;
     }
 
     public override async Task FlushAsync()
@@ -121,6 +231,13 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
     private async Task LoadAsync()
     {
         _all = await _store.ListAsync<Bookmark>();
+        foreach (var b in _all) b.EffectiveStyle = b.CardStyle.Length > 0 ? b.CardStyle : CardStyle;
+        try
+        {
+            var json = await _store.GetSecureAsync(GroupsKey);
+            _groups = string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<List<BookmarkGroupStyle>>(json) ?? [];
+        }
+        catch (JsonException) { _groups = []; }
         _loaded = true;
         RefreshSide();
         Apply();
@@ -132,20 +249,20 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
         FavoritesFilter.Count = _all.Count(b => b.IsFavorite);
         LaterFilter.Count = _all.Count(b => b.IsReadLater);
         RecentFilter.Count = 0;
-        var names = _all.Select(b => b.Folder.Trim()).Where(f => f.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)
-            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var names = _all.Select(b => b.Folder.Trim()).Concat(_groups.Select(g => g.Name.Trim())).Where(f => f.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(f => GroupStyle(f)?.Order ?? double.MaxValue).ThenBy(f => f, StringComparer.CurrentCultureIgnoreCase).ToList();
         var selectedKey = SelectedFilter.Key;
         Folders.Clear();
         foreach (var f in names)
         {
-            var filter = new SideFilter("folder:" + f, f, Glyphs.Folder, f) { Count = _all.Count(b => b.Folder.Trim().Equals(f, StringComparison.CurrentCultureIgnoreCase)) };
+            var style = GroupStyle(f);
+            var filter = new SideFilter("folder:" + f, f, style?.Icon is { Length: > 0 } icon ? icon : Glyphs.Folder, f) { Count = _all.Count(b => b.Folder.Trim().Equals(f, StringComparison.CurrentCultureIgnoreCase)) };
             Folders.Add(filter);
 #pragma warning disable MVVMTK0034 // same filter after a rebuild: swap the instance without re-filtering
             if (filter.Key == selectedKey && !ReferenceEquals(filter, SelectedFilter)) { _selectedFilter = filter; filter.IsSelected = true; }
 #pragma warning restore MVVMTK0034
         }
-        FolderNames.Clear();
-        foreach (var f in names) FolderNames.Add(f);
+        NameList.Sync(FolderNames, names.ToList());
         OnPropertyChanged(nameof(HasAny));
     }
 
@@ -162,10 +279,241 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
             items = items.Where(b => b.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) || b.Url.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                                      b.Description.Contains(q, StringComparison.CurrentCultureIgnoreCase) || b.Tags.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
                                      b.Notes.Contains(q, StringComparison.CurrentCultureIgnoreCase) || b.Folder.Contains(q, StringComparison.CurrentCultureIgnoreCase));
-        if (f != RecentFilter) items = items.OrderByDescending(b => b.IsFavorite).ThenByDescending(b => b.CreatedAt);
+        if (f != RecentFilter) items = items.OrderBy(b => b.SortOrder).ThenByDescending(b => b.CreatedAt);
         Visible.Clear();
         foreach (var b in items.Take(1000)) Visible.Add(b);
+        BuildSections(f != RecentFilter && q.Length == 0 && f.Payload is not string);
         OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    private BookmarkGroupStyle? GroupStyle(string name) =>
+        _groups.FirstOrDefault(g => g.Name.Trim().Equals(name.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>
+    /// The visible bookmarks in parts: by group (folders in your order, then the ones without a group — empty groups show
+    /// too, so you can drop cards in), by site, by tag, or all together.
+    /// </summary>
+    private void BuildSections(bool withEmptyGroups)
+    {
+        Sections.Clear();
+        var mode = GroupBy;
+        if (mode == "none" || Visible.Count == 0 && !(mode == "folder" && withEmptyGroups && _groups.Count > 0))
+        {
+            var all = new BookmarkSection { Key = "*", Title = "", HasHeader = false, IsGroup = mode == "folder" };
+            foreach (var b in Visible) all.Items.Add(b);
+            if (Visible.Count > 0) Sections.Add(all);
+            return;
+        }
+        switch (mode)
+        {
+            case "site":
+                foreach (var g in Visible.GroupBy(b => b.Domain, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+                    Sections.Add(Section(g.Key, g.Key, "slate", Glyphs.Globe, false, g));
+                break;
+            case "tag":
+                var tagged = Visible.SelectMany(b => b.TagList.Select(t => (Tag: t, B: b))).GroupBy(x => x.Tag, StringComparer.CurrentCultureIgnoreCase)
+                    .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase);
+                foreach (var g in tagged) Sections.Add(Section("#" + g.Key, "#" + g.Key, "teal", Glyphs.Tag, false, g.Select(x => x.B)));
+                var untagged = Visible.Where(b => b.TagList.Count == 0).ToList();
+                if (untagged.Count > 0) Sections.Add(Section("", "No tags", "slate", Glyphs.Tag, false, untagged));
+                break;
+            default:
+                var names = Visible.Select(b => b.Folder.Trim()).Where(x => x.Length > 0);
+                if (withEmptyGroups) names = names.Concat(_groups.Select(g => g.Name.Trim()).Where(x => x.Length > 0));
+                foreach (var name in names.Distinct(StringComparer.CurrentCultureIgnoreCase)
+                             .OrderBy(x => GroupStyle(x)?.Order ?? double.MaxValue).ThenBy(x => x, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    var style = GroupStyle(name);
+                    Sections.Add(Section(name, name, style?.Color ?? "sky", style?.Icon is { Length: > 0 } i ? i : Glyphs.Folder, true,
+                        Visible.Where(b => b.Folder.Trim().Equals(name, StringComparison.CurrentCultureIgnoreCase)), style?.Collapsed ?? false));
+                }
+                var loose = Visible.Where(b => b.Folder.Trim().Length == 0).ToList();
+                if (loose.Count > 0 || (withEmptyGroups && Sections.Count > 0)) Sections.Add(Section("", Sections.Count == 0 ? "Bookmarks" : "Not in a group", "slate", Glyphs.Bookmark, true, loose));
+                if (Sections.Count == 1 && Sections[0].IsUngrouped)
+                {
+                    // nothing grouped yet: no header needed
+                    var only = Sections[0];
+                    Sections.Clear();
+                    var all = new BookmarkSection { Key = "", Title = "", HasHeader = false, IsGroup = true };
+                    foreach (var b in only.Items) all.Items.Add(b);
+                    Sections.Add(all);
+                }
+                break;
+        }
+    }
+
+    private static BookmarkSection Section(string key, string title, string color, string icon, bool isGroup, IEnumerable<Bookmark> items, bool collapsed = false)
+    {
+        var s = new BookmarkSection { Key = key, Title = title, Color = color, Icon = icon, IsGroup = isGroup, HasHeader = true, IsCollapsed = collapsed };
+        foreach (var b in items) s.Items.Add(b);
+        return s;
+    }
+
+    private Task SaveGroupsAsync() => _store.SetSecureAsync(GroupsKey, JsonSerializer.Serialize(_groups));
+
+    private BookmarkGroupStyle EnsureGroup(string name)
+    {
+        if (GroupStyle(name) is { } had) return had;
+        var g = new BookmarkGroupStyle { Name = name.Trim(), Order = _groups.Count == 0 ? 0 : _groups.Max(x => x.Order) + 1, Color = Palettes.Tags[_groups.Count % Palettes.Tags.Count].Key };
+        _groups.Add(g);
+        return g;
+    }
+
+    // ----- groups (1.4.9) -----
+
+    [RelayCommand]
+    private async Task NewGroup()
+    {
+        var dialog = new ViewModels.Dialogs.CategoryDialogViewModel("New group", "A group of links on the page — drag cards into it, or pick it in a bookmark's Group.",
+            "e.g. Poker tools, News, Work", ViewModels.Dialogs.CategoryDialogViewModel.GroupIcons, color: Palettes.Tags[_groups.Count % Palettes.Tags.Count].Key,
+            validate: n => GroupStyle(n) != null || _all.Any(b => b.Folder.Trim().Equals(n.Trim(), StringComparison.CurrentCultureIgnoreCase)) ? "There's a group with that name" : null);
+        if (await _dialogs.ShowAsync(dialog) is not true) return;
+        var g = EnsureGroup(dialog.Name);
+        g.Icon = dialog.Icon;
+        g.Color = dialog.Color;
+        await SaveGroupsAsync();
+        if (GroupBy != "folder") GroupBy = "folder";
+        RefreshSide();
+        Apply();
+    }
+
+    [RelayCommand]
+    private async Task EditGroup(BookmarkSection? section)
+    {
+        if (section is not { IsGroup: true, Key.Length: > 0 }) return;
+        var old = section.Key;
+        var style = GroupStyle(old);
+        var dialog = new ViewModels.Dialogs.CategoryDialogViewModel("Group", "Its name, icon and colour.", "Name", ViewModels.Dialogs.CategoryDialogViewModel.GroupIcons,
+            old, style?.Icon ?? Glyphs.Folder, style?.Color ?? section.Color, deleteText: "Delete the group",
+            validate: n => !n.Equals(old, StringComparison.CurrentCultureIgnoreCase) && (GroupStyle(n) != null || _all.Any(b => b.Folder.Trim().Equals(n, StringComparison.CurrentCultureIgnoreCase))) ? "There's a group with that name" : null);
+        var result = await _dialogs.ShowAsync(dialog);
+        if (result is "delete") { await DeleteGroup(section); return; }
+        if (result is not true) return;
+        var g = EnsureGroup(old);
+        g.Icon = dialog.Icon;
+        g.Color = dialog.Color;
+        if (!dialog.Name.Equals(old, StringComparison.CurrentCulture))
+        {
+            g.Name = dialog.Name.Trim();
+            var changed = _all.Where(b => b.Folder.Trim().Equals(old, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            foreach (var b in changed) b.Folder = g.Name;
+            if (changed.Count > 0) await _store.UpdateRangeAsync(changed);
+        }
+        await SaveGroupsAsync();
+        RefreshSide();
+        Apply();
+    }
+
+    [RelayCommand]
+    private async Task DeleteGroup(BookmarkSection? section)
+    {
+        if (section is not { IsGroup: true, Key.Length: > 0 }) return;
+        var name = section.Key;
+        var inside = _all.Where(b => b.Folder.Trim().Equals(name, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        if (inside.Count > 0 && !await _dialogs.ConfirmAsync($"Delete the group “{name}”?", $"Its {inside.Count} link{(inside.Count == 1 ? "" : "s")} stay — they just won't be in a group.", "Delete the group")) return;
+        foreach (var b in inside) b.Folder = "";
+        if (inside.Count > 0) await _store.UpdateRangeAsync(inside);
+        _groups.RemoveAll(g => g.Name.Trim().Equals(name, StringComparison.CurrentCultureIgnoreCase));
+        await SaveGroupsAsync();
+        if (SelectedFilter.Payload is string open && open.Equals(name, StringComparison.CurrentCultureIgnoreCase)) SelectedFilter = AllFilter;
+        RefreshSide();
+        Apply();
+    }
+
+    [RelayCommand]
+    private async Task ToggleGroupCollapsed(BookmarkSection? section)
+    {
+        if (section == null) return;
+        section.IsCollapsed = !section.IsCollapsed;
+        if (section.IsGroup && section.Key.Length > 0)
+        {
+            EnsureGroup(section.Key).Collapsed = section.IsCollapsed;
+            await SaveGroupsAsync();
+        }
+    }
+
+    [RelayCommand] private Task MoveGroupUp(BookmarkSection? section) => MoveGroupAsync(section, -1);
+    [RelayCommand] private Task MoveGroupDown(BookmarkSection? section) => MoveGroupAsync(section, 1);
+
+    private async Task MoveGroupAsync(BookmarkSection? section, int by)
+    {
+        if (section is not { IsGroup: true, Key.Length: > 0 }) return;
+        var order = Sections.Where(x => x.IsGroup && x.Key.Length > 0).Select(x => x.Key).ToList();
+        int i = order.FindIndex(k => k.Equals(section.Key, StringComparison.CurrentCultureIgnoreCase));
+        int j = i + by;
+        if (i < 0 || j < 0 || j >= order.Count) return;
+        (order[i], order[j]) = (order[j], order[i]);
+        for (int k = 0; k < order.Count; k++) EnsureGroup(order[k]).Order = k;
+        await SaveGroupsAsync();
+        RefreshSide();
+        Apply();
+    }
+
+    /// <summary>Every link of a group in the browser (asks first when there are many).</summary>
+    [RelayCommand]
+    private async Task OpenAll(BookmarkSection? section)
+    {
+        if (section == null || section.Items.Count == 0) return;
+        if (section.Items.Count > 8 && !await _dialogs.ConfirmAsync($"Open {section.Items.Count} links?", "Each opens in your browser.", "Open them")) return;
+        foreach (var b in section.Items.Take(40).ToList()) await Open(b);
+    }
+
+    /// <summary>A new bookmark straight into a group.</summary>
+    [RelayCommand]
+    private async Task AddToGroup(BookmarkSection? section)
+    {
+        var url = await _dialogs.PromptAsync("Add a bookmark", section?.Key is { Length: > 0 } g ? $"Into “{g}”." : null, "", "https://…", "Add");
+        if (!string.IsNullOrWhiteSpace(url)) await AddUrlAsync(url, section?.Key ?? "");
+    }
+
+    /// <summary>Cards dragged: inside a group (a new order) or into another group (a new group for it).</summary>
+    [RelayCommand]
+    private async Task ReorderBookmarks(ReorderEventArgs? args)
+    {
+        if (args?.Item is not Bookmark moved) return;
+        if (args.TargetTag is BookmarkSection target && target.IsGroup && GroupBy == "folder" && target.Key != "*"
+            && !moved.Folder.Trim().Equals(target.Key, StringComparison.CurrentCultureIgnoreCase))
+            moved.Folder = target.Key;
+        // the order as shown, across the groups
+        int i = 0;
+        var shown = Sections.SelectMany(x => x.Items).ToList();
+        foreach (var b in shown) b.SortOrder = i++;
+        var rest = _all.Except(shown).OrderBy(b => b.SortOrder).ThenByDescending(b => b.CreatedAt).ToList();
+        foreach (var b in rest) b.SortOrder = i++;
+        await _store.RunAsync(db =>
+        {
+            foreach (var b in shown.Concat(rest))
+            {
+                db.Attach(b);
+                db.Entry(b).Property(x => x.SortOrder).IsModified = true;
+            }
+            db.SaveChanges();
+        });
+        // the one moved: its group too
+        _dirty.Remove(moved);
+        moved.UpdatedAt = DateTime.Now;
+        await _store.UpdateAsync(moved);
+        foreach (var sct in Sections) sct.RaiseCount();
+        RefreshSide();
+    }
+
+    /// <summary>The card's own look: style, colour, a badge, its picture, what shows on it.</summary>
+    [RelayCommand]
+    private async Task Customize(Bookmark? b)
+    {
+        b ??= Selected;
+        if (b == null) return;
+        var dialog = new ViewModels.Dialogs.BookmarkCardDialogViewModel(b, FolderNames.ToList(), CardStyle);
+        if (await _dialogs.ShowAsync(dialog) is not true) return;
+        dialog.Apply(b);
+        b.EffectiveStyle = b.CardStyle.Length > 0 ? b.CardStyle : CardStyle;
+        _dirty.Add(b);
+        await FlushAsync();
+        if (dialog.RefetchImage && _web.IsAvailable) await FetchPreviewAsync(b);
+        if (dialog.Folder.Trim().Length > 0) EnsureGroup(dialog.Folder.Trim());
+        await SaveGroupsAsync();
+        RefreshSide();
+        Apply();
     }
 
     // ----- commands -----
@@ -218,7 +566,10 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
         {
             Url = url, Title = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : url,
             Folder = folder.Length > 0 ? folder : SelectedFilter.Payload as string ?? "",
-            IsFavorite = SelectedFilter == FavoritesFilter, IsReadLater = SelectedFilter == LaterFilter
+            IsFavorite = SelectedFilter == FavoritesFilter, IsReadLater = SelectedFilter == LaterFilter,
+            // new ones first in their group
+            SortOrder = _all.Count == 0 ? 0 : _all.Min(x => x.SortOrder) - 1,
+            EffectiveStyle = CardStyle
         };
         await _store.AddAsync(b);
         _all.Add(b);
@@ -258,7 +609,8 @@ public sealed partial class BookmarksViewModel : PageViewModel, IDisposable
                 {
                     if (preview.Title.Length > 0) b.Title = preview.Title.Length > 160 ? preview.Title[..160] : preview.Title;
                     if (preview.Description.Length > 0) b.Description = preview.Description.Length > 300 ? preview.Description[..300] + "…" : preview.Description;
-                    if (preview.ImageUrl != null) b.Image = await _web.GetImageAsync(preview.ImageUrl, 480);
+                    // a picture you picked yourself stays
+                    if (preview.ImageUrl != null && !b.CustomImage) b.Image = await _web.GetImageAsync(preview.ImageUrl, 480);
                     if (preview.IconUrl != null) b.Icon = await _web.GetImageAsync(preview.IconUrl, 64);
                 }
             }

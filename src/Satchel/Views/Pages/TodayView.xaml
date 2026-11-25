@@ -21,7 +21,8 @@
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,0,28,28">
+        <!-- centred, at a comfortable width on very wide screens -->
+        <StackPanel Margin="28,0,28,28" MaxWidth="1720">
             <!-- ===== Header ===== -->
             <DockPanel Margin="0,0,0,16">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -65,6 +66,27 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <!-- countdowns coming up (Bucket list & countdowns) -->
+            <ItemsControl ItemsSource="{Binding Upcoming}" Focusable="False" Margin="0,0,0,14" Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVis}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource GhostButton}" Margin="0,0,8,6" Padding="10,4" MinHeight="30" ToolTip="{Binding DateText}"
+                                Command="{Binding DataContext.OpenPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Bucket">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Emoji}" FontFamily="{StaticResource EmojiFont}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding DaysText, StringFormat=' · in {0}'}" Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -87,7 +109,8 @@
                                                 Command="{Binding DataContext.OpenAgendaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                             <DockPanel>
                                                 <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Background="{Binding ColorKey, Converter={StaticResource PaletteBrush}}" Margin="0,0,12,0" />
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Day}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="140" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Day}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="180"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Day}" />
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Text="{Binding Time}" Style="{StaticResource Caption}" />

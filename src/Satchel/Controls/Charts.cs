@@ -150,7 +150,13 @@ public sealed class ColumnChart : ChartBase
             {
                 var label = Text(p.Label, 10.5, MutedBrush);
                 double lx = Math.Clamp(x + bar / 2 - label.Width / 2, 0, w - label.Width);
-                if (i == points.Count - 1 || lx + label.Width < left + slot * (i + every) + (slot - bar) / 2 + bar / 2 - 2)
+                // The next label drawn is the next step's or, nearer the end, the last one's (which is always drawn):
+                // leave room for its left half too.
+                int next = Math.Min(i + every, points.Count - 1);
+                double nextLeft = next == points.Count - 1
+                    ? left + slot * next + slot / 2 - Text(points[next].Label, 10.5, MutedBrush).Width / 2 - 12
+                    : left + slot * next + (slot - bar) / 2 + bar / 2 - 2;
+                if (i == points.Count - 1 || lx + label.Width < nextLeft)
                     dc.DrawText(label, new Point(lx, h - bottom + 5));
             }
         }
@@ -207,9 +213,20 @@ public sealed class LineChart : ChartBase
     /// <summary>Fixed y range (e.g. 1–5 for mood). 0 = automatic from 0.</summary>
     public double MinValue { get; set; }
     public double MaxValue { get; set; }
-    public string Unit { get; set; } = "";
+
+    /// <summary>Shown after values in the tooltip ("kg", "lb"…); can be bound.</summary>
+    public static readonly DependencyProperty UnitProperty = DependencyProperty.Register(nameof(Unit), typeof(string), typeof(LineChart),
+        new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
+    public string Unit { get => (string)GetValue(UnitProperty); set => SetValue(UnitProperty, value); }
     /// <summary>Skip points with this value (no data). NaN = none.</summary>
     public double Missing { get; set; } = double.NaN;
+    /// <summary>The y range follows the data (a weight around 80 isn't drawn from 0).</summary>
+    public bool AutoRange { get; set; }
+
+    /// <summary>A dashed line at this value (a goal); NaN = none.</summary>
+    public static readonly DependencyProperty GoalValueProperty = DependencyProperty.Register(nameof(GoalValue), typeof(double), typeof(LineChart),
+        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+    public double GoalValue { get => (double)GetValue(GoalValueProperty); set => SetValue(GoalValueProperty, value); }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -220,6 +237,26 @@ public sealed class LineChart : ChartBase
         const double left = 34, bottom = 22, top = 16;
         double plotW = w - left - 10, plotH = h - bottom - top;
         double min = MinValue, max = MaxValue > MinValue ? MaxValue : NiceMax(points.Max(p => p.Value));
+        if (AutoRange)
+        {
+            var values = points.Where(p => double.IsNaN(Missing) || p.Value != Missing).Select(p => p.Value).ToList();
+            if (!double.IsNaN(GoalValue)) values.Add(GoalValue);
+            if (values.Count > 0)
+            {
+                double lo = values.Min(), hi = values.Max();
+                double pad = Math.Max((hi - lo) * 0.15, Math.Max(1, Math.Abs(hi) * 0.02));
+                // Three round ticks (min, min + step, min + 2 steps) with the data inside: 75 · 80 · 85, not 77.5 · 81.3 · 85.
+                double step = NiceMax((hi - lo + 2 * pad) / 2);
+                for (int i = 0; i < 12; i++)
+                {
+                    min = Math.Floor((lo - pad) / step) * step;
+                    if (min + 2 * step >= hi + pad * 0.5) break;
+                    step = NiceMax(step * 1.01);
+                }
+                max = min + 2 * step;
+            }
+        }
+        if (max <= min) max = min + 1;
         var grid = new Pen(GridBrush, 1);
         for (int i = 0; i <= 2; i++)
         {
@@ -251,6 +288,14 @@ public sealed class LineChart : ChartBase
             var end = At(valid[^1]);
             dc.DrawEllipse(accent, new Pen(SurfaceBrush, 2), end, 4.5, 4.5);
         }
+        if (!double.IsNaN(GoalValue) && GoalValue >= min && GoalValue <= max)
+        {
+            double gy = Math.Round(top + plotH - plotH * (GoalValue - min) / (max - min)) + 0.5;
+            var dash = new Pen(MutedBrush, 1.2) { DashStyle = new DashStyle([4, 4], 0) };
+            dc.DrawLine(dash, new Point(left, gy), new Point(w - 4, gy));
+            var goal = Text("goal", 10, MutedBrush);
+            dc.DrawText(goal, new Point(w - 6 - goal.Width, gy - goal.Height - 1));
+        }
         int every = Math.Max(1, (int)Math.Ceiling(points.Count / Math.Max(1, plotW / 54)));
         for (int i = 0; i < points.Count; i += every)
         {
@@ -280,7 +325,9 @@ public sealed class DonutChart : ChartBase
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
     public string CenterText { get => (string)GetValue(CenterTextProperty); set => SetValue(CenterTextProperty, value); }
 
-    public string CenterCaption { get; set; } = "";
+    public static readonly DependencyProperty CenterCaptionProperty = DependencyProperty.Register(nameof(CenterCaption), typeof(string), typeof(DonutChart),
+        new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
+    public string CenterCaption { get => (string)GetValue(CenterCaptionProperty); set => SetValue(CenterCaptionProperty, value); }
 
     protected override void OnRender(DrawingContext dc)
     {

@@ -195,7 +195,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Style="{StaticResource SidePanel}" Width="220">
+        <c:SidePane Key="Settings" PaneWidth="220">
             <StackPanel>
                 <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="10,4,0,16" />
                 <RadioButton Style="{StaticResource SideItem}" GroupName="settingsNav" Content="Appearance" b:Ui.Icon="{x:Static core:Glyphs.Palette}"
@@ -219,10 +219,16 @@
                 <RadioButton Style="{StaticResource SideItem}" GroupName="settingsNav" Content="About" b:Ui.Icon="{x:Static core:Glyphs.Info}"
                              IsChecked="{Binding ActiveSection, Converter={StaticResource Equals}, ConverterParameter=About}" />
             </StackPanel>
-        </Border>
+        </c:SidePane>
 
         <ScrollViewer x:Name="Scroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="28,4,28,40" MaxWidth="900" HorizontalAlignment="Left">
+            <!-- One section at a time: every section card is the same width (up to 900), left-aligned. -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="956" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+            <StackPanel Margin="28,4,28,40">
 
                 <!-- ===== Appearance ===== -->
                 <Border x:Name="Appearance" Style="{StaticResource SectionCard}">
@@ -317,6 +323,14 @@
                                 <TextBlock Text="Icons only — more room for your content." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.AutoCompactSidebar}" />
+                            <StackPanel>
+                                <TextBlock Text="Compact sidebar on narrow windows" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="When the window gets narrow (a small laptop, a window beside another), the sidebar shows icons only. It comes back when there's room again."
+                                           Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
                     </StackPanel>
                 </Border>
 
@@ -388,6 +402,23 @@
                                 <TextBlock Text="Reminders appear while Satchel is open and unlocked." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <ComboBox DockPanel.Dock="Right" Width="170" ItemsSource="{x:Static vm:SettingsViewModel.ExpiryChoices}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                      SelectedValue="{Binding S.ExpiryRemindDays}" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="Things that expire" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Files in the File vault, and cards or tokens in the Vault, with an expiry date: a reminder before, a week before and on the day." Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.EpisodeAlerts}" />
+                            <StackPanel>
+                                <TextBlock Text="New episodes" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="A reminder on the day a new episode of a show you're watching airs (TVmaze's episode lists are updated once a day)." Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource RowDesc}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Text="Which tabs' dates the Calendar and Today show (bills, loans, episodes, expiring files, your history…) is chosen on the Calendar, under “From your tabs”." />
                     </StackPanel>
                 </Border>
 
@@ -404,7 +435,11 @@
                             </StackPanel>
                         </DockPanel>
                         <Border Background="{DynamicResource InputBrush}" CornerRadius="{DynamicResource RadiusSmall}" Padding="12,4" Margin="0,16,0,18">
-                            <ContentControl Content="{Binding PrivacyKey}" ContentTemplate="{StaticResource KeyRowTemplate}" Focusable="False" />
+                            <StackPanel>
+                                <ContentControl Content="{Binding PrivacyKey}" ContentTemplate="{StaticResource KeyRowTemplate}" Focusable="False" />
+                                <!-- 1.5.9 -->
+                                <ContentControl Content="{Binding SidePaneKey}" ContentTemplate="{StaticResource KeyRowTemplate}" Focusable="False" />
+                            </StackPanel>
                         </Border>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -479,6 +514,15 @@
                             </StackPanel>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
+                            <Button DockPanel.Dock="Right" Content="Built-in groups" b:Ui.Icon="{x:Static core:Glyphs.Undo}" Command="{Binding ResetSidebarGroupsCommand}"
+                                    ToolTip="Put every tab back in its built-in group" />
+                            <StackPanel>
+                                <TextBlock Text="Your own groups" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Right-click a tab in the sidebar → Move to group (or a new group). Right-click a group's name to rename it, move it up or down, or remove it. Ctrl+` collapses or expands the sidebar."
+                                           Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.OnlineFeatures}" />
                             <StackPanel>
                                 <TextBlock Text="Online features" Style="{StaticResource RowTitle}" />
@@ -491,7 +535,8 @@
                                       SelectedValue="{Binding S.VideoCheckMinutes}" />
                             <StackPanel>
                                 <TextBlock Text="Check followed channels" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="While Satchel is open and unlocked." Style="{StaticResource RowDesc}" />
+                                <TextBlock Text="On demand: when you open Videos (at most every half hour) or press F5 — nothing runs in the background. Or every so often while Satchel is open and unlocked."
+                                           Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
@@ -504,6 +549,71 @@
                                 <TextBlock Text="Play videos inside Satchel" Style="{StaticResource RowTitle}" />
                                 <TextBlock Text="Uses Microsoft Edge WebView2 (built into Windows 11). Its cache is kept in the Data folder on the drive." Style="{StaticResource RowDesc}"
                                            TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.VideoMiniOnLeave}" />
+                            <StackPanel>
+                                <TextBlock Text="Keep playing in a mini player" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="When you leave the Videos tab while a video plays, it moves to a small window that stays on screen — even over other apps. Press I in the player to do it yourself."
+                                           Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.VideoMiniOnTop}" />
+                            <StackPanel>
+                                <TextBlock Text="Mini player stays on top" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Above other windows, so it's visible while you work in another app. The pin in the mini player switches it too." Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.VideoConfirmDeletes}" />
+                            <StackPanel>
+                                <TextBlock Text="Videos: ask before deleting" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Off: videos, downloads, channels, groups, playlists and tabs are deleted without a window asking first. Each has an Undo for a few seconds — a downloaded file comes back too." Style="{StaticResource RowDesc}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.MusicConfirmDeletes}" />
+                            <StackPanel>
+                                <TextBlock Text="Music: ask before deleting" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Off: songs, playlists and tags are deleted without a window asking first. Each has an Undo for a few seconds." Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.MusicOnTop}" />
+                            <StackPanel>
+                                <TextBlock Text="Music: the detached player stays on top" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="The music player can leave the top bar for a window of its own (the ↗ in it). Its pin switches this too." Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <ComboBox DockPanel.Dock="Right" Width="240" ItemsSource="{x:Static svc:MusicWindowService.Looks}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding S.MusicLook}" />
+                            <StackPanel>
+                                <TextBlock Text="Music: the detached player's look" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="The player; a slim bar with only the main buttons and the volume; or a pocket player with a click wheel. V changes it in the window." Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.MusicShowPlayed}" />
+                            <StackPanel>
+                                <TextBlock Text="Music: keep the songs before in the player's list" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="The player's list shows the whole queue and follows the song. Off: only what's up next. The clock above the list switches it too." Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.MusicPictures}" />
+                            <StackPanel>
+                                <TextBlock Text="Music: pictures on the Music page" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="The songs' pictures in the lists and in the playing song's card. The picture button beside rows and tiles switches it too." Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.MusicPlayerPictures}" />
+                            <StackPanel>
+                                <TextBlock Text="Music: pictures in the player" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="In the top bar, its panel, the player's own window, the dashboard and the board. Pictures in the player's settings switches it too." Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
                             </StackPanel>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
@@ -525,6 +635,26 @@
                         <DockPanel Style="{StaticResource Row}">
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.FeedNotify}" />
                             <TextBlock Text="Notify me about new posts and episodes" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <ComboBox DockPanel.Dock="Right" Width="240" ItemsSource="{x:Static vm:SettingsViewModel.MailIntervals}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                      SelectedValue="{Binding S.MailCheckMinutes}" />
+                            <StackPanel>
+                                <TextBlock Text="Check mail" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Gmail accounts in the Mail tab. On demand: when you open Mail (at most every two minutes) or press F5 — nothing runs in the background. Or every so often while Satchel is open and unlocked. Only what changed is fetched."
+                                           Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.MailNotify}" />
+                            <TextBlock Text="Notify me about new mail" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.MailLoadImages}" />
+                            <StackPanel>
+                                <TextBlock Text="Show pictures in mail straight away" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Off: pictures from the internet wait until you click “Show pictures” — they can tell the sender you opened the message." Style="{StaticResource RowDesc}" TextWrapping="Wrap" />
+                            </StackPanel>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
                             <Button DockPanel.Dock="Right" Content="Clear player data" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding ClearPlayerDataCommand}" />
@@ -622,6 +752,38 @@
                                 <TextBlock Text="Showing private items then needs your password, even while Satchel is unlocked." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
+
+                        <Border Style="{StaticResource Divider}" Margin="0,14,0,6" />
+                        <DockPanel Margin="0,10,0,4">
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding PrivateTabsSummary}" />
+                            <TextBlock Text="Private tabs" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource RowDesc}" Margin="0,0,0,12" TextTrimming="None"
+                                   Text="A private tab leaves the sidebar while private items are hidden — and so does everything in it: it's left out of search, the dashboard, Today and Insights, and its keys do nothing. Right-click a tab in the sidebar for the same switch." />
+                        <ItemsControl ItemsSource="{Binding PrivateTabToggles}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:PrivateTabToggle}">
+                                    <ToggleButton x:Name="chip" Style="{StaticResource Chip}" b:Ui.Icon="{Binding Glyph}" IsChecked="{Binding IsPrivate}" Margin="0,0,8,8"
+                                                  MinHeight="32" Padding="12,0" ToolTip="{Binding Tooltip}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="mark" Text="{x:Static core:Glyphs.Lock}" FontFamily="{StaticResource IconFont}" FontSize="10.5" Margin="7,1,0,0"
+                                                       VerticalAlignment="Center" Visibility="Collapsed" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsPrivate}" Value="True">
+                                            <Setter TargetName="mark" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
 
@@ -636,6 +798,8 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource RowTitle}"><Run Text="satchel.db" /><Run Text="  ·  " /><Run Text="{Binding DatabaseSize, Mode=OneWay}" /></TextBlock>
                                     <TextBlock Text="{Binding DataFolder}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DatabaseFile}" />
+                                    <!-- 1.5.13: data folders as profiles -->
+                                    <TextBlock Text="{Binding DataFolderNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextFaintBrush}" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -757,7 +921,7 @@
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.CheckUpdatesOnStart}" />
                             <StackPanel>
                                 <TextBlock Text="Check for updates automatically" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="Once a day, after you unlock, Satchel asks GitHub whether there's a newer version and tells you. It never installs anything without asking."
+                                <TextBlock Text="Each time you open Satchel (and once a day while it stays open), it asks GitHub whether there's a newer version — one shows on the dashboard's greeting. It never installs anything without asking."
                                            Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
@@ -844,6 +1008,7 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>

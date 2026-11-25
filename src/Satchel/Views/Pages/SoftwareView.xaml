@@ -1,0 +1,981 @@
+<UserControl x:Class="Satchel.Views.Pages.SoftwareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <!-- Software (1.5.10): programs, libraries and scripts on your computers, and what each is for.
+         1.5.11: tiles with icons and pictures of your own, lists of what a task needs, licence tags, download links. -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="FilterItem" DataType="{x:Type vm:SideFilter}">
+            <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.IconBrush="{Binding IconBrush}" b:Ui.Badge="{Binding Badge}" GroupName="softf"
+                         IsChecked="{Binding IsSelected, Mode=OneWay}"
+                         Command="{Binding DataContext.SelectFilterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+        </DataTemplate>
+
+        <!-- a list in the side panel: right-click to change it -->
+        <ContextMenu x:Key="ListMenu" x:Shared="False">
+            <MenuItem Header="What's on it…" Icon="{x:Static core:Glyphs.Checklist}"
+                      Command="{Binding PlacementTarget.Tag.EditListItemsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Payload}" />
+            <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Edit}"
+                      Command="{Binding PlacementTarget.Tag.EditListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Payload}" />
+            <MenuItem Header="Make a copy" Icon="{x:Static core:Glyphs.Copy}"
+                      Command="{Binding PlacementTarget.Tag.DuplicateListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Payload}" />
+            <MenuItem Header="{Binding Payload.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Payload}" />
+            <Separator />
+            <MenuItem Header="Delete list" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeleteListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Payload}" />
+        </ContextMenu>
+
+        <DataTemplate x:Key="ListFilterItem" DataType="{x:Type vm:SideFilter}">
+            <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.IconBrush="{Binding IconBrush}" b:Ui.Badge="{Binding Badge}" GroupName="softf"
+                         IsChecked="{Binding IsSelected, Mode=OneWay}" ContextMenu="{StaticResource ListMenu}"
+                         Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                         Command="{Binding DataContext.SelectFilterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+        </DataTemplate>
+
+        <!-- a category of your own in the side panel (1.5.12): right-click to change it or delete it -->
+        <ContextMenu x:Key="CategoryMenu" x:Shared="False">
+            <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Edit}"
+                      Command="{Binding PlacementTarget.Tag.EditCategoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Payload}" />
+            <Separator />
+            <MenuItem Header="Delete category" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeleteCategoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Payload}" />
+        </ContextMenu>
+
+        <DataTemplate x:Key="CategoryFilterItem" DataType="{x:Type vm:SideFilter}">
+            <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.IconBrush="{Binding IconBrush}" b:Ui.Badge="{Binding Badge}" GroupName="softf"
+                         IsChecked="{Binding IsSelected, Mode=OneWay}" ContextMenu="{StaticResource CategoryMenu}" ToolTip="Right-click to rename, recolour or delete it"
+                         Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                         Command="{Binding DataContext.SelectFilterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+        </DataTemplate>
+
+        <!-- a place an entry is for, as a small tag in the place's colour (1.5.12) -->
+        <DataTemplate x:Key="PlaceTag" DataType="{x:Type m:SoftwarePlaceTag}">
+            <Border Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" CornerRadius="9" Padding="6,1,7,1" Margin="4,0,0,0"
+                    VerticalAlignment="Center" ToolTip="{Binding Tip}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="9.5" Margin="0,0,4,0" VerticalAlignment="Center"
+                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                    <TextBlock Text="{Binding Name}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <ContextMenu x:Key="ItemMenu" x:Shared="False">
+            <MenuItem Header="Run" Icon="{x:Static core:Glyphs.Play}" Visibility="{Binding IsScript, Converter={StaticResource BoolToVis}}"
+                      Command="{Binding PlacementTarget.Tag.RunCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Install" Icon="{x:Static core:Glyphs.Download}" Visibility="{Binding IsScript, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                      Command="{Binding PlacementTarget.Tag.InstallCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Put on a list…" Icon="{x:Static core:Glyphs.Checklist}"
+                      Command="{Binding PlacementTarget.Tag.AddToListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Take off this list" Icon="{x:Static core:Glyphs.Remove}"
+                      Visibility="{Binding PlacementTarget.Tag.IsListOpen, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}}"
+                      Command="{Binding PlacementTarget.Tag.RemoveFromListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Icon…" Icon="{x:Static core:Glyphs.Picture}"
+                      Command="{Binding PlacementTarget.Tag.ChangeIconCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.Copy}"
+                      Command="{Binding PlacementTarget.Tag.DuplicateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="PlaceMenu" x:Shared="False">
+            <MenuItem Header="This computer is here" Icon="{x:Static core:Glyphs.Laptop}" Visibility="{Binding IsComputers, Converter={StaticResource BoolToVis}}"
+                      Command="{Binding PlacementTarget.Tag.SetThisPlaceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Edit}"
+                      Command="{Binding PlacementTarget.Tag.EditPlaceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <!-- 1.5.14: a place that is a drive (a flash drive), found on any computer whatever its letter -->
+            <MenuItem Header="{Binding IsDrive, Converter={StaticResource BoolToString}, ConverterParameter='Which drive it is…|A USB / removable drive…'}" Icon="{x:Static core:Glyphs.Usb}"
+                      Command="{Binding PlacementTarget.Tag.MakeDriveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Its drive letter on this computer…" Icon="{x:Static core:Glyphs.Laptop}" Visibility="{Binding IsDrive, Converter={StaticResource BoolToVis}}"
+                      Command="{Binding PlacementTarget.Tag.SetDriveLetterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- the state of an entry at this place, as a small pill -->
+        <Style x:Key="StatePill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource SegmentBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HereState}" Value="{x:Static m:SoftwareState.Installed}">
+                    <Setter Property="Background" Value="{DynamicResource SuccessSubtleBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HereState}" Value="{x:Static m:SoftwareState.Missing}">
+                    <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="StateText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HereState}" Value="{x:Static m:SoftwareState.Installed}">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HereState}" Value="{x:Static m:SoftwareState.Missing}">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- free, open source, paid… as a small tag in its colour (1.5.11) -->
+        <DataTemplate x:Key="LicenseTag" DataType="{x:Type m:SoftwareItem}">
+            <Border Background="{Binding LicenseColor, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" CornerRadius="9" Padding="7,1" VerticalAlignment="Center"
+                    ToolTip="{Binding LicenseHint}">
+                <TextBlock Text="{Binding LicenseName}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding LicenseColor, Converter={StaticResource PaletteBrush}}" />
+            </Border>
+        </DataTemplate>
+
+        <!-- a small chip for another entry (what it needs, what needs it) -->
+        <DataTemplate x:Key="UseChip" DataType="{x:Type m:SoftwareItem}">
+            <Border Background="{DynamicResource SegmentBrush}" CornerRadius="12" Padding="4,2,4,2" Margin="0,0,6,6">
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource RowButton}" Padding="4,1" ToolTip="{Binding HereText}"
+                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SoftwareIcon}" Width="16" Height="16" Margin="0,0,6,0" Focusable="False" IsTabStop="False"
+                                            VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource StatePill}" Margin="8,0,0,0" Padding="6,0">
+                                <TextBlock Text="{Binding HereText}" Style="{StaticResource StateText}" FontSize="10.5" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- ===== an entry as a row ===== -->
+        <DataTemplate x:Key="ItemRow" DataType="{x:Type m:SoftwareItem}">
+            <!-- 1.5.14: its notes when the mouse rests on it (none: no tooltip) -->
+            <Button x:Name="row" Style="{StaticResource RowButton}" Padding="10,8" Margin="0,0,0,2" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource ItemMenu}"
+                    ToolTip="{Binding NotesTip}" ToolTipService.ShowDuration="60000" ToolTipService.InitialShowDelay="500"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource SoftwareIcon}" Width="34" Height="34" Focusable="False" IsTabStop="False"
+                                    Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <!-- right: run (scripts), the place states (Must have), the state here, its licence -->
+                    <Button x:Name="run" DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Play}" Margin="8,0,0,0"
+                            ToolTip="Run" Visibility="Collapsed" VerticalAlignment="Center"
+                            Command="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <c:Spinner x:Name="running" DockPanel.Dock="Right" Width="14" Height="14" Margin="10,0,4,0" Visibility="Collapsed" VerticalAlignment="Center" ToolTip="Running…" />
+                    <Border DockPanel.Dock="Right" Style="{StaticResource StatePill}" Margin="10,0,0,0">
+                        <TextBlock Text="{Binding HereText}" Style="{StaticResource StateText}" />
+                    </Border>
+                    <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding PlaceStates}" Focusable="False" VerticalAlignment="Center" Margin="10,0,0,0"
+                                  Visibility="{Binding DataContext.ShowPlaceStates, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:SoftwarePlaceState}">
+                                <Border Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" CornerRadius="10" Padding="7,1" Margin="4,0,0,0"
+                                        ToolTip="{Binding Tip}">
+                                    <TextBlock FontSize="11"><Run Text="{Binding Place, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text=" " /><Run Text="{Binding Glyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" FontSize="9.5" Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" /></TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ContentControl x:Name="license" DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource LicenseTag}" Margin="10,0,0,0" Focusable="False" IsTabStop="False"
+                                    Visibility="Collapsed" />
+                    <!-- 1.5.12: the places it's for (none: every place) -->
+                    <ItemsControl x:Name="places" DockPanel.Dock="Right" ItemsSource="{Binding PlaceTags}" ItemTemplate="{StaticResource PlaceTag}" Focusable="False" Margin="6,0,0,0"
+                                  VerticalAlignment="Center" Visibility="Collapsed">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock x:Name="star" DockPanel.Dock="Right" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="10,0,0,0"
+                               Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" ToolTip="Must have" Visibility="Collapsed" />
+                    <TextBlock x:Name="missing" DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Warning}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="10,0,0,0"
+                               Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" ToolTip="{Binding HerePath}" Visibility="Collapsed" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsScript}" Value="True">
+                    <Setter TargetName="run" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                    <Setter TargetName="run" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="running" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding MustHave}" Value="True">
+                    <Setter TargetName="star" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPathMissing}" Value="True">
+                    <Setter TargetName="missing" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasLicense}" Value="True">
+                    <Setter TargetName="license" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasPlaceTags}" Value="True">
+                    <Setter TargetName="places" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <!-- Must have shows every place's tick instead -->
+                <DataTrigger Binding="{Binding DataContext.ShowPlaceStates, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter TargetName="places" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- ===== an entry as a tile (1.5.11): its icon big, to know it at a glance ===== -->
+        <DataTemplate x:Key="ItemTile" DataType="{x:Type m:SoftwareItem}">
+            <Grid Width="{Binding DataContext.TileWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="0,0,8,8">
+                <Button x:Name="tile" Style="{StaticResource RowButton}" Padding="6,12,6,10" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" VerticalAlignment="Stretch"
+                        ContextMenu="{StaticResource ItemMenu}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        ToolTip="{Binding TileTip}" ToolTipService.ShowDuration="60000" ToolTipService.InitialShowDelay="500"
+                        Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <StackPanel>
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SoftwareIcon}" HorizontalAlignment="Center" Focusable="False" IsTabStop="False"
+                                        Width="{Binding DataContext.TileIconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Height="{Binding DataContext.TileIconSize, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12.5" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"
+                                   Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding HereText}" Style="{StaticResource StateText}" FontSize="10.5" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                        <!-- 1.5.12: the places it's for -->
+                        <ItemsControl x:Name="places" ItemsSource="{Binding PlaceTags}" ItemTemplate="{StaticResource PlaceTag}" Focusable="False" HorizontalAlignment="Center"
+                                      Margin="-4,5,0,0" Visibility="{Binding HasPlaceTags, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel HorizontalAlignment="Center" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <ContentControl x:Name="license" Content="{Binding}" ContentTemplate="{StaticResource LicenseTag}" HorizontalAlignment="Center" Margin="0,5,0,0" Focusable="False"
+                                        IsTabStop="False" Visibility="Collapsed" />
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="star" Text="{x:Static core:Glyphs.StarFilled}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource WarningBrush}"
+                           HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,8,0,0" ToolTip="Must have" Visibility="Collapsed" IsHitTestVisible="False" />
+                <TextBlock x:Name="missing" Text="{x:Static core:Glyphs.Warning}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource WarningBrush}"
+                           HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,24,0,0" ToolTip="{Binding HerePath}" Visibility="Collapsed" />
+                <Button x:Name="run" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Play}" ToolTip="Run" Visibility="Collapsed"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
+                        Command="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <c:Spinner x:Name="running" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0" Visibility="Collapsed" ToolTip="Running…" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsScript}" Value="True">
+                    <Setter TargetName="run" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                    <Setter TargetName="run" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="running" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding MustHave}" Value="True">
+                    <Setter TargetName="star" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPathMissing}" Value="True">
+                    <Setter TargetName="missing" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasLicense}" Value="True">
+                    <Setter TargetName="license" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <!-- the open one -->
+                <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                    <Setter TargetName="tile" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel ===== -->
+        <c:SidePane Key="Software">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="6,4,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="New" b:Ui.Icon="{x:Static core:Glyphs.Add}" b:Ui.MenuOnClick="True"
+                            ToolTip="A program, a library, a script — or a list (Ctrl+N)" MinHeight="32">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Program" Icon="{x:Static core:Glyphs.AppIcon}" Command="{Binding NewCommand}" CommandParameter="Program" />
+                                <MenuItem Header="Library" Icon="{x:Static core:Glyphs.Puzzle}" Command="{Binding NewCommand}" CommandParameter="Library" />
+                                <MenuItem Header="Script" Icon="{x:Static core:Glyphs.Terminal}" Command="{Binding NewCommand}" CommandParameter="Script" />
+                                <Separator />
+                                <MenuItem Header="List of what a task needs…" Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding NewListCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <TextBlock Text="Software" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <!-- which place this computer is -->
+                <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,10" Margin="0,0,4,8">
+                    <StackPanel>
+                        <DockPanel Visibility="{Binding HasThisPlace, Converter={StaticResource BoolToVis}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" Command="{Binding ChangePlaceCommand}" VerticalAlignment="Center" Margin="6,0,0,0"
+                                    ToolTip="This computer is at another place" />
+                            <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Center"
+                                    Background="{Binding ThisPlace.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                                <TextBlock Text="{Binding ThisPlace.Icon}" FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{Binding ThisPlace.Color, Converter={StaticResource PaletteBrush}}" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"><Run Text="At " /><Run Text="{Binding ThisPlace.Name, Mode=OneWay}" /></TextBlock>
+                                <TextBlock Text="{Binding ThisComputer}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="This computer's name — how Satchel knows the place" />
+                            </StackPanel>
+                        </DockPanel>
+                        <StackPanel Visibility="{Binding NeedsPlace, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding ThisPlaceText}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="12.5" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,8"
+                                       Text="Then Satchel knows what's installed here, and where your scripts are — each place keeps its own." />
+                            <!-- 1.5.14: a computer is at a place of computers, never at a drive -->
+                            <ItemsControl ItemsSource="{Binding ComputerPlaces}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:SoftwarePlace}">
+                                        <Button Style="{StaticResource SubtleAccentButton}" Content="{Binding Name}" b:Ui.Icon="{Binding Icon}" MinHeight="30" Margin="0,0,6,6" Padding="10,0"
+                                                Command="{Binding DataContext.SetThisPlaceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource LinkButton}" Content="A new place…" HorizontalAlignment="Left" Command="{Binding AddPlaceCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,4,0">
+                    <Button Content="Scan this PC" b:Ui.Icon="{x:Static core:Glyphs.Search}" Command="{Binding ScanCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,6"
+                            ToolTip="What Windows lists as installed here — pick what to keep track of (nothing is changed)" />
+                    <Grid>
+                        <Button Content="Check everything here" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding CheckAllCommand}" HorizontalAlignment="Stretch"
+                                ToolTip="Look again at what's installed at this place: Windows' list, the check commands, the files"
+                                Visibility="{Binding IsChecking, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <DockPanel Visibility="{Binding IsChecking, Converter={StaticResource BoolToVis}}" MinHeight="36">
+                            <c:Spinner DockPanel.Dock="Left" Width="14" Height="14" Margin="10,0,8,0" />
+                            <TextBlock Text="{Binding CheckProgress}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Grid>
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding KindFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
+                        <TextBlock Text="Setting up a computer" Style="{StaticResource SectionLabel}" />
+                        <ItemsControl ItemsSource="{Binding SetupFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
+                        <!-- 1.5.11: lists of what a task needs -->
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding NewListCommand}"
+                                    ToolTip="A list of what a task needs" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                            <TextBlock Text="Lists" Style="{StaticResource SectionLabel}" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding ListFilters}" ItemTemplate="{StaticResource ListFilterItem}" Focusable="False" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="10,0,8,4" Visibility="{Binding HasLists, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                   Text="What a task needs — “Edit a video”, “A new PC” — at hand when you do it again, with what's missing here." />
+                        <!-- 1.5.12: categories of your own: + makes one, right-click changes or deletes one -->
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding NewCategoryCommand}"
+                                    ToolTip="A new category" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                            <TextBlock Text="Categories" Style="{StaticResource SectionLabel}" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding CategoryFilters}" ItemTemplate="{StaticResource CategoryFilterItem}" Focusable="False" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="10,0,8,4" Visibility="{Binding HasCategories, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                   Text="Groups of your own — Development, Backups, Work tools. + makes one; right-click one to rename or delete it." />
+                        <TextBlock Text="Licence" Style="{StaticResource SectionLabel}" Visibility="{Binding LicenseFilters.Count, Converter={StaticResource HasValueToVis}}" />
+                        <ItemsControl ItemsSource="{Binding LicenseFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding AddPlaceCommand}"
+                                    ToolTip="A new place" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                            <TextBlock Text="Places" Style="{StaticResource SectionLabel}" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Places}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type m:SoftwarePlace}">
+                                    <Button Style="{StaticResource RowButton}" Padding="10,7" HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource PlaceMenu}"
+                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Click: name, icon and colour · right-click: this computer is here, a USB / removable drive…"
+                                            Command="{Binding DataContext.EditPlaceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="13" Width="20" Margin="0,0,10,0"
+                                                       Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" VerticalAlignment="Center" />
+                                            <!-- how many computers are there — or (1.5.14) the drive's letter here -->
+                                            <TextBlock x:Name="side" DockPanel.Dock="Right" Text="{Binding SideText}" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                                       ToolTip="{Binding Computers}" Visibility="{Binding SideText, Converter={StaticResource HasValueToVis}}" />
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsDrive}" Value="True">
+                                            <Setter TargetName="side" Property="ToolTip" Value="Where the drive is on this computer — right-click to set its letter here" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== The list ===== -->
+        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="240">
+                <StackPanel>
+                    <TextBlock Text="{Binding ListTitle}" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ListCaption}" Style="{StaticResource Caption}" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <!-- rows or tiles (1.5.11) -->
+                    <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,6" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" IsChecked="{Binding IsIconView, Mode=OneWay, Converter={StaticResource Not}}" Command="{Binding SetLayoutCommand}"
+                                         CommandParameter="list" ToolTip="Rows" Padding="10,0" MinHeight="30">
+                                <TextBlock Text="{x:Static core:Glyphs.List}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" />
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource Segment}" IsChecked="{Binding IsIconView, Mode=OneWay}" Command="{Binding SetLayoutCommand}" CommandParameter="icons"
+                                         ToolTip="Tiles, with their icons" Padding="10,0" MinHeight="30">
+                                <TextBlock Text="{x:Static core:Glyphs.Grid}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" />
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Width="260" MinHeight="34"
+                             b:Ui.Placeholder="Search names, what they're for, notes" b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,10,6" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="What's on it…" b:Ui.Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding EditListItemsCommand}" Margin="0,0,8,6"
+                            Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" ToolTip="Tick what the task needs" />
+                    <Button Style="{StaticResource SubtleAccentButton}" b:Ui.Icon="{x:Static core:Glyphs.Download}" Command="{Binding InstallMissingCommand}" Margin="0,0,8,6"
+                            Content="{Binding InstallMissingText}" Visibility="{Binding CanInstallMissing, Converter={StaticResource BoolToVis}}"
+                            ToolTip="Install what isn't here, one after the other in one window" />
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More" Margin="0,0,0,6">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Check what's on this list" Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding CheckListCommand}"
+                                          Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Export this list as Markdown…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportListCommand}"
+                                          Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Name, icon and colour…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditListCommand}"
+                                          Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Make a copy of the list" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding DuplicateListCommand}"
+                                          Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Delete the list" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeleteListCommand}"
+                                          Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                                <Separator Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                                <!-- 1.5.12: an open category -->
+                                <MenuItem Header="The category's name, icon and colour…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditCategoryCommand}"
+                                          Visibility="{Binding IsCategoryOpen, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Delete the category" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeleteCategoryCommand}"
+                                          Visibility="{Binding IsCategoryOpen, Converter={StaticResource BoolToVis}}" />
+                                <Separator Visibility="{Binding IsCategoryOpen, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="A list of what's shown…" Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding NewListFromShownCommand}"
+                                          Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                <MenuItem Header="In groups by place" IsCheckable="False" IsChecked="{Binding IsGroupedByPlace, Mode=OneWay}" Command="{Binding ToggleGroupByPlaceCommand}"
+                                          ToolTip="Home's, Work's, those for a few places, those for every place — else by category"
+                                          Visibility="{Binding ShowPlaceChips, Converter={StaticResource BoolToVis}}" />
+                                <MenuItem Header="Tile size" Icon="{x:Static core:Glyphs.Tiles}" Visibility="{Binding IsIconView, Converter={StaticResource BoolToVis}}">
+                                    <MenuItem Header="Small" IsCheckable="False" IsChecked="{Binding IsSmallTiles, Mode=OneWay}" Command="{Binding SetTileSizeCommand}" CommandParameter="small" />
+                                    <MenuItem Header="Medium" IsCheckable="False" IsChecked="{Binding IsMediumTiles, Mode=OneWay}" Command="{Binding SetTileSizeCommand}" CommandParameter="medium" />
+                                    <MenuItem Header="Large" IsCheckable="False" IsChecked="{Binding IsLargeTiles, Mode=OneWay}" Command="{Binding SetTileSizeCommand}" CommandParameter="large" />
+                                </MenuItem>
+                                <MenuItem Header="Scan this PC…" Icon="{x:Static core:Glyphs.Search}" Command="{Binding ScanCommand}" />
+                                <MenuItem Header="Check everything here" Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding CheckAllCommand}" />
+                                <MenuItem Header="Export everything as Markdown…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </WrapPanel>
+            </c:HeaderBar>
+
+            <!-- 1.5.12: one place's entries only (Home's scripts, Work's…) — or every place's -->
+            <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding PlaceChips}" Focusable="False" Margin="0,-6,0,8" Visibility="{Binding ShowPlaceChips, Converter={StaticResource BoolToVis}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:SoftwarePlaceChip}">
+                        <RadioButton Style="{StaticResource ChipRadio}" GroupName="softplace" Margin="0,0,6,6" Padding="11,0" MinHeight="28" ToolTip="{Binding Tip}"
+                                     IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                     Command="{Binding DataContext.SelectPlaceViewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
+                                           Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Count}" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- an open list: what the task is, its steps, where to get things -->
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,8" Margin="0,0,0,14" Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding SelectedList.Icon}" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="2,6,12,0" VerticalAlignment="Top"
+                               Foreground="{Binding SelectedList.Color, Converter={StaticResource PaletteBrush}}" />
+                    <TextBox x:Name="ListNotesBox" Text="{Binding SelectedList.Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineTextBox}" TextWrapping="Wrap" AcceptsReturn="True"
+                             MaxHeight="140" VerticalScrollBarVisibility="Auto" b:Ui.Placeholder="What this task is, its steps, where to get things…" />
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24">
+                    <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SoftwareGroup}">
+                                <StackPanel Margin="0,0,0,14">
+                                    <!-- 1.5.12: a category's (or a place's) icon in its colour -->
+                                    <StackPanel Orientation="Horizontal" Margin="2,0,0,6">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" Visibility="{Binding HasGlyph, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Style="{StaticResource Overline}" VerticalAlignment="Center"><Run Text="{Binding Title, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" /></TextBlock>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Items}" Focusable="False" ItemTemplate="{StaticResource ItemRow}"
+                                                  Visibility="{Binding DataContext.IsIconView, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                    <ItemsControl ItemsSource="{Binding Items}" Focusable="False" ItemTemplate="{StaticResource ItemTile}"
+                                                  Visibility="{Binding DataContext.IsIconView, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- nothing yet, or nothing in this view -->
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="500" b:Motion.Enter="True"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource EmptyIcon}">
+                        <TextBlock Text="{x:Static core:Glyphs.Package}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="What's on your computers, and what for" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,6" />
+                    <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="Programs every computer must have, libraries (pip, npm, .NET tools, PowerShell modules…) and your scripts — with a note on what each is for. Satchel checks what's installed at each place (Home, Work…) and runs your scripts from here." />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0" Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <Button Style="{StaticResource AccentButton}" Content="Scan this PC" b:Ui.Icon="{x:Static core:Glyphs.Search}" Command="{Binding ScanCommand}" />
+                        <Button Content="New script" b:Ui.Icon="{x:Static core:Glyphs.Terminal}" Command="{Binding NewCommand}" CommandParameter="Script" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding EmptyViewText}" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap" TextAlignment="Center"
+                                   Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <TextBlock Text="Nothing is on this list yet." Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,14,0,0"
+                                   Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource AccentButton}" Content="What's on it…" b:Ui.Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding EditListItemsCommand}"
+                                HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== The entry ===== -->
+        <Border Grid.Column="2" Width="{Binding DetailPanelWidth, Source={x:Static core:LayoutState.Current}, Converter={StaticResource Multiply}, ConverterParameter=1.25}"
+                Style="{StaticResource DetailPanel}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="20,14,14,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Icon…" Icon="{x:Static core:Glyphs.Picture}" Command="{Binding ChangeIconCommand}" />
+                                    <MenuItem Header="Put on a list…" Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding AddToListCommand}" />
+                                    <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding DuplicateCommand}" />
+                                    <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
+                                              Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
+                                    <Separator />
+                                    <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeleteCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding CloseDetailCommand}" ToolTip="Close (Esc)" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Selected.KindName}" Style="{StaticResource Overline}" VerticalAlignment="Center" />
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20,10,20,24">
+                        <!-- its icon (click to change it, or drop a picture on it), its name -->
+                        <DockPanel>
+                            <Button x:Name="IconButton" DockPanel.Dock="Left" Style="{StaticResource RowButton}" Padding="3" Margin="-3,-3,9,0" VerticalAlignment="Top" AllowDrop="True"
+                                    Command="{Binding ChangeIconCommand}" ToolTip="Its icon: a picture of your own, or one of Satchel's icons — click, or drop a picture or a program here"
+                                    Drop="OnIconDrop" DragOver="OnIconDragOver">
+                                <ContentControl Content="{Binding Selected}" ContentTemplate="{StaticResource SoftwareIcon}" Width="44" Height="44" Focusable="False" IsTabStop="False" />
+                            </Button>
+                            <StackPanel>
+                                <TextBox x:Name="NameBox" Text="{Binding Selected.Name, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineTextBox}" FontSize="18" FontWeight="SemiBold"
+                                         TextWrapping="Wrap" b:Ui.Placeholder="Its name" />
+                                <TextBlock Text="{Binding SelectedHereText}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="What it's for" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Selected.Purpose, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="e.g. Edits photos · backs up the photos folder · talks to the API" MinHeight="32" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Category" Style="{StaticResource FieldLabel}" />
+                                <ComboBox IsEditable="True" Text="{Binding Selected.Category, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding CategoryNames}" MinHeight="32" />
+                            </StackPanel>
+                            <!-- 1.5.11: free, open source, paid… -->
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Licence" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{x:Static vm:SoftwareViewModel.LicenseChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Selected.License}"
+                                          MinHeight="32" ToolTip="{Binding Selected.LicenseHint}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Visibility="{Binding Selected.IsProgram, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding Selected.IsScript, Converter={StaticResource BoolToString}, ConverterParameter='Language|Package manager'}" />
+                                <ComboBox ItemsSource="{Binding FlavorChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Selected.Flavor}" MinHeight="32" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Visibility="{Binding Selected.IsProgram, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Version" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Selected.Version, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="The one you want" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 1.5.12: the places it's for, one click each (all of them = every place) -->
+                        <StackPanel Visibility="{Binding ShowPlaceChips, Converter={StaticResource BoolToVis}}">
+                            <DockPanel Margin="0,14,0,6">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding PlacesSummary}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                <TextBlock Text="For" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding PlaceRows}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:SoftwarePlaceRow}">
+                                        <ToggleButton Style="{StaticResource Chip}" IsChecked="{Binding IsFor}" Margin="0,0,6,6" Padding="11,0" MinHeight="28" ToolTip="{Binding ChipTip}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Place.Icon}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding Place.Color, Converter={StaticResource PaletteBrush}}" />
+                                                <TextBlock Text="{Binding Place.Name}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- ===== a script: its file and running it ===== -->
+                        <StackPanel Visibility="{Binding Selected.IsScript, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="The script's file" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding PickFileCommand}" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding Selected.Path, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                         b:Ui.Placeholder="C:\Scripts\backup.ps1 — or {Drive}\Scripts\… on the flash drive" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0">
+                                <Run Text="{Binding Selected.HerePath, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" /><Run Text="  " /><Run Text="{Binding Selected.HereText, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextFaintBrush}"
+                                       Text="A file in your user folder is kept as %USERPROFILE%\…, one on Satchel's flash drive as {Drive}\… — so it's found on another computer too. Each place can have its own file (below)." />
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Style="{StaticResource AccentButton}" Content="Run" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding RunCommand}" Margin="0,0,8,6" MinWidth="90"
+                                        Visibility="{Binding IsSelectedRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                <Button Style="{StaticResource DangerButton}" Content="Stop" b:Ui.Icon="{x:Static core:Glyphs.Close}" Command="{Binding StopRunCommand}" Margin="0,0,8,6"
+                                        Visibility="{Binding IsSelectedRunning, Converter={StaticResource BoolToVis}}" />
+                                <Button Content="Edit" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditFileCommand}" Margin="0,0,8,6" ToolTip="Open it in an editor (it doesn't run)" />
+                                <Button Content="Show in folder" b:Ui.Icon="{x:Static core:Glyphs.FolderOpen}" Command="{Binding ShowInFolderCommand}" Margin="0,0,8,6" />
+                            </WrapPanel>
+                            <Border Background="{DynamicResource InputBrush}" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,6" Margin="0,2,0,0"
+                                    Visibility="{Binding RunText, Converter={StaticResource HasValueToVis}}">
+                                <TextBlock Text="{Binding RunText}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" ToolTip="What runs" />
+                            </Border>
+                            <!-- the output of a run inside Satchel (from here or the dashboard) -->
+                            <StackPanel Visibility="{Binding HasRunOutput, Converter={StaticResource BoolToVis}}">
+                                <DockPanel Margin="0,12,0,6">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Clear" Command="{Binding ClearOutputCommand}"
+                                            Visibility="{Binding IsSelectedRunning, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                    <c:Spinner DockPanel.Dock="Left" Width="12" Height="12" Margin="0,0,8,0" Visibility="{Binding IsSelectedRunning, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center"><Run Text="Output" /><Run Text="  " /><Run Text="{Binding RunStatus, Mode=OneWay}" FontWeight="Normal" /></TextBlock>
+                                </DockPanel>
+                                <Border Background="{DynamicResource InputBrush}" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,8" MaxHeight="300">
+                                    <TextBox x:Name="OutputBox" Text="{Binding RunOutput, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource InlineTextBox}" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Foreground="{DynamicResource TextBrush}" />
+                                </Border>
+                            </StackPanel>
+
+                            <TextBlock Text="Arguments" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Selected.Arguments, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12" b:Ui.Placeholder="Given to it every time" />
+                            <TextBlock Text="Runs in" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Choose…" Command="{Binding PickFolderCommand}" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding Selected.WorkingFolder, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12" b:Ui.Placeholder="Its own folder" />
+                            </DockPanel>
+                            <DockPanel Margin="0,12,0,0">
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Selected.RunInWindow}" />
+                                <TextBlock Text="In a window of its own (else here, with the output above)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Selected.AskBeforeRun}" />
+                                <TextBlock Text="Ask before it runs" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Selected.RunAsAdmin}" />
+                                <TextBlock Text="As administrator (Windows asks; always in its own window)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <TextBlock Text="Run with" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Selected.RunWith, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                     b:Ui.Placeholder="By its language — or your own: pwsh -File &quot;{file}&quot; {args}" />
+                        </StackPanel>
+
+                        <!-- ===== a program or a library: installing and checking ===== -->
+                        <StackPanel Visibility="{Binding Selected.IsScript, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <DockPanel Margin="0,14,0,0">
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Selected.MustHave}" />
+                                <StackPanel>
+                                    <TextBlock Text="Must have" FontWeight="SemiBold" />
+                                    <TextBlock Text="Every computer should have it — it's on the setup list" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <StackPanel Visibility="{Binding Selected.IsProgram, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="winget id" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Selected.WingetId, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                         b:Ui.Placeholder="e.g. Git.Git — then Satchel can install it" ToolTip="Find it with: winget search name" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding DetectNameLabel}" Style="{StaticResource FieldLabel}" Visibility="{Binding ShowDetectName, Converter={StaticResource BoolToVis}}" />
+                            <TextBox Text="{Binding Selected.DetectName, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="{Binding DetectNameHint}"
+                                     Visibility="{Binding ShowDetectName, Converter={StaticResource BoolToVis}}" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Style="{StaticResource AccentButton}" Content="{Binding InstallButtonText}" b:Ui.Icon="{x:Static core:Glyphs.Download}" Command="{Binding InstallCommand}" Margin="0,0,8,6"
+                                        IsEnabled="{Binding CanInstall}" ToolTip="{Binding InstallTip}" />
+                                <!-- 1.5.14 -->
+                                <Button Content="Update" b:Ui.Icon="{x:Static core:Glyphs.Sync}" Command="{Binding UpdateItemCommand}" Margin="0,0,8,6"
+                                        Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateText}" />
+                                <Button Content="Check now" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding CheckSelectedCommand}" Margin="0,0,8,6" ToolTip="Is it installed at this place?" />
+                                <Button Content="Website" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenWebsiteCommand}" Margin="0,0,8,6"
+                                        Visibility="{Binding Selected.HasWebsite, Converter={StaticResource BoolToVis}}" />
+                            </WrapPanel>
+                            <TextBlock Text="Satchel tells it's installed" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding DetectChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Selected.DetectBy}" MinHeight="32" />
+                            <StackPanel Visibility="{Binding ShowCheckCommand, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Check command (code 0 = installed)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Selected.CheckCommand, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                         b:Ui.Placeholder="{Binding CheckPlaceholder}" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding ShowDetectFile, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Its file" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding PickFileCommand}" Margin="8,0,0,0" />
+                                    <TextBox Text="{Binding Selected.Path, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12" b:Ui.Placeholder="The program's .exe" />
+                                </DockPanel>
+                            </StackPanel>
+                            <TextBlock Text="Install command" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Selected.InstallCommand, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                     b:Ui.Placeholder="{Binding InstallPlaceholder}" />
+                            <!-- 1.5.14: how it's updated (empty: the usual way for its package manager or winget id) -->
+                            <TextBlock Text="Update command" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Selected.UpdateCommand, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                     b:Ui.Placeholder="{Binding UpdatePlaceholder}" ToolTip="Empty: the usual one for its package manager (pip install --upgrade …) or winget id" />
+                            <TextBlock Text="Website" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Selected.Website, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="Where it comes from" />
+                            <!-- 1.5.11: where to download it -->
+                            <TextBlock Text="Download link" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Download" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenDownloadCommand}" Margin="8,0,0,0"
+                                        Visibility="{Binding Selected.HasDownload, Converter={StaticResource BoolToVis}}" ToolTip="Open the link in your browser" />
+                                <TextBox Text="{Binding Selected.DownloadUrl, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" FontSize="12"
+                                         b:Ui.Placeholder="The installer or its download page (optional)" />
+                            </DockPanel>
+                        </StackPanel>
+
+                        <!-- ===== each place ===== -->
+                        <TextBlock Text="At each place" Style="{StaticResource FieldLabel}" Visibility="{Binding HasPlaces, Converter={StaticResource BoolToVis}}" />
+                        <ItemsControl ItemsSource="{Binding PlaceRows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SoftwarePlaceRow}">
+                                    <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding IsFor}" ToolTip="Meant for this place" />
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Place.Icon}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding Place.Color, Converter={StaticResource PaletteBrush}}" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <StackPanel Visibility="{Binding IsFor, Converter={StaticResource BoolToVis}}">
+                                                <!-- installed or not (programs and libraries) -->
+                                                <Border x:Name="states" Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Margin="0,8,0,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton Style="{StaticResource Segment}" Content="Installed" IsChecked="{Binding IsInstalled, Mode=OneWay}" Command="{Binding SetInstalledCommand}" Padding="10,0" />
+                                                        <RadioButton Style="{StaticResource Segment}" Content="Not installed" IsChecked="{Binding IsMissing, Mode=OneWay}" Command="{Binding SetMissingCommand}" Padding="10,0" />
+                                                        <RadioButton Style="{StaticResource Segment}" Content="Don't know" IsChecked="{Binding IsUnknown, Mode=OneWay}" Command="{Binding SetUnknownCommand}" Padding="10,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <!-- its own file there (scripts; portable programs) -->
+                                                <DockPanel x:Name="file" Margin="0,8,0,0" Visibility="Collapsed">
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.FolderOpen}" Command="{Binding PickFileCommand}"
+                                                            ToolTip="Pick its file at this place" Margin="6,0,0,0" />
+                                                    <TextBox Text="{Binding Path, UpdateSourceTrigger=LostFocus}" MinHeight="30" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                                                             b:Ui.Placeholder="{Binding PathPlaceholder}" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Info}" Style="{StaticResource Caption}" Margin="0,6,0,0" Visibility="{Binding Info, Converter={StaticResource HasValueToVis}}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Item.IsScript}" Value="True">
+                                            <Setter TargetName="states" Property="Visibility" Value="Collapsed" />
+                                            <Setter TargetName="file" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Item.DetectBy}" Value="{x:Static m:SoftwareDetect.File}">
+                                            <Setter TargetName="file" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- ===== what it needs, what needs it ===== -->
+                        <DockPanel Margin="0,14,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Add…" Command="{Binding AddUseCommand}" />
+                            <!-- 1.5.14: a script's packages from its requirements.txt -->
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="From requirements.txt…" Command="{Binding ImportRequirementsCommand}" Margin="0,0,12,0"
+                                    Visibility="{Binding Selected.IsScript, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Each package in a pip requirements file becomes something it needs — the library you have for it, else a new one" />
+                            <TextBlock Text="{Binding NeedsLabel}" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding SelectedUses}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type m:SoftwareItem}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource UseChip}" Focusable="False" IsTabStop="False" />
+                                        <!-- 1.5.14: not installed here — install it from here -->
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Download}" FontSize="10" Width="22" Height="22" Margin="-6,0,0,6"
+                                                ToolTip="Install it" Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9" Width="22" Height="22" Margin="-6,0,6,6" ToolTip="Doesn't need it"
+                                                Command="{Binding DataContext.RemoveUseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- 1.5.14: install, update or check them all -->
+                        <WrapPanel Visibility="{Binding HasUses, Converter={StaticResource BoolToVis}}" Margin="0,2,0,0">
+                            <Button Style="{StaticResource AccentButton}" Content="{Binding InstallNeedsText}" b:Ui.Icon="{x:Static core:Glyphs.Download}" Command="{Binding InstallNeedsCommand}"
+                                    Margin="0,0,8,6" Visibility="{Binding HasNeedsMissing, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Install what isn't here, one after the other in one window" />
+                            <Button Content="Update them" b:Ui.Icon="{x:Static core:Glyphs.Sync}" Command="{Binding UpdateNeedsCommand}" Margin="0,0,8,6"
+                                    Visibility="{Binding HasNeedsUpdatable, Converter={StaticResource BoolToVis}}" ToolTip="Update each one that has an update command, in one window" />
+                            <Button Content="Check them" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding CheckNeedsCommand}" Margin="0,0,8,6"
+                                    ToolTip="Are they installed at this place?" />
+                        </WrapPanel>
+                        <TextBlock Text="Libraries or programs it can't work without — each shows whether it's installed here." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasUses, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <StackPanel Visibility="{Binding HasUsedBy, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Needed by" Style="{StaticResource FieldLabel}" />
+                            <ItemsControl ItemsSource="{Binding SelectedUsedBy}" ItemTemplate="{StaticResource UseChip}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- ===== the lists it's on (1.5.11) ===== -->
+                        <DockPanel Margin="0,14,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Put on a list…" Command="{Binding AddToListCommand}" />
+                            <TextBlock Text="On lists" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding SelectedLists}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type m:SoftwareList}">
+                                    <Border Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" CornerRadius="12" Padding="4,2" Margin="0,0,6,6">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource RowButton}" Padding="6,1" ToolTip="Open the list"
+                                                    Command="{Binding DataContext.OpenListCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="12.5" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9" Width="20" Height="20" ToolTip="Take it off this list"
+                                                    Command="{Binding DataContext.RemoveFromThisListCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Lists of what a task needs — this can be on as many as you like." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasSelectedLists, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+
+                        <!-- ===== the vaults ===== -->
+                        <TextBlock Text="Licence or login (Vault)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <Button Content="{Binding HasVault, Converter={StaticResource BoolToString}, ConverterParameter='Change…|Link…'}" Command="{Binding LinkVaultCommand}" />
+                                <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" Margin="4,0,0,0" ToolTip="Not linked (it stays in the Vault)"
+                                        Command="{Binding UnlinkVaultCommand}" Visibility="{Binding HasVault, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource SubtleAccentButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" b:Ui.Icon="{x:Static core:Glyphs.Shield}"
+                                    Command="{Binding OpenVaultCommand}" IsEnabled="{Binding HasVault}">
+                                <TextBlock Text="{Binding VaultText, TargetNullValue='None linked', FallbackValue='None linked'}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                        </DockPanel>
+                        <TextBlock Text="Installer or licence file (File vault)" Style="{StaticResource FieldLabel}" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <Button Content="{Binding HasVaultFile, Converter={StaticResource BoolToString}, ConverterParameter='Change…|Link…'}" Command="{Binding LinkVaultFileCommand}" />
+                                <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" Margin="4,0,0,0" ToolTip="Not linked (it stays in the File vault)"
+                                        Command="{Binding UnlinkVaultFileCommand}" Visibility="{Binding HasVaultFile, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource SubtleAccentButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" b:Ui.Icon="{x:Static core:Glyphs.Attach}"
+                                    Command="{Binding OpenVaultFileCommand}" IsEnabled="{Binding HasVaultFile}">
+                                <TextBlock Text="{Binding VaultFileText, TargetNullValue='None linked', FallbackValue='None linked'}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                        </DockPanel>
+
+                        <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Selected.Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="90"
+                                 b:Ui.Placeholder="How it's set up, what it touches, what to watch out for…" />
+
+                        <c:Backlinks Kind="software" ItemId="{Binding Selected.Id}" ShowEmpty="False" Margin="0,14,0,0" />
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0">
+                            <Run Text="Added " /><Run Text="{Binding Selected.CreatedAt, Mode=OneWay, Converter={StaticResource DateFormat}, ConverterParameter=relative}" />
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

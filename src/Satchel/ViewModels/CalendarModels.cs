@@ -5,15 +5,17 @@ using Satchel.Models;
 
 namespace Satchel.ViewModels;
 
-public enum OccurrenceKind { Event, Task, Birthday }
+public enum OccurrenceKind { Event, Task, Birthday, Item }
 
-/// <summary>A concrete appearance of an event/task/birthday on the calendar.</summary>
+/// <summary>A concrete appearance of an event / task / birthday — or a date from another tab — on the calendar.</summary>
 public sealed partial class Occurrence : ObservableObject
 {
     public OccurrenceKind Kind { get; init; }
     public CalendarEvent? Event { get; init; }
     public TaskItem? Task { get; init; }
     public Contact? Contact { get; init; }
+    /// <summary>A bill, a loan payment, an episode, an expiring file… (<see cref="Services.CalendarFeed"/>).</summary>
+    public Services.DatedItem? Item { get; init; }
     public DateTime Start { get; init; }
     public DateTime End { get; init; }
     public bool IsAllDay { get; init; }
@@ -28,11 +30,16 @@ public sealed partial class Occurrence : ObservableObject
     public double Width { get; set; } = 1;
 
     public bool IsRecurring => Event?.IsRecurring == true;
-    public bool IsDone => Task?.IsDone == true;
-    public bool IsDraggable => Kind != OccurrenceKind.Birthday;
+    public bool IsDone => Task?.IsDone == true || Item?.IsDone == true;
+    /// <summary>What you did (a journal entry, a workout): it happened, rather than being done with.</summary>
+    public bool IsHistory => Item != null && Services.CalendarFeed.Layer(Item.Layer)?.IsHistory == true;
+    /// <summary>Crossed out: a task done, a bill paid, a milestone reached (not history, which is never "done with").</summary>
+    public bool IsStruck => IsDone && !IsHistory;
+    public bool IsDraggable => Kind is OccurrenceKind.Event or OccurrenceKind.Task;
+    public bool IsResizable => Kind == OccurrenceKind.Event;
     public object? DragPayload => IsDraggable ? this : null;
     public bool IsSolid => IsAllDay && Kind == OccurrenceKind.Event;
-    public string Tooltip => $"{Title}\n{RangeText}{(HasLocation ? "\n" + Location : "")}";
+    public string Tooltip => $"{Title}\n{(Item is { Detail.Length: > 0 } i ? i.Detail + "\n" : "")}{RangeText}{(HasLocation ? "\n" + Location : "")}";
     public bool HasLocation => !string.IsNullOrWhiteSpace(Location);
 
     public string TimeText => IsAllDay ? "All day" : Format.Time(Start);
@@ -44,6 +51,7 @@ public sealed partial class Occurrence : ObservableObject
     {
         OccurrenceKind.Task => IsDone ? Glyphs.CheckboxChecked : Glyphs.Checkbox,
         OccurrenceKind.Birthday => Glyphs.Heart,
+        OccurrenceKind.Item => IsStruck ? Glyphs.Check : Item!.Glyph,
         _ => IsRecurring ? Glyphs.Repeat : ""
     };
 
@@ -83,6 +91,18 @@ public sealed class AgendaGroup
     public string Subtitle => Date.ToString("dddd, d MMMM yyyy");
     public bool IsToday => Date == DateTime.Today;
     public List<Occurrence> Items { get; } = [];
+}
+
+/// <summary>A layer from another tab in the calendar's side panel (bills, loans, episodes…), shown or hidden.</summary>
+public sealed partial class LayerFilter(Services.CalendarLayer layer, bool visible) : ObservableObject
+{
+    public Services.CalendarLayer Layer { get; } = layer;
+    public string Key => Layer.Key;
+    public string Title => Layer.Title;
+    public string ColorKey => Layer.Color;
+    public string Glyph => Layer.Glyph;
+    public string Description => Layer.Description;
+    [ObservableProperty] private bool _isVisible = visible;
 }
 
 public sealed partial class CalendarFilter : ObservableObject

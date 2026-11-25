@@ -251,7 +251,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Notes">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Notes" Style="{StaticResource PageTitle}" Margin="10,4,0,16" />
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
@@ -273,6 +273,10 @@
                         </Button.ContextMenu>
                     </Button>
                 </Grid>
+                <Button DockPanel.Dock="Top" Style="{StaticResource GhostButton}" Content="New checklist" b:Ui.Icon="{x:Static core:Glyphs.Checklist}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,0" Margin="0,-4,0,10" MinHeight="32"
+                        Command="{Binding NewNoteCommand}" CommandParameter="{x:Static m:NoteType.Checklist}"
+                        ToolTip="A checklist: Tab makes a sub-item, ticking an item ticks everything under it, and pasted lists keep their levels" />
 
                 <StackPanel DockPanel.Dock="Bottom">
                     <ItemsControl ItemsSource="{Binding BinFilters}" ItemTemplate="{StaticResource FilterItem}" Focusable="False" />
@@ -310,7 +314,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Notes list ===== -->
         <Grid Grid.Column="1" Margin="24,0,24,0">

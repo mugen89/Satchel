@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Threading;
 using System.Xml.Linq;
+using Microsoft.EntityFrameworkCore;
 using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
@@ -33,12 +34,21 @@ public sealed partial class VideoFeedService
         _web = web;
         _settings = settings;
         _toasts = toasts;
+        _settings.Changed += name => { if (name == nameof(AppSettings.VideoCheckMinutes) && _started) Start(); };
     }
+
+    private bool _started;
+
+    /// <summary>Channels are checked when you ask (1.5.0, the default): opening Videos, F5, Refresh — not in the background.</summary>
+    public bool OnDemand => _settings.Current.VideoCheckMinutes <= 0;
 
     /// <summary>Number of unseen videos changed (for the sidebar badge).</summary>
     public event Action<int>? UnseenChanged;
-    /// <summary>Feeds were refreshed (the Videos page reloads).</summary>
+    /// <summary>New videos came in (the Videos page reloads).</summary>
     public event Action? Updated;
+    /// <summary>A check of every channel finished, whatever it found (the page's "Checked …" line).</summary>
+    public event Action? Checked;
+    private int _storedThisRun;
     /// <summary>The user chose "Show" on a new-videos notification.</summary>
     public event Action? OpenRequested;
 
@@ -48,22 +58,29 @@ public sealed partial class VideoFeedService
     public void Start()
     {
         Stop();
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(Math.Max(15, _settings.Current.VideoCheckMinutes)) };
-        _timer.Tick += async (_, _) => await RefreshAllAsync(notify: true);
-        _timer.Start();
-        // First check shortly after unlocking, so startup stays snappy.
+        _started = true;
+        if (!OnDemand)
+        {
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(Math.Max(15, _settings.Current.VideoCheckMinutes)) };
+            _timer.Tick += async (_, _) => await RefreshAllAsync(notify: true);
+            _timer.Start();
+        }
+        // The new-videos badge from what's on this PC shortly after unlocking; with background checks, a first look at the
+        // channels too (so startup stays snappy).
         var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         first.Tick += async (_, _) =>
         {
             first.Stop();
+            if (!_started) return;
             await PublishUnseenAsync();
-            await RefreshAllAsync(notify: true);
+            if (!OnDemand) await RefreshAllAsync(notify: true);
         };
         first.Start();
     }
 
     public void Stop()
     {
+        _started = false;
         _timer?.Stop();
         _timer = null;
     }
@@ -83,12 +100,13 @@ public sealed partial class VideoFeedService
     {
         if (_busy || !_web.IsAvailable || !Security.Crypto.IsUnlocked) return 0;
         _busy = true;
+        _storedThisRun = 0;
         int added = 0;
         try
         {
             var channels = await _store.ListAsync<VideoChannel>(q => q.OrderBy(c => c.SortOrder));
             if (channels.Count == 0) return 0;
-            var known = (await _store.RunAsync(db => db.Videos.Select(v => v.YoutubeId).ToList())).ToHashSet();
+            var known = await KnownIdsAsync();
             var newOnes = new List<(VideoChannel Channel, int Count)>();
             foreach (var ch in channels)
             {
@@ -116,10 +134,52 @@ public sealed partial class VideoFeedService
         finally
         {
             _busy = false;
-            Updated?.Invoke();
+            // 1.5.0: the Videos page reloads every video only when some came in (it did after every check before)
+            if (_storedThisRun > 0) Updated?.Invoke();
+            Checked?.Invoke();
             await PublishUnseenAsync();
         }
         return added;
+    }
+
+    /// <summary>
+    /// The YouTube ids a channel's feed mustn't bring in: every video already in Satchel — the hidden private ones too, so a
+    /// video you marked private isn't imported again as new while private items are hidden — and the ones you deleted.
+    /// </summary>
+    public Task<HashSet<string>> KnownIdsAsync() =>
+        _store.RunAsync(db => db.Videos.IgnoreQueryFilters().Select(v => v.YoutubeId).ToList()
+            .Concat(db.DeletedVideos.IgnoreQueryFilters().Select(d => d.YoutubeId).ToList()).ToHashSet());
+
+    /// <summary>The YouTube ids of the videos in Satchel (private ones too) — not the deleted ones.</summary>
+    public Task<HashSet<string>> StoredIdsAsync() =>
+        _store.RunAsync(db => db.Videos.IgnoreQueryFilters().Select(v => v.YoutubeId).ToList().ToHashSet());
+
+    /// <summary>The YouTube ids of the videos you deleted (1.4.11).</summary>
+    public Task<HashSet<string>> DeletedIdsAsync() =>
+        _store.RunAsync(db => db.DeletedVideos.IgnoreQueryFilters().Select(d => d.YoutubeId).ToList().ToHashSet());
+
+    /// <summary>
+    /// These videos aren't deleted any more (you saved one again, or undid the delete). The ids are encrypted with a fresh
+    /// nonce each time, so they can't be matched in SQL: the rows are read and matched here.
+    /// </summary>
+    public Task ForgetDeletedAsync(IReadOnlyCollection<string> youtubeIds)
+    {
+        if (youtubeIds.Count == 0) return Task.CompletedTask;
+        var wanted = youtubeIds.ToHashSet();
+        return _store.RunAsync(db =>
+        {
+            var rows = db.DeletedVideos.IgnoreQueryFilters().Select(d => new { d.Id, d.YoutubeId }).ToList()
+                .Where(d => wanted.Contains(d.YoutubeId)).Select(d => d.Id).ToList();
+            if (rows.Count > 0) db.DeletedVideos.IgnoreQueryFilters().Where(d => rows.Contains(d.Id)).ExecuteDelete();
+        });
+    }
+
+    /// <summary>The description of a video from its YouTube page (for saved videos and ones imported before descriptions were kept).</summary>
+    public async Task<string?> FetchDescriptionAsync(string videoId)
+    {
+        if (!_web.IsAvailable) return null;
+        var html = await _web.GetStringAsync(YouTube.WatchUrl(videoId));
+        return YouTube.DescriptionFromWatchPage(html);
     }
 
     /// <summary>Imports a channel's latest uploads. On the first import only very recent videos are marked new.</summary>
@@ -148,18 +208,19 @@ public sealed partial class VideoFeedService
             fresh.Add(new Video
             {
                 YoutubeId = e.VideoId, ChannelId = channel.Id, Title = e.Title, Author = channel.Title, PublishedAt = e.Published,
-                IsShort = e.IsShort, Views = e.Views, State = isNew ? VideoState.New : VideoState.Seen
+                IsShort = e.IsShort, Views = e.Views, State = isNew ? VideoState.New : VideoState.Seen, Description = e.Description
             });
         }
         foreach (var v in fresh) v.Thumbnail = await _web.GetImageAsync(YouTube.ThumbnailUrl(v.YoutubeId), 360);
         if (fresh.Count > 0) await _store.AddRangeAsync(fresh);
+        _storedThisRun += fresh.Count;
         channel.LastCheckedAt = DateTime.Now;
         channel.LastError = "";
         await _store.UpdateAsync(channel);
         return fresh.Count(v => v.State == VideoState.New);
     }
 
-    private sealed record FeedEntry(string VideoId, string Title, DateTime? Published, bool IsShort, long Views);
+    private sealed record FeedEntry(string VideoId, string Title, DateTime? Published, bool IsShort, long Views, string Description);
 
     private static List<FeedEntry> ParseFeed(string xml, out string title)
     {
@@ -173,8 +234,10 @@ public sealed partial class VideoFeedService
             DateTime? published = DateTime.TryParse(e.Element(Atom + "published")?.Value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var p)
                 ? p.ToLocalTime() : null;
             var link = e.Element(Atom + "link")?.Attribute("href")?.Value ?? "";
-            long.TryParse(e.Element(Media + "group")?.Element(Media + "community")?.Element(Media + "statistics")?.Attribute("views")?.Value, out var views);
-            list.Add(new FeedEntry(id, e.Element(Atom + "title")?.Value ?? "", published, link.Contains("/shorts/", StringComparison.OrdinalIgnoreCase), views));
+            var group = e.Element(Media + "group");
+            long.TryParse(group?.Element(Media + "community")?.Element(Media + "statistics")?.Attribute("views")?.Value, out var views);
+            var description = group?.Element(Media + "description")?.Value ?? "";
+            list.Add(new FeedEntry(id, e.Element(Atom + "title")?.Value ?? "", published, link.Contains("/shorts/", StringComparison.OrdinalIgnoreCase), views, description));
         }
         return list;
     }

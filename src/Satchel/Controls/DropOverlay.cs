@@ -76,13 +76,16 @@ public sealed class FileDropTarget
     private readonly DropOverlay _overlay;
     private readonly Func<string, bool> _accepts;
     private readonly Func<string[], Task> _drop;
+    private readonly bool _folders;
 
-    public FileDropTarget(FrameworkElement host, DropOverlay overlay, Func<string, bool> accepts, Func<string[], Task> drop)
+    /// <param name="folders">Folders count as drops too (the page reads the files inside them).</param>
+    public FileDropTarget(FrameworkElement host, DropOverlay overlay, Func<string, bool> accepts, Func<string[], Task> drop, bool folders = false)
     {
         _host = host;
         _overlay = overlay;
         _accepts = accepts;
         _drop = drop;
+        _folders = folders;
         host.AllowDrop = true;
         host.PreviewDragEnter += OnDragOver;
         host.PreviewDragOver += OnDragOver;
@@ -106,12 +109,14 @@ public sealed class FileDropTarget
     {
         var files = Files(e.Data);
         if (files.Length == 0) return; // text and other drags go to whatever is under the pointer
-        int good = files.Count(f => File.Exists(f) && _accepts(f));
+        int good = files.Count(Good);
         e.Effects = good > 0 ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
         if (good > 0) _overlay.Show(good, files.Length - good);
         else _overlay.Hide();
     }
+
+    private bool Good(string f) => (File.Exists(f) || (_folders && Directory.Exists(f))) && _accepts(f);
 
     private void OnDragLeave(object sender, DragEventArgs e)
     {
@@ -126,7 +131,7 @@ public sealed class FileDropTarget
         _overlay.Hide();
         if (files.Length == 0) return;
         e.Handled = true;
-        var good = files.Where(f => File.Exists(f) && _accepts(f)).ToArray();
+        var good = files.Where(Good).ToArray();
         if (good.Length > 0) await _drop(good);
     }
 }

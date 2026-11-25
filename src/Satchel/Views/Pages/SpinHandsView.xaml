@@ -1,0 +1,105 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinHandsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls">
+    <!-- Spin & Go → Hands: what the hand histories say about how you play, your ranges, and your luck in all-ins. -->
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="Row">
+            <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="No hand histories yet. Bring in PokerStars hand histories (HH… files) — the same way as the summaries, before or after them — to see how you play: VPIP, PFR, shoves, steals and showdowns, street by street, by position, stack depth and blind level, your shoving and calling ranges, every starting hand, and how lucky your all-ins were." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="2,0,0,10" TextWrapping="Wrap" />
+            <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,16" />
+            <TextBlock Text="More before and after the flop" Style="{StaticResource SectionLabel}" Margin="2,0,0,10" />
+            <ContentPresenter Content="{Binding MoreTiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,18" />
+            <TextBlock Text="Luck in all-ins" Style="{StaticResource SectionLabel}" Margin="2,0,0,10" />
+            <ContentPresenter Content="{Binding LuckTiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,18" />
+
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Chips hand by hand" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <TextBlock Text="{Binding ChipNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    <c:ProfitChart Points="{Binding ChipPoints}" Unit="chips" ExpectedLabel="without the all-in luck" Height="230" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <c:AdaptiveWrapPanel MinItemWidth="600" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <Border Style="{StaticResource GambleCard}">
+                    <StackPanel>
+                        <TextBlock Text="Your ranges" Style="{StaticResource Subtitle}" FontSize="15" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,6">
+                                <ItemsControl ItemsSource="{Binding RangeKinds}" ItemsPanel="{StaticResource Row}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                                         Command="{Binding DataContext.SetRangeKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                                <RadioButton.IsChecked>
+                                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                        <Binding Path="Value" />
+                                                        <Binding Path="DataContext.RangeKind" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                    </MultiBinding>
+                                                </RadioButton.IsChecked>
+                                            </RadioButton>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding RangeDepths}" Focusable="False" Margin="0,0,0,6" VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" Margin="0,0,6,0" Padding="9,0"
+                                                     Command="{Binding DataContext.SetRangeDepthCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                            <RadioButton.IsChecked>
+                                                <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                    <Binding Path="Value" />
+                                                    <Binding Path="DataContext.RangeDepth" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                </MultiBinding>
+                                            </RadioButton.IsChecked>
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding RangeNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        <c:HeatGrid Cells="{Binding RangeGrid}" RowLabels="{Binding GridRows}" ColumnLabels="{Binding GridColumns}" Square="True" CellText="True" Sequential="True"
+                                    MaxCell="44" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GambleCard}">
+                    <StackPanel>
+                        <TextBlock Text="Starting hands" Style="{StaticResource Subtitle}" FontSize="15" />
+                        <TextBlock Text="{Binding GridNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        <c:HeatGrid Cells="{Binding Grid}" RowLabels="{Binding GridRows}" ColumnLabels="{Binding GridColumns}" Square="True" CellText="True" MaxCell="44" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+            </c:AdaptiveWrapPanel>
+
+            <c:AdaptiveWrapPanel MinItemWidth="600" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <ContentPresenter Content="{Binding Positions}" />
+                <ContentPresenter Content="{Binding TableSizes}" />
+                <ContentPresenter Content="{Binding Depths}" />
+                <ContentPresenter Content="{Binding Levels}" />
+                <ContentPresenter Content="{Binding Streets}" />
+                <ContentPresenter Content="{Binding Showdowns}" />
+            </c:AdaptiveWrapPanel>
+            <ContentPresenter Content="{Binding EquityBuckets}" />
+            <ContentPresenter Content="{Binding AllIns}" />
+            <c:AdaptiveWrapPanel MinItemWidth="600" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <ContentPresenter Content="{Binding Pots}" />
+                <ContentPresenter Content="{Binding Styles}" />
+            </c:AdaptiveWrapPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

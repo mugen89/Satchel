@@ -61,12 +61,12 @@
 
     <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ===== Spreadsheet list ===== -->
-        <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0" Padding="20,0,12,16">
+        <c:SidePane Key="Sheets" PaneWidth="280" Padding="20,0,12,16">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="6,4,0,14">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -128,7 +128,7 @@
                     </ItemsControl>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== No spreadsheets yet ===== -->
         <Border Grid.Column="1" Margin="40" CornerRadius="{DynamicResource RadiusLarge}" BorderThickness="2" BorderBrush="{DynamicResource StrokeStrongBrush}"
@@ -267,6 +267,34 @@
                              VerticalContentAlignment="Center" Padding="4,6" b:Ui.Placeholder="Type a value or a formula — e.g. =SUM(B2:B10)"
                              PreviewKeyDown="OnFormulaKeyDown" GotKeyboardFocus="OnFormulaFocus" LostKeyboardFocus="OnFormulaLostFocus" />
                 </DockPanel>
+            </Border>
+
+            <!-- find and replace (Ctrl+F, Ctrl+H) -->
+            <Border x:Name="FindBar" DockPanel.Dock="Top" Margin="20,0,20,8" Padding="10,8" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                    BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Visibility="{Binding IsFindOpen, Converter={StaticResource BoolToVis}}" PreviewKeyDown="OnFindBarKeyDown">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" Command="{Binding HideFindCommand}" ToolTip="Close (Esc)" />
+                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Replace" IsChecked="{Binding IsReplaceOpen}" MinHeight="28" Padding="10,0" Margin="8,0,8,0"
+                                      ToolTip="Replace too (Ctrl+H)" />
+                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="All sheets" IsChecked="{Binding FindAllSheets}" MinHeight="28" Padding="10,0" Margin="6,0,0,0"
+                                      ToolTip="Look in every sheet of the workbook" />
+                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Whole cell" IsChecked="{Binding FindWholeCell}" MinHeight="28" Padding="10,0" Margin="6,0,0,0"
+                                      ToolTip="Only cells that are exactly this" />
+                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Aa" IsChecked="{Binding FindMatchCase}" MinHeight="28" Padding="10,0" Margin="12,0,0,0"
+                                      ToolTip="Match upper and lower case" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.ChevronDown}" FontSize="10" Command="{Binding FindNextCommand}" ToolTip="Next (Enter)" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.ChevronUp}" FontSize="10" Command="{Binding FindPreviousCommand}" ToolTip="Previous (Shift+Enter)" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding FindStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,6,0" MinWidth="64" TextAlignment="Right" />
+                        <TextBox x:Name="FindBox" Text="{Binding FindText, UpdateSourceTrigger=PropertyChanged, Delay=200}" MinHeight="30" b:Ui.Placeholder="Find in the sheet — values and formulas"
+                                 b:Ui.SelectAllOnFocus="True" />
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,0" Visibility="{Binding IsReplaceOpen, Converter={StaticResource BoolToVis}}">
+                        <Button DockPanel.Dock="Right" Content="Replace all" Command="{Binding ReplaceAllCommand}" MinHeight="30" Margin="8,0,0,0" ToolTip="Every match (one undo takes it all back)" />
+                        <Button DockPanel.Dock="Right" Content="Replace" Command="{Binding ReplaceOneCommand}" MinHeight="30" Margin="8,0,0,0" ToolTip="This match, then the next (Enter)" />
+                        <TextBox x:Name="ReplaceBox" Text="{Binding ReplaceText, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" b:Ui.Placeholder="Replace with" b:Ui.SelectAllOnFocus="True" />
+                    </DockPanel>
+                </StackPanel>
             </Border>
 
             <!-- sheet tabs and status -->

@@ -1,0 +1,532 @@
+﻿<UserControl x:Class="Satchel.Views.Pages.GambleSpinsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             xmlns:vp="clr-namespace:Satchel.Views.Pages"
+             xmlns:s="clr-namespace:Satchel.Services"
+             Focusable="True" FocusVisualStyle="{x:Null}" PreviewKeyDown="OnPreviewKeyDown">
+    <UserControl.Resources>
+        <DataTemplate DataType="{x:Type vm:SpinBoardPage}">
+            <vp:SpinBoardView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinStudioPage}">
+            <vp:SpinStudioView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinBuyInsPage}">
+            <vp:SpinBuyInsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinTimePage}">
+            <vp:SpinTimeView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinOpponentsPage}">
+            <vp:SpinOpponentsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinRivalsPage}">
+            <vp:SpinRivalsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinCountriesPage}">
+            <vp:SpinCountriesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinHandsPage}">
+            <vp:SpinHandsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinGamesPage}">
+            <vp:SpinGamesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinBankrollPage}">
+            <vp:SpinBankrollView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinDaysPage}">
+            <vp:SpinDaysView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinStreaksPage}">
+            <vp:SpinStreaksView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinSessionsPage}">
+            <vp:SpinSessionsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinBucketPage}">
+            <vp:SpinBucketView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinHeadsUpPage}">
+            <vp:SpinHeadsUpView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpinCardsPage}">
+            <vp:SpinCardsView />
+        </DataTemplate>
+
+        <!-- a bankroll in the strip: its balance, today; a menu for money in and out -->
+        <DataTemplate x:Key="BankrollCard" DataType="{x:Type vm:SpinBankrollCard}">
+            <Grid Margin="0,0,10,10" Width="230">
+                <Button x:Name="card" Style="{StaticResource CardButton}" Padding="14,10,30,10" HorizontalContentAlignment="Stretch" ToolTip="{Binding Name}"
+                        Command="{Binding DataContext.SelectBankrollCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="6" CornerRadius="3" Margin="0,2,12,2" Background="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Hide}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,2,0,0"
+                                           Foreground="{DynamicResource TextFaintBrush}" Visibility="{Binding IsPrivate, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Site}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding BalanceText}" Style="{StaticResource GambleFigure}" FontSize="19" Margin="0,4,0,0" />
+                            <TextBlock x:Name="caption" Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                            <ProgressBar Value="{Binding Goal, Mode=OneWay}" Maximum="1" Height="3" Margin="0,6,0,0" ToolTip="Towards the goal"
+                                         Visibility="{Binding HasGoal, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"
+                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Money in and out, the bankroll">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Deposit…" Icon="{x:Static core:Glyphs.Download}"
+                                      Command="{Binding PlacementTarget.Tag.DepositCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                            <MenuItem Header="Withdrawal…" Icon="{x:Static core:Glyphs.Upload}"
+                                      Command="{Binding PlacementTarget.Tag.WithdrawCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                            <MenuItem Header="Bonus…" Icon="{x:Static core:Glyphs.Sparkle}"
+                                      Command="{Binding PlacementTarget.Tag.BonusCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                            <MenuItem Header="Set the balance…" Icon="{x:Static core:Glyphs.Edit}"
+                                      Command="{Binding PlacementTarget.Tag.SetBalanceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                            <Separator />
+                            <MenuItem Header="Pull its folders" Icon="{x:Static core:Glyphs.Sync}"
+                                      Command="{Binding PlacementTarget.Tag.PullBankrollCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                            <MenuItem Header="Bankroll…" Icon="{x:Static core:Glyphs.Settings}"
+                                      Command="{Binding PlacementTarget.Tag.EditBankrollCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                            <MenuItem Header="{Binding IsClosed, Converter={StaticResource BoolToString}, ConverterParameter='Open it again|Close it'}" Icon="{x:Static core:Glyphs.Archive}"
+                                      Command="{Binding PlacementTarget.Tag.ToggleClosedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Bankroll}" />
+                            <Separator />
+                            <MenuItem Header="Delete…" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                      Command="{Binding PlacementTarget.Tag.DeleteBankrollCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="card" Property="BorderBrush" Value="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                    <Setter TargetName="card" Property="BorderThickness" Value="2" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsUp}" Value="True">
+                    <Setter TargetName="caption" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                    <Setter TargetName="caption" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsClosed}" Value="True">
+                    <Setter TargetName="card" Property="Opacity" Value="0.6" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a session: where, games, how it went -->
+        <DataTemplate x:Key="SpinSessionRowTemplate" DataType="{x:Type vm:SpinSessionRow}">
+            <Grid x:Name="row" Background="Transparent">
+                <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open: every game of the session"
+                        Command="{Binding DataContext.OpenSessionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Margin="0,0,12,0" VerticalAlignment="Center"
+                                Background="{Binding Source=orange, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                            <TextBlock Text="{x:Static core:Glyphs.Lightning}" FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" />
+                        </Border>
+                        <StackPanel DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center" MinWidth="96">
+                            <TextBlock x:Name="amount" Text="{Binding AmountText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding DayText}" Style="{StaticResource Caption}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button x:Name="delete" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" ToolTip="Delete the session and its games" Opacity="0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-14,0"
+                        Command="{Binding DataContext.DeleteSessionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsUp}" Value="True">
+                    <Setter TargetName="amount" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDown}" Value="True">
+                    <Setter TargetName="amount" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMouseOver, ElementName=row}" Value="True" />
+                        <Condition Binding="{Binding IsRunning}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="delete" Property="Opacity" Value="1" />
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar Margin="0,4,0,8" MinTitleWidth="260">
+                <DockPanel>
+                    <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource GambleBadge}" Margin="0,2,12,0" VerticalAlignment="Top" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" FontSize="22" />
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource GamblePeriods}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Button Style="{StaticResource AccentButton}" Content="Pull in new files" b:Ui.Icon="{x:Static core:Glyphs.Sync}" Command="{Binding PullCommand}" Margin="0,0,8,0"
+                            IsEnabled="{Binding IsImporting, Converter={StaticResource Not}}" Visibility="{Binding HasFolders, Converter={StaticResource BoolToVis}}"
+                            ToolTip="Reads what's new or changed in each bankroll's folders since the last pull (a bankroll's folders: its ⋯ → Bankroll…)" />
+                    <Button x:Name="ImportButton" Content="Bring in files" b:Ui.Icon="{x:Static core:Glyphs.Import}" b:Ui.MenuOnClick="True" Margin="0,0,8,0"
+                            Tag="{Binding}" IsEnabled="{Binding IsImporting, Converter={StaticResource Not}}"
+                            ToolTip="PokerStars tournament summaries (TS…) and hand histories (HH…): files or whole folders — or drop them on the page. Duplicates are skipped.">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Files…" Icon="{x:Static core:Glyphs.Document}"
+                                          Command="{Binding PlacementTarget.Tag.ImportFilesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="A folder (with its subfolders)…" Icon="{x:Static core:Glyphs.Folder}"
+                                          Command="{Binding PlacementTarget.Tag.ImportFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <Separator />
+                                <MenuItem Header="Folders for Pull…" Icon="{x:Static core:Glyphs.Settings}"
+                                          Command="{Binding PlacementTarget.Tag.EditFoldersCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Content="Money" b:Ui.Icon="{x:Static core:Glyphs.Bank}" b:Ui.MenuOnClick="True" Margin="0,0,8,0" Tag="{Binding}"
+                            ToolTip="Deposits, withdrawals and bonuses of a bankroll — and new bankrolls">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Withdrawal…" Icon="{x:Static core:Glyphs.Upload}" Command="{Binding PlacementTarget.Tag.WithdrawAnyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Deposit…" Icon="{x:Static core:Glyphs.Download}" Command="{Binding PlacementTarget.Tag.DepositAnyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Bonus…" Icon="{x:Static core:Glyphs.Sparkle}" Command="{Binding PlacementTarget.Tag.BonusAnyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Set the balance…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding PlacementTarget.Tag.SetBalanceAnyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <Separator />
+                                <MenuItem Header="New bankroll…" Icon="{x:Static core:Glyphs.Add}" Command="{Binding PlacementTarget.Tag.NewBankrollCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Content="Log by hand" b:Ui.Icon="{x:Static core:Glyphs.Add}" b:Ui.MenuOnClick="True" Margin="0,0,8,0" Tag="{Binding}"
+                            ToolTip="Games typed in instead of brought in from files">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Start a session (log each game as it ends)" Icon="{x:Static core:Glyphs.Play}"
+                                          Command="{Binding PlacementTarget.Tag.StartCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Log a past session…" Icon="{x:Static core:Glyphs.Add}" InputGestureText="Ctrl+N"
+                                          Command="{Binding PlacementTarget.Tag.LogPastCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </c:HeaderBar>
+
+            <!-- ===== the bankrolls (1.4.9): pick one, or every bankroll ===== -->
+            <DockPanel Margin="0,0,0,6" Visibility="{Binding HasBankrolls, Converter={StaticResource BoolToVis}}">
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="4,0,0,0">
+                    <Button Style="{StaticResource GhostButton}" Content="New bankroll" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewBankrollCommand}" MinHeight="30" />
+                    <Button Style="{StaticResource LinkButton}" FontSize="12" Command="{Binding ToggleShowClosedCommand}" HorizontalAlignment="Center" Margin="0,6,0,0"
+                            Content="{Binding ShowClosed, Converter={StaticResource BoolToString}, ConverterParameter='Hide closed|Show closed'}"
+                            Visibility="{Binding HasClosed, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding BankrollCards}" ItemTemplate="{StaticResource BankrollCard}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </DockPanel>
+
+            <!-- ===== the views, in groups ===== -->
+            <ItemsControl ItemsSource="{Binding ViewGroups}" Focusable="False" Margin="0,0,0,4">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:SpinViewGroup}">
+                        <StackPanel Margin="0,0,14,8">
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource Caption}" FontSize="11" Margin="4,0,0,3" />
+                            <Border Style="{StaticResource SegmentHost}">
+                                <ItemsControl ItemsSource="{Binding Views}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="11,0"
+                                                         Command="{Binding DataContext.SetViewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Value}">
+                                                <RadioButton.IsChecked>
+                                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                        <Binding Path="Value" />
+                                                        <Binding Path="DataContext.View" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                    </MultiBinding>
+                                                </RadioButton.IsChecked>
+                                            </RadioButton>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel Margin="0,0,0,12">
+                <ItemsControl ItemsSource="{Binding Levels}" Focusable="False" Margin="0,0,10,6" VerticalAlignment="Center"
+                              Visibility="{Binding HasLevels, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" Margin="0,0,6,0" Padding="11,0"
+                                         Command="{Binding DataContext.SetLevelCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                <RadioButton.IsChecked>
+                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                        <Binding Path="Value" />
+                                        <Binding Path="DataContext.Level" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </RadioButton.IsChecked>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Sites}" Focusable="False" Margin="0,0,10,6" VerticalAlignment="Center"
+                              Visibility="{Binding HasSites, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" Margin="0,0,6,0" Padding="11,0"
+                                         Command="{Binding DataContext.SetSiteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                <RadioButton.IsChecked>
+                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                        <Binding Path="Value" />
+                                        <Binding Path="DataContext.Site" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </RadioButton.IsChecked>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding FilterText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,6"
+                           Visibility="{Binding FilterText, Converter={StaticResource HasValueToVis}}" />
+                <Button Style="{StaticResource LinkButton}" Content="Show everything" Command="{Binding ClearFiltersCommand}" FontSize="12" VerticalAlignment="Center" Margin="0,0,14,6"
+                        Visibility="{Binding Filtered, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,0,6" Visibility="{Binding HasFolders, Converter={StaticResource BoolToVis}}">
+                    <Run Text="{Binding PullText, Mode=OneWay}" /><Run Text=" · " /><Hyperlink Command="{Binding EditFoldersCommand}" Foreground="{DynamicResource AccentTextBrush}" TextDecorations="{x:Null}">folders</Hyperlink>
+                </TextBlock>
+            </WrapPanel>
+
+            <!-- ===== a statistics view ===== -->
+            <ContentControl Content="{Binding CurrentPage}" Focusable="False" Visibility="{Binding IsOverview, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+
+            <StackPanel Visibility="{Binding IsOverview, Converter={StaticResource BoolToVis}}">
+            <!-- ===== goals: games today / this week; the stop-loss, breaks and pay tables ===== -->
+            <DockPanel Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Goals &amp; pay tables" b:Ui.Icon="{x:Static core:Glyphs.Target}"
+                        Command="{Binding EditSettingsCommand}" VerticalAlignment="Center" MinHeight="30"
+                        ToolTip="Games a day or a week, a stop-loss for a session, a break reminder — and each site's fee and how it shares big prize pools" />
+                <WrapPanel VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding Goals}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SpinGoalBar}">
+                                <StackPanel Margin="0,0,22,4" Width="170">
+                                    <TextBlock x:Name="label" Text="{Binding Label}" Style="{StaticResource Caption}" />
+                                    <ProgressBar Value="{Binding Fraction, Mode=OneWay}" Maximum="1" Height="5" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsReached}" Value="True">
+                                        <Setter TargetName="label" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding RulesText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,0,4"
+                               Visibility="{Binding RulesText, Converter={StaticResource HasValueToVis}}" />
+                </WrapPanel>
+            </DockPanel>
+
+            <!-- ===== the session that's running: log each game as it ends ===== -->
+            <Border Style="{StaticResource Card}" Padding="18,16" Margin="0,8,0,18" BorderThickness="1.5" b:Motion.Enter="True"
+                    BorderBrush="{Binding Color, Converter={StaticResource PaletteBrush}}" Visibility="{Binding HasLive, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel DataContext="{Binding Live}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding NetText}" VerticalAlignment="Center" Margin="0,0,16,0" FontSize="22">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GambleFigure}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsUp}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsDown}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Button Content="All games" b:Ui.Icon="{x:Static core:Glyphs.List}" Command="{Binding OpenDetailsCommand}" Margin="0,0,8,0"
+                                    ToolTip="Every game of this session — fix a prize or remove a game" />
+                            <Button Style="{StaticResource AccentButton}" Content="End session" b:Ui.Icon="{x:Static core:Glyphs.Flag}" Command="{Binding EndCommand}"
+                                    ToolTip="What came out is what the games paid" />
+                        </StackPanel>
+                        <Grid DockPanel.Dock="Left" Width="42" Height="42" Margin="0,0,14,0">
+                            <Ellipse Fill="{Binding Source=orange, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" />
+                            <Ellipse Stroke="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" StrokeThickness="2" Opacity="0.6">
+                                <Ellipse.Triggers>
+                                    <EventTrigger RoutedEvent="Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.25" To="0.9" Duration="0:0:1.2" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Ellipse.Triggers>
+                            </Ellipse>
+                            <TextBlock Text="{x:Static core:Glyphs.Lightning}" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" />
+                        </Grid>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"><Run Text="Playing now" /><Run Text="  " /><Run Text="{Binding ElapsedText, Mode=OneWay}" Foreground="{Binding Source=orange, Converter={StaticResource PaletteBrush}}" /><Run Text="  ·  " /><Run Text="{Binding GamesText, Mode=OneWay}" /></TextBlock>
+                            <TextBlock Text="{Binding DetailText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- site, tables at once, format -->
+                    <WrapPanel DataContext="{Binding Live}" Margin="56,12,0,0">
+                        <TextBlock Text="Site" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,6" />
+                        <ComboBox IsEditable="True" Text="{Binding Venue, UpdateSourceTrigger=LostFocus}" Width="170" MinHeight="30" Margin="0,0,20,6"
+                                  ItemsSource="{Binding DataContext.Venues, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <TextBlock Text="Tables at once" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,20,6">
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Remove}" FontSize="10" Command="{Binding FewerTablesCommand}" ToolTip="Fewer" />
+                            <TextBlock Text="{Binding Tables}" FontWeight="SemiBold" MinWidth="24" TextAlignment="Center" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" FontSize="10" Command="{Binding MoreTablesCommand}" ToolTip="More" />
+                        </StackPanel>
+                        <CheckBox Content="Spin &amp; Go Max (3–8 players)" IsChecked="{Binding IsMax}" VerticalAlignment="Center" Margin="0,0,0,6" />
+                    </WrapPanel>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,10,0,14" />
+                    <ContentPresenter Content="{Binding Logger}" />
+
+                    <!-- the last games -->
+                    <StackPanel DataContext="{Binding Live}" Visibility="{Binding HasGames, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
+                        <TextBlock Text="Last games — newest first" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource SpinGameChip}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== nothing yet ===== -->
+            <Border Style="{StaticResource GambleCard}" Padding="28,26" Margin="0,8,0,18" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                <StackPanel HorizontalAlignment="Center" MaxWidth="580">
+                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <TextBlock Text="No Spin &amp; Go games yet" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Start with a bankroll: the money you keep for Spin &amp; Go at a site, with the amount it starts with and its own folders. Then bring in the site's files — PokerStars tournament summaries (TS…) and hand histories (HH…), as often as you like: games already in are skipped. Or log each game by hand as it ends. You'll see your balance, deposits and withdrawals, how often you win against what you need, every day and every streak, the hours you play best, your opponents, and how you play your hands." />
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button Style="{StaticResource AccentButton}" Content="New bankroll" b:Ui.Icon="{x:Static core:Glyphs.Bank}" Command="{Binding NewBankrollCommand}" Margin="0,0,8,0"
+                                ToolTip="It starts with an amount; set its folders and its games come in by themselves" />
+                        <Button Content="Bring in files" b:Ui.Icon="{x:Static core:Glyphs.Import}" Command="{Binding ImportFilesCommand}" Margin="0,0,8,0" />
+                        <Button Content="A folder" b:Ui.Icon="{x:Static core:Glyphs.Folder}" Command="{Binding ImportFolderCommand}" Margin="0,0,8,0" />
+                        <Button Content="Folders for Pull" b:Ui.Icon="{x:Static core:Glyphs.Sync}" Command="{Binding EditFoldersCommand}" Margin="0,0,8,0"
+                                ToolTip="Set where the site saves its files once; then Pull in new files reads only what's new" />
+                        <Button Content="Start a session" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding StartCommand}" Margin="0,0,8,0" />
+                        <Button Content="Log a past session" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogPastCommand}" />
+                    </WrapPanel>
+                    <TextBlock Text="Tip: drop the files or folders anywhere on this page." Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- ===== what the files brought, and the strongest findings ===== -->
+            <TextBlock Text="{Binding ImportText}" Style="{StaticResource Caption}" Margin="2,0,0,8" Visibility="{Binding ImportText, Converter={StaticResource HasValueToVis}}" />
+            <Border Style="{StaticResource GambleCard}" Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Every finding about time" Command="{Binding SetViewCommand}" CommandParameter="time"
+                                FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="What the numbers say" Style="{StaticResource Subtitle}" FontSize="15" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Highlights}" Focusable="False" />
+                </StackPanel>
+            </Border>
+
+            <!-- ===== the numbers ===== -->
+            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource GambleTiles}" Margin="0,4,0,12" Visibility="{Binding HasGames, Converter={StaticResource BoolToVis}}" />
+
+            <Grid Visibility="{Binding HasGames, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="2*" MinWidth="280" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <Border Style="{StaticResource GambleCard}" Visibility="{Binding HasGames, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Running total, game by game" Style="{StaticResource Subtitle}" />
+                            <TextBlock Text="{Binding ChartNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Visibility="{Binding ChartNote, Converter={StaticResource HasValueToVis}}" />
+                            <c:ProfitChart Points="{Binding Points}" Currency="{Binding ChartCurrency}" ExpectedLabel="without multiplier luck" Height="240" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <ContentPresenter Content="{Binding RecentDays}" />
+                    <WrapPanel Margin="2,-8,0,18">
+                        <Button Style="{StaticResource LinkButton}" Content="Every day" Command="{Binding SetViewCommand}" CommandParameter="days" FontSize="12" Margin="0,0,16,0" />
+                        <Button Style="{StaticResource LinkButton}" Content="Streaks" Command="{Binding SetViewCommand}" CommandParameter="streaks" FontSize="12" Margin="0,0,16,0" />
+                        <Button Style="{StaticResource LinkButton}" Content="Sessions" Command="{Binding SetViewCommand}" CommandParameter="sessions" FontSize="12" Margin="0,0,16,0" />
+                        <Button Style="{StaticResource LinkButton}" Content="Export the games (CSV)" Command="{Binding ExportGamesCommand}" FontSize="12"
+                                Visibility="{Binding HasGames, Converter={StaticResource BoolToVis}}" />
+                    </WrapPanel>
+                </StackPanel>
+                <ItemsControl Grid.Column="2" ItemsSource="{Binding Breakdowns}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:GambleBreakdown}">
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BreakdownTemplate}" Margin="0,0,0,18" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+    <c:DropOverlay x:Name="DropZone" Title="Drop to bring in Spin &amp; Go files"
+                   Hint="Tournament summaries and hand histories (.txt), or folders with them. Games and hands already in are skipped." />
+    <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0" Padding="16,8" CornerRadius="16" Background="{DynamicResource ElevatedBrush}"
+            BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Visibility="{Binding IsImporting, Converter={StaticResource BoolToVis}}">
+        <TextBlock Text="Reading the files…" VerticalAlignment="Center" />
+    </Border>
+    </Grid>
+</UserControl>

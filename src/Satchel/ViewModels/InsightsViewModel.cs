@@ -16,12 +16,14 @@ public sealed partial class InsightsViewModel : PageViewModel
 {
     private readonly INavigator _nav;
     private readonly DataStore _store;
+    private readonly Services.SettingsService? _settings;
     private DateTime _gridStart;
 
-    public InsightsViewModel(INavigator nav, DataStore store)
+    public InsightsViewModel(INavigator nav, DataStore store, Services.SettingsService settings)
     {
         _nav = nav;
         _store = store;
+        _settings = settings;
     }
 
     public override string Title => "Insights";
@@ -33,6 +35,18 @@ public sealed partial class InsightsViewModel : PageViewModel
     public ObservableCollection<ChartPoint> WatchedWeekly { get; } = [];
     public ObservableCollection<ChartPoint> Mood { get; } = [];
     public ObservableCollection<ChartPoint> Reviews { get; } = [];
+    // 1.4.5: Health and Skills
+    public ObservableCollection<ChartPoint> Weight { get; } = [];
+    public ObservableCollection<ChartPoint> SleepWeekly { get; } = [];
+    public ObservableCollection<ChartPoint> ExerciseWeekly { get; } = [];
+    public ObservableCollection<ChartPoint> PracticeWeekly { get; } = [];
+    [ObservableProperty] private bool _hasWeight;
+    [ObservableProperty] private bool _hasSleep;
+    [ObservableProperty] private bool _hasExercise;
+    [ObservableProperty] private bool _hasPractice;
+    [ObservableProperty] private string _weightText = "";
+    [ObservableProperty] private string _sleepText = "";
+    [ObservableProperty] private string _weightUnit = "kg";
 
     [ObservableProperty] private string _activityText = "";
     [ObservableProperty] private string _moodText = "";
@@ -45,7 +59,8 @@ public sealed partial class InsightsViewModel : PageViewModel
     private sealed record Raw(
         List<DateTime> TasksDone, List<DateTime> NotesCreated, List<(DateTime Date, int Mood)> Moods, List<(DateTime Date, int Pages)> Reading,
         List<(DateTime Date, int Minutes)> Play, List<DateTime> VideosWatched, List<DateTime> Episodes, List<DateTime> Movies, List<(DateTime At, int Grade)> Reviews,
-        List<DateTime> Photos, List<DateTime> Bookmarks, List<DateTime> BooksFinished, List<DateTime> GamesFinished, List<DateTime> Journals);
+        List<DateTime> Photos, List<DateTime> Bookmarks, List<DateTime> BooksFinished, List<DateTime> GamesFinished, List<DateTime> Journals,
+        List<HealthEntry> Health, List<(DateTime Date, int Minutes)> Practice);
 
     private async Task LoadAsync()
     {
@@ -71,7 +86,10 @@ public sealed partial class InsightsViewModel : PageViewModel
                     db.Bookmarks.Where(b => b.CreatedAt >= since).Select(b => b.CreatedAt).ToList(),
                     db.Books.Where(b => b.FinishedAt != null).Select(b => b.FinishedAt!.Value).ToList(),
                     db.Games.Where(g => g.FinishedAt != null).Select(g => g.FinishedAt!.Value).ToList(),
-                    db.Notes.Where(n => n.Type == NoteType.Journal && !n.IsTrashed && n.JournalDate != null && n.JournalDate >= since).Select(n => n.JournalDate!.Value).ToList());
+                    db.Notes.Where(n => n.Type == NoteType.Journal && !n.IsTrashed && n.JournalDate != null && n.JournalDate >= since).Select(n => n.JournalDate!.Value).ToList(),
+                    db.HealthEntries.Where(e => e.Date >= since && (e.Kind == HealthKind.Weight || e.Kind == HealthKind.Sleep || e.Kind == HealthKind.Workout)).ToList(),
+                    db.SkillPractices.Where(p => p.Date >= since).Select(p => new { p.Date, p.Minutes }).ToList().Select(p => (p.Date, p.Minutes))
+                        .Concat(db.StudySessions.Where(x => x.Date >= since).Select(x => new { x.Date, x.Minutes }).ToList().Select(x => (x.Date, x.Minutes))).ToList());
             });
             Build(raw);
         }
@@ -93,6 +111,8 @@ public sealed partial class InsightsViewModel : PageViewModel
         Count(r.TasksDone); Count(r.NotesCreated); Count(r.Reading.Select(x => x.Date)); Count(r.Play.Select(x => x.Date)); Count(r.VideosWatched);
         Count(r.Episodes); Count(r.Movies); Count(r.Photos.Select(d => d.Date).Distinct()); Count(r.Bookmarks); Count(r.Journals);
         Count(r.Reviews.Select(x => x.At.Date).Distinct());
+        Count(r.Health.Where(e => e.Kind == HealthKind.Workout).Select(e => e.Date));
+        Count(r.Practice.Select(x => x.Date.Date).Distinct());
         Activity.Clear();
         for (var d = _gridStart; d <= today; d = d.AddDays(1))
             Activity.Add(new ChartPoint(d.ToString("MMM", culture), perDay.GetValueOrDefault(d), d.ToString("ddd d MMM yyyy", culture)));
@@ -147,6 +167,34 @@ public sealed partial class InsightsViewModel : PageViewModel
         HasReviews = r.Reviews.Any(x => x.At >= today.AddDays(-29));
         var recent = r.Reviews.Where(x => x.At >= today.AddDays(-29)).ToList();
         ReviewText = recent.Count == 0 ? "" : $"{recent.Count} answers · {Math.Round(100.0 * recent.Count(x => x.Grade >= 3) / recent.Count)}% remembered";
+
+        // ----- health (1.4.5): weight over half a year, sleep and exercise by the week -----
+        HealthUnits.Imperial = _settings?.Current.HealthImperial ?? false;
+        WeightUnit = HealthUnits.WeightUnit;
+        Weight.Clear();
+        var weights = r.Health.Where(e => e.Kind == HealthKind.Weight && e.Value > 0).GroupBy(e => e.Date.Date).ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.Date).First().Value);
+        for (var d = today.AddDays(-179); d <= today; d = d.AddDays(1))
+            Weight.Add(new ChartPoint(d.ToString("d MMM", culture), weights.TryGetValue(d, out var kg) ? Math.Round(HealthUnits.ToShownWeight(kg), 1) : -1, d.ToString("ddd d MMM", culture)));
+        HasWeight = weights.Keys.Count(d => d >= today.AddDays(-179)) >= 2;
+        var lastWeights = weights.Where(kv => kv.Key >= today.AddDays(-179)).OrderBy(kv => kv.Key).ToList();
+        WeightText = lastWeights.Count >= 2
+            ? $"{HealthUnits.Weight(lastWeights[^1].Value)} now · {(lastWeights[^1].Value >= lastWeights[0].Value ? "+" : "−")}{Math.Abs(HealthUnits.ToShownWeight(lastWeights[^1].Value) - HealthUnits.ToShownWeight(lastWeights[0].Value)).ToString("0.#", culture)} {HealthUnits.WeightUnit} since {lastWeights[0].Key.ToString("d MMM", culture)}"
+            : "";
+        Fill(ExerciseWeekly, Weekly(r.Health.Where(e => e.Kind == HealthKind.Workout).Select(e => (e.Date, e.Value)), "min"));
+        HasExercise = ExerciseWeekly.Any(p => p.Value > 0);
+        SleepWeekly.Clear();
+        var nights = r.Health.Where(e => e.Kind == HealthKind.Sleep && e.Value > 0).ToList();
+        for (int i = 0; i < 12; i++)
+        {
+            var start = weekStart.AddDays(7 * i);
+            var week = nights.Where(e => e.Date >= start && e.Date < start.AddDays(7)).ToList();
+            SleepWeekly.Add(new ChartPoint(start.ToString("d MMM", culture), week.Count == 0 ? 0 : Math.Round(week.Average(e => e.Value), 1), $"Week of {start.ToString("d MMM", culture)} · {week.Count} nights"));
+        }
+        HasSleep = SleepWeekly.Any(p => p.Value > 0);
+        var recentNights = nights.Where(e => e.Date >= today.AddDays(-29)).ToList();
+        SleepText = recentNights.Count == 0 ? "" : $"{HealthUnits.SleepHours(recentNights.Average(e => e.Value))} a night on average over the last 30 days";
+        Fill(PracticeWeekly, Weekly(r.Practice.Select(x => (x.Date, x.Minutes / 60.0)), "h").Select(p => p with { Value = Math.Round(p.Value, 1) }));
+        HasPractice = PracticeWeekly.Any(p => p.Value > 0);
 
         // ----- headline numbers -----
         Stats.Clear();

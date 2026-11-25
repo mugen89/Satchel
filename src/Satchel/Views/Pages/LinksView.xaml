@@ -1,0 +1,110 @@
+<UserControl x:Class="Satchel.Views.Pages.LinksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <!-- Links (1.5.5): the graph of what links to what -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="LinkRow" DataType="{x:Type s:LinkItem}">
+            <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Show it in the graph (click again to open it)"
+                    Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="7" Margin="0,0,10,0"
+                            Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding KindName}" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="260">
+            <StackPanel>
+                <TextBlock Text="Links" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding StatsText}" Style="{StaticResource Caption}" Margin="2,2,0,0" />
+            </StackPanel>
+            <WrapPanel VerticalAlignment="Center">
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" b:Ui.Placeholder="Find an item" Width="220" MinHeight="32"
+                         b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,10,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Notes" b:Ui.Icon="{x:Static core:Glyphs.Notes}" IsChecked="{Binding ShowNotes}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Tasks" b:Ui.Icon="{x:Static core:Glyphs.Checkbox}" IsChecked="{Binding ShowTasks}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Projects" b:Ui.Icon="{x:Static core:Glyphs.Projects}" IsChecked="{Binding ShowProjects}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Books" b:Ui.Icon="{x:Static core:Glyphs.Book}" IsChecked="{Binding ShowBooks}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Boards" b:Ui.Icon="{x:Static core:Glyphs.Tiles}" IsChecked="{Binding ShowBoards}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Documents" b:Ui.Icon="{x:Static core:Glyphs.Document}" IsChecked="{Binding ShowDocs}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Worlds" b:Ui.Icon="{x:Static core:Glyphs.World}" IsChecked="{Binding ShowWorlds}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Contacts" b:Ui.Icon="{x:Static core:Glyphs.People}" IsChecked="{Binding ShowContacts}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Videos" b:Ui.Icon="{x:Static core:Glyphs.Video}" IsChecked="{Binding ShowVideos}" Margin="0,0,6,6" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Bills" b:Ui.Icon="{x:Static core:Glyphs.Card}" IsChecked="{Binding ShowBills}" Margin="0,0,6,6" ToolTip="Bills and subscriptions (Money)" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Vault" b:Ui.Icon="{x:Static core:Glyphs.Shield}" IsChecked="{Binding ShowAccounts}" Margin="0,0,6,6" ToolTip="Accounts in the Vault" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Files" b:Ui.Icon="{x:Static core:Glyphs.ProtectedDocument}" IsChecked="{Binding ShowFiles}" Margin="0,0,6,6" ToolTip="Files in the File vault" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Software" b:Ui.Icon="{x:Static core:Glyphs.Package}" IsChecked="{Binding ShowSoftware}" Margin="0,0,10,6" ToolTip="Programs, libraries and scripts" />
+                <ToggleButton Style="{StaticResource Chip}" Content="Unlinked too" IsChecked="{Binding ShowAll}" Margin="0,0,10,6"
+                              ToolTip="Show the notes, documents, projects, books, boards and worlds nothing links to (and that link to nothing) as well — tasks, videos, bills and the rest only show once something links to them" />
+                <Button Content="Fit" b:Ui.Icon="{x:Static core:Glyphs.FullScreen}" Command="{Binding FitCommand}" Margin="0,0,8,6" ToolTip="Everything in view" />
+                <Button Style="{StaticResource AccentButton}" Content="Refresh" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding LoadCommand}" Margin="0,0,0,6" ToolTip="Read the links again (Ctrl+N)" />
+            </WrapPanel>
+        </c:HeaderBar>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                <Grid>
+                    <c:LinkGraph x:Name="Graph" Data="{Binding Graph}" SelectedKey="{Binding SelectedKey, Mode=TwoWay}" Highlight="{Binding Search}" />
+                    <TextBlock Text="Drag an item to move it · drag the background to look around · the wheel zooms · double-click opens" Style="{StaticResource Caption}"
+                               HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,10" IsHitTestVisible="False" />
+                    <c:Spinner Width="20" Height="20" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+                    <!-- nothing linked yet -->
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                        <Border Style="{StaticResource EmptyIcon}" HorizontalAlignment="Center">
+                            <TextBlock Text="{x:Static core:Glyphs.Link}" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource AccentTextBrush}" />
+                        </Border>
+                        <TextBlock Text="Nothing is linked yet" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,14,0,6" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="In a note or a board note, type [[ and pick a note, a task, a project, a book, a board, a document — or a contact, a video, a bill, a vault account or a file. It becomes a link (Ctrl+click opens it). In a Library document, write [[Its title]]. Everything linked shows up here, joined by strings." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- the item chosen -->
+            <Border Grid.Column="1" Style="{StaticResource Card}" Width="320" Margin="16,0,0,0" Padding="18,14" VerticalAlignment="Top"
+                    Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}}">
+                <StackPanel DataContext="{Binding Selected}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" ToolTip="Close (Esc)"
+                                Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{x:Null}" Click="OnCloseSelected" />
+                        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Margin="0,0,12,0"
+                                Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Button Style="{StaticResource AccentButton}" Content="Open" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <TextBlock Text="Links to" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding DataContext.LinksTo, RelativeSource={RelativeSource AncestorType=UserControl}}" ItemTemplate="{StaticResource LinkRow}" Focusable="False" />
+                    <TextBlock Text="Nothing" Style="{StaticResource Caption}"
+                               Visibility="{Binding DataContext.HasLinksTo, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <TextBlock Text="Linked from" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding DataContext.LinkedFrom, RelativeSource={RelativeSource AncestorType=UserControl}}" ItemTemplate="{StaticResource LinkRow}" Focusable="False" />
+                    <TextBlock Text="Nothing" Style="{StaticResource Caption}"
+                               Visibility="{Binding DataContext.HasLinkedFrom, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

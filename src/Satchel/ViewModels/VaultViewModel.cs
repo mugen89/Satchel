@@ -110,6 +110,14 @@ public sealed partial class VaultViewModel : PageViewModel
             if (!Profiles.Contains(profile)) { SearchText = ""; SelectedFilter = AllFilter; }
             SelectedProfile = profile;
         }
+        // 1.5.9: a link to an account — its profile, with that account open and in view
+        else if (parameter is string s && s.StartsWith("account:", StringComparison.Ordinal) && int.TryParse(s[8..], out var accountId)
+                 && _accounts.FirstOrDefault(a => a.Id == accountId) is { } account && _profiles.FirstOrDefault(p => p.Id == account.ProfileId) is { } owner)
+        {
+            if (!Profiles.Contains(owner)) { SearchText = ""; SelectedFilter = AllFilter; }
+            if (!ReferenceEquals(SelectedProfile, owner)) SelectedProfile = owner;
+            if (Accounts.FirstOrDefault(a => a.Account.Id == accountId) is { } item) ShowAccount(item);
+        }
         else if (parameter is "new") await NewProfile();
         else if (parameter is "generator") await OpenGenerator();
         else if (parameter is "import") await ImportCsv();
@@ -258,15 +266,64 @@ public sealed partial class VaultViewModel : PageViewModel
 
     private void LoadAccounts()
     {
+        foreach (var old in Accounts) old.PropertyChanged -= OnAccountItemChanged;
         Accounts.Clear();
-        if (SelectedProfile == null) { OnPropertyChanged(nameof(SelectedSubtitle)); return; }
-        foreach (var a in _accounts.Where(a => a.ProfileId == SelectedProfile.Id).OrderBy(a => a.SortOrder))
+        if (SelectedProfile == null) { OnPropertyChanged(nameof(SelectedSubtitle)); OnPropertyChanged(nameof(FoldText)); return; }
+        var list = _accounts.Where(a => a.ProfileId == SelectedProfile.Id).OrderBy(a => a.SortOrder).ToList();
+        // 1.5.4: folded when you chose so and there's more than one (one account alone always shows everything)
+        bool fold = _settings.Current.VaultAccountsFolded && list.Count > 1;
+        foreach (var a in list)
         {
             var item = new AccountItemViewModel(a, OnPasswordCopied);
             ApplyHealth(item);
+            // an account the health filter points at stays open
+            item.IsExpanded = !fold || item.IsHighlighted;
+            item.PropertyChanged += OnAccountItemChanged;
             Accounts.Add(item);
         }
         OnPropertyChanged(nameof(SelectedSubtitle));
+        OnPropertyChanged(nameof(FoldText));
+        OnPropertyChanged(nameof(FoldGlyph));
+        OnPropertyChanged(nameof(CanFold));
+    }
+
+    /// <summary>The view brings an account card into view (a link to it was opened, 1.5.9).</summary>
+    public event Action<AccountItemViewModel>? AccountShowRequested;
+
+    /// <summary>A link pointed here: the account opens, glows for a moment and comes into view.</summary>
+    private void ShowAccount(AccountItemViewModel item)
+    {
+        item.IsExpanded = true;
+        item.IsLinkTarget = true;
+        AccountShowRequested?.Invoke(item);
+        _ = FadeAsync();
+
+        async Task FadeAsync()
+        {
+            await Task.Delay(2600);
+            item.IsLinkTarget = false;
+        }
+    }
+
+    private void OnAccountItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AccountItemViewModel.IsExpanded)) { OnPropertyChanged(nameof(FoldText)); OnPropertyChanged(nameof(FoldGlyph)); }
+    }
+
+    /// <summary>"Collapse all" while any card is open, else "Expand all" (1.5.4).</summary>
+    public string FoldText => Accounts.Any(a => a.IsExpanded) ? "Collapse all" : "Expand all";
+    public string FoldGlyph => Accounts.Any(a => a.IsExpanded) ? Glyphs.ChevronUp : Glyphs.ChevronDown;
+    public bool CanFold => Accounts.Count > 1;
+
+    /// <summary>Folds every card of the profile (or opens them all) — and the next profiles open the same way.</summary>
+    [RelayCommand]
+    private void ToggleFoldAll()
+    {
+        bool fold = Accounts.Any(a => a.IsExpanded);
+        foreach (var a in Accounts) a.IsExpanded = !fold;
+        _settings.Current.VaultAccountsFolded = fold;
+        OnPropertyChanged(nameof(FoldText));
+        OnPropertyChanged(nameof(FoldGlyph));
     }
 
     private void ApplyHealth(AccountItemViewModel item)

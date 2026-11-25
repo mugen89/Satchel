@@ -278,6 +278,8 @@
                             </StackPanel>
                         </DockPanel>
 
+                        <!-- 1.5.5: what links to this book -->
+                        <c:Backlinks Kind="book" ItemId="{Binding Id}" ShowEmpty="False" Margin="0,14,0,0" />
                         <ItemsControl ItemsSource="{x:Static vm:ReadingViewModel.Statuses}" Focusable="False" Margin="0,14,0,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>

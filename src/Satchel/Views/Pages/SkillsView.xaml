@@ -1,0 +1,427 @@
+<UserControl x:Class="Satchel.Views.Pages.SkillsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="CardHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <!-- A skill's badge: its emoji (or a target) on its colour -->
+        <DataTemplate x:Key="SkillBadge" DataType="{x:Type vm:SkillNode}">
+            <Grid Width="40" Height="40">
+                <Ellipse Fill="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" />
+                <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Target}" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                <TextBlock x:Name="emoji" Text="{Binding Emoji}" FontFamily="Segoe UI Emoji" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasEmoji}" Value="True">
+                    <Setter TargetName="glyph" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="emoji" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- "Lv 4" -->
+        <DataTemplate x:Key="LevelChip" DataType="{x:Type vm:SkillNode}">
+            <Border CornerRadius="9" Padding="7,1" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" VerticalAlignment="Center" ToolTip="{Binding LevelText}">
+                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}"><Run Text="Lv " /><Run Text="{Binding Level, Mode=OneWay}" /></TextBlock>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel: the tree ===== -->
+        <c:SidePane Key="Skills">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Skills" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
+                <!-- the running timer -->
+                <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="12,10" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}"
+                        Visibility="{Binding IsTimerRunning, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="Practising now" Style="{StaticResource Overline}" Foreground="{DynamicResource AccentTextBrush}" />
+                        <TextBlock Text="{Binding RunningSkill.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Stop" b:Ui.Icon="{x:Static core:Glyphs.Pause}" Command="{Binding StopTimerCommand}" MinHeight="30" />
+                            <TextBlock Text="{Binding TimerText}" FontFamily="{StaticResource MonoFont}" FontSize="20" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Button DockPanel.Dock="Top" Style="{StaticResource AccentButton}" Content="New skill" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewSkillCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,12" ToolTip="Ctrl+N" />
+                <StackPanel DockPanel.Dock="Bottom" Margin="6,10,6,0">
+                    <TextBlock Text="{Binding WeekText}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding StreakText}" Style="{StaticResource Caption}" Visibility="{Binding StreakText, Converter={StaticResource HasValueToVis}}" />
+                    <TextBlock Text="{Binding TotalText}" Style="{StaticResource Caption}" Visibility="{Binding TotalText, Converter={StaticResource HasValueToVis}}" />
+                    <CheckBox Content="Show archived skills" IsChecked="{Binding ShowArchived}" FontSize="12" Margin="0,10,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <RadioButton Style="{StaticResource SideItem}" Content="All skills" b:Ui.Icon="{x:Static core:Glyphs.Grid}" GroupName="skillsnav"
+                                     IsChecked="{Binding IsDetail, Converter={StaticResource Not}, Mode=OneWay}" Command="{Binding CloseCommand}" />
+                        <ItemsControl ItemsSource="{Binding Tree}" Focusable="False" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SkillNode}">
+                                    <Grid x:Name="row" Visibility="{Binding IsShown, Converter={StaticResource BoolToVis}}">
+                                        <Border x:Name="bg" CornerRadius="{DynamicResource RadiusSmall}" Background="Transparent" />
+                                        <DockPanel Margin="{Binding IndentMargin}">
+                                            <Button x:Name="chev" DockPanel.Dock="Left" Style="{StaticResource IconButtonSmall}" Width="20" Height="20" FontSize="8.5" Focusable="False"
+                                                    Content="{x:Static core:Glyphs.ChevronDown}" Visibility="Hidden" Margin="2,0,0,0"
+                                                    Command="{Binding DataContext.ToggleExpandCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource RowButton}" Padding="6,6" HorizontalContentAlignment="Stretch"
+                                                    Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <DockPanel>
+                                                    <ContentPresenter DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource LevelChip}" Margin="6,0,0,0" />
+                                                    <TextBlock x:Name="emoji" DockPanel.Dock="Left" Text="{Binding Emoji}" FontFamily="Segoe UI Emoji" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                               Visibility="{Binding HasEmoji, Converter={StaticResource BoolToVis}}" />
+                                                    <TextBlock x:Name="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Button>
+                                        </DockPanel>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding HasChildren}" Value="True">
+                                            <Setter TargetName="chev" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                            <Setter TargetName="chev" Property="Content" Value="{x:Static core:Glyphs.ChevronRight}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter TargetName="bg" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                            <Setter TargetName="name" Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                            <Setter TargetName="row" Property="Opacity" Value="0.55" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== All skills ===== -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsDetail, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+                <c:HeaderBar Margin="0,4,0,16" MinTitleWidth="220">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Your skills" Style="{StaticResource Title}" FontSize="22" />
+                        <TextBlock Text="Each one levels up with the hours you put in — your practice, the courses linked to it in Learning, and what you had before." Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <Button Style="{StaticResource AccentButton}" Content="New skill" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewSkillCommand}" VerticalAlignment="Center" />
+                </c:HeaderBar>
+                <ItemsControl ItemsSource="{Binding Roots}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <c:AdaptiveWrapPanel MinItemWidth="300" Spacing="16" RowSpacing="16" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:SkillNode}">
+                            <Button x:Name="card" Style="{StaticResource CardButton}" Padding="18,16" HorizontalContentAlignment="Stretch" b:Motion.Enter="True"
+                                    Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource SkillBadge}" Margin="0,0,12,0" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding HoursText}" Style="{StaticResource Caption}" VerticalAlignment="Top" Margin="8,2,0,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding LevelText}" Style="{StaticResource Caption}" Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="6" Margin="0,12,0,0" />
+                                    <DockPanel Margin="0,5,0,0">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding WeekText}" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="{Binding ToNextText}" Style="{StaticResource Caption}" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Skill.NextStep, StringFormat='Next: {0}'}" Margin="0,8,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40"
+                                               Visibility="{Binding Skill.NextStep, Converter={StaticResource HasValueToVis}}" />
+                                    <ItemsControl ItemsSource="{Binding Children}" Focusable="False" Margin="0,10,0,0" Visibility="{Binding HasChildren, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:SkillNode}">
+                                                <Border CornerRadius="10" Padding="8,3" Margin="0,0,6,6" Background="{DynamicResource InputBrush}" ToolTip="{Binding LevelText}">
+                                                    <TextBlock FontSize="12"><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Level, Mode=OneWay, StringFormat='Lv {0}'}" FontWeight="SemiBold"
+                                                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" /></TextBlock>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                    <Setter TargetName="card" Property="Opacity" Value="0.6" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Margin="0,60,0,0" HorizontalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource EmptyIcon}">
+                        <TextBlock Text="{x:Static core:Glyphs.Target}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="What are you getting good at?" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Text="Guitar, Spanish, chess, cooking, C#… Add a skill, then log practice — the level grows with the hours." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
+                    <Button Style="{StaticResource AccentButton}" Content="New skill" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewSkillCommand}" HorizontalAlignment="Center" Margin="0,16,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===== One skill ===== -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsDetail, Converter={StaticResource BoolToVis}}">
+            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" DataContext="{Binding}">
+                <DockPanel Margin="0,4,0,16">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" FontSize="13" Command="{Binding CloseCommand}" ToolTip="All skills (Esc)"
+                            VerticalAlignment="Center" Margin="-6,0,6,0" />
+                    <ContentPresenter DockPanel.Dock="Left" Content="{Binding Selected}" ContentTemplate="{StaticResource SkillBadge}" Margin="0,0,14,0" VerticalAlignment="Center" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Log practice" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogPracticeCommand}" Margin="0,0,8,0" ToolTip="Ctrl+N" />
+                        <Button Style="{StaticResource AccentButton}" Content="Start practising" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding StartTimerCommand}" Margin="0,0,8,0"
+                                Visibility="{Binding IsTimingSelected, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" ToolTip="A timer that logs the time when you stop it (it keeps running if Satchel closes)" />
+                        <Button Style="{StaticResource AccentButton}" Content="{Binding TimerText}" b:Ui.Icon="{x:Static core:Glyphs.Pause}" Command="{Binding StopTimerCommand}" Margin="0,0,8,0"
+                                Visibility="{Binding IsTimingSelected, Converter={StaticResource BoolToVis}}" ToolTip="Stop and log it" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Edit…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditSkillCommand}" />
+                                    <MenuItem Header="Add a sub-skill…" Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewSubSkillCommand}" />
+                                    <MenuItem Header="{Binding Selected.IsArchived, Converter={StaticResource BoolToString}, ConverterParameter='Bring it back|Archive (keeps its hours)'}" Icon="{x:Static core:Glyphs.Archive}"
+                                              Command="{Binding ToggleArchiveCommand}" />
+                                    <MenuItem Header="{Binding Selected.Skill.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                                              Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected.Skill}" />
+                                    <Separator />
+                                    <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeleteSkillCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Selected.Name}" Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Selected.LevelText}" FontWeight="SemiBold" Foreground="{Binding Selected.Color, Converter={StaticResource PaletteBrush}}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- the level -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.HoursText}" FontSize="20" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Selected.ToNextText}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ProgressBar Value="{Binding Selected.Progress, Mode=OneWay}" Maximum="1" Height="8" Margin="0,10,0,0" />
+                        <StackPanel Margin="0,12,0,0" Visibility="{Binding Selected.HasWeeklyGoal, Converter={StaticResource BoolToVis}}">
+                            <ProgressBar Value="{Binding Selected.WeekFraction, Mode=OneWay}" Maximum="1" Height="4" />
+                            <TextBlock Text="{Binding Selected.WeekText}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Selected.WeekText}" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                                   Visibility="{Binding Selected.HasWeeklyGoal, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    </StackPanel>
+                </Border>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <!-- the next step -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <TextBlock Text="{x:Static core:Glyphs.Forward}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Next step" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBox Text="{Binding Selected.Skill.NextStep, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="54" AcceptsReturn="True"
+                                         b:Ui.Placeholder="What to work on next — a song, a chapter, an opening…" />
+                            </StackPanel>
+                        </Border>
+                        <!-- milestones -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <TextBlock Text="{x:Static core:Glyphs.Flag}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Milestones" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Milestones}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type m:SkillMilestone}">
+                                            <Grid x:Name="row" Background="Transparent" Margin="0,0,0,4">
+                                                <DockPanel>
+                                                    <Button x:Name="delete" DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9" Opacity="0"
+                                                            Command="{Binding DataContext.DeleteMilestoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Remove" />
+                                                    <TextBlock x:Name="when" DockPanel.Dock="Right" Text="{Binding WhenText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,4,0" />
+                                                    <CheckBox IsChecked="{Binding IsDone}" VerticalAlignment="Center"
+                                                              Command="{Binding DataContext.ToggleMilestoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                        <TextBlock x:Name="title" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                    </CheckBox>
+                                                </DockPanel>
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="delete" Property="Opacity" Value="1" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                    <Setter TargetName="when" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                                    <Setter TargetName="when" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <DockPanel Margin="0,6,0,0">
+                                    <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddMilestoneCommand}" MinHeight="32" Margin="8,0,0,0" />
+                                    <c:DateBox DockPanel.Dock="Right" SelectedDate="{Binding NewMilestoneDate, Mode=TwoWay}" Placeholder="By when (optional)" KeepTime="False" Width="150" MinHeight="32" Margin="8,0,0,0" />
+                                    <TextBox Text="{Binding NewMilestone, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="Play a whole song, pass B2, 1500 rating…"
+                                             b:Ui.EnterCommand="{Binding AddMilestoneCommand}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <!-- what it is -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <TextBlock Text="{x:Static core:Glyphs.Notes}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Notes" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBox Text="{Binding Selected.Skill.Description, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="70" AcceptsReturn="True"
+                                         b:Ui.Placeholder="Why it matters, how you practise, resources…" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <!-- sub-skills -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding HasSubSkills, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Add" Command="{Binding NewSubSkillCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Grid9}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Sub-skills" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Selected.Children}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:SkillNode}">
+                                            <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch"
+                                                    Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <ContentPresenter DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource LevelChip}" />
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding HoursText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                    <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="4" Margin="0,5,0,0" />
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <!-- courses -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Link a course" Command="{Binding LinkCourseCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Learn}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Courses" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Courses}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:SkillCourseRow}">
+                                            <Grid x:Name="row" Background="Transparent">
+                                                <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch"
+                                                        Command="{Binding DataContext.OpenCourseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                    <StackPanel Margin="0,0,24,0">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="3" Margin="0,4,0,0" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="unlink" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                        Opacity="0" ToolTip="It doesn't count towards this skill"
+                                                        Command="{Binding DataContext.UnlinkCourseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="unlink" Property="Opacity" Value="1" />
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="A course from Learning counts towards the skill: its study time, and once finished at least the hours it takes." Style="{StaticResource Muted}"
+                                           TextWrapping="Wrap" Visibility="{Binding HasCourses, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                        </Border>
+                        <!-- practice log -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Log" Command="{Binding LogPracticeCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.History}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Practice" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Practice}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type m:SkillPractice}">
+                                            <Grid x:Name="row" Background="Transparent">
+                                                <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch"
+                                                        Command="{Binding DataContext.EditPracticeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                    <DockPanel Margin="0,0,24,0">
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding MinutesText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Caption, Mode=OneWay}" Style="{StaticResource Caption}" />
+                                                            <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Button>
+                                                <Button x:Name="delete" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                        Opacity="0" ToolTip="Delete" Command="{Binding DataContext.DeletePracticeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="delete" Property="Opacity" Value="1" />
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Nothing logged yet — Start practising, or log time you've already spent." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                           Visibility="{Binding HasPractice, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

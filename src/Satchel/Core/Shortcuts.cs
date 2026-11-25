@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 
 namespace Satchel.Core;
 
@@ -12,6 +12,9 @@ public static class Shortcuts
     /// <summary>The keys picked for showing / hiding private items (null = none). Set by the key-binding service.</summary>
     public static Func<string?>? PrivacyKeys { get; set; }
 
+    /// <summary>The keys picked for folding a tab's side panel (1.5.9; null = none). Set by the key-binding service.</summary>
+    public static Func<string?>? SidePaneKeys { get; set; }
+
     /// <summary>Your own tab shortcuts (Settings → Key bindings). Set by the key-binding service.</summary>
     public static Func<IReadOnlyList<ShortcutEntry>>? CustomPages { get; set; }
 
@@ -21,19 +24,27 @@ public static class Shortcuts
         get
         {
             var privacy = PrivacyKeys?.Invoke();
+            var sidePane = SidePaneKeys?.Invoke();
             var groups = Fixed.Select(g => g.Title != "Everywhere" ? g : new ShortcutGroup(g.Title, g.Glyph,
-                g.Items.Select(i => i.Action == PrivacyActionText
-                    ? new ShortcutEntry(privacy ?? "Not set", i.Action)
-                    : i).ToList())).ToList();
+                g.Items.Select(i => i.Action switch
+                {
+                    PrivacyActionText => new ShortcutEntry(privacy ?? "Not set", i.Action),
+                    SidePaneActionText => new ShortcutEntry(sidePane ?? "Not set", i.Action),
+                    _ => i
+                }).ToList())).ToList();
             var mine = CustomPages?.Invoke() ?? [];
             groups.Insert(1, new ShortcutGroup("Your key bindings", Glyphs.Keyboard, mine.Count > 0
                 ? mine
-                : [new ShortcutEntry("Settings → Key bindings", "Pick your own keys for any tab and for showing private items")]));
+                : [new ShortcutEntry("Settings → Key bindings", "Pick your own keys for any tab, for showing private items and for folding side panels")]));
             return groups;
         }
     }
 
     private const string PrivacyActionText = "Show or hide private items (change it in Settings → Key bindings)";
+    private const string SidePaneActionText = "Fold or unfold the tab's own side panel — its filters, folders or list (the panel button at the left of the top bar too; change the keys in Settings → Key bindings)";
+
+    /// <summary>Lines whose keys you can change: they don't reserve their default keys.</summary>
+    private static bool IsRebindable(ShortcutEntry e) => e.Action is PrivacyActionText or SidePaneActionText;
 
     private static Dictionary<KeyChord, string>? _used;
 
@@ -47,7 +58,7 @@ public static class Shortcuts
         {
             var map = new Dictionary<KeyChord, string>();
             foreach (var group in Fixed)
-                foreach (var entry in group.Items.Where(e => e.Action != PrivacyActionText))
+                foreach (var entry in group.Items.Where(e => !IsRebindable(e)))
                     foreach (var c in ChordsIn(entry.Keys))
                         if (!(c.Modifiers == ModifierKeys.Control && c.Key is >= Key.D1 and <= Key.D9)) map.TryAdd(c, entry.Action);
             _used = map;
@@ -90,12 +101,32 @@ public static class Shortcuts
             new("Ctrl+T", "Clock: timers and stopwatch"),
             new("Ctrl+Shift+T", "Start a timer"),
             new("Ctrl+Shift+H", PrivacyActionText),
-            new("Ctrl+\\", "Collapse or expand the sidebar"),
+            new("Ctrl+` or Ctrl+\\", "Collapse or expand the sidebar — Ctrl + the key under Esc, whatever it types on your keyboard (drag a tab onto another tab or a group's name to move it; right-click a group name for its icon and colour)"),
+            new("Ctrl+Q", SidePaneActionText),
             new("Ctrl+= / Ctrl+− / Ctrl+0", "Interface size bigger / smaller / reset"),
             new("Ctrl+,", "Settings"),
             new("Ctrl+L", "Lock"),
+            new("F5", "Refresh every tab: read them all again and check mail, videos, feeds, stocks and GitHub now (also the ↻ button in the top bar)"),
             new("F1 or Ctrl+/", "Keyboard cheat sheet"),
             new("Esc", "Close a dialog, the palette or a preview"),
+        ]),
+        new("Mail", Glyphs.Mail,
+        [
+            new("R", "Reply"),
+            new("A", "Reply to everyone"),
+            new("F", "Forward"),
+            new("E", "Archive"),
+            new("Delete", "Move to the trash"),
+            new("S", "Star"),
+            new("U", "Mark unread"),
+            new("J / K", "Next / previous conversation (↓ / ↑ too)"),
+            new("Ctrl+Enter", "Send (while writing)"),
+        ]),
+        new("Recipe book: cook mode", Glyphs.Food,
+        [
+            new("→ or Space", "Next step"),
+            new("←", "Previous step"),
+            new("Esc", "Leave cook mode"),
         ]),
         new("Search palette (Ctrl+K)", Glyphs.Search,
         [
@@ -115,6 +146,57 @@ public static class Shortcuts
             new("Ctrl+Shift+→ / ←", "Next / previous track"),
             new("Ctrl+Shift+↑ / ↓", "Volume up / down"),
             new("Media keys", "Play/pause, next, previous and stop"),
+            new("Mouse wheel over the player", "Volume"),
+            new("Ctrl+click · Shift+click", "Select songs (Esc: none)"),
+            new("Ctrl+A", "Select every song listed"),
+            new("F2", "Name, artist and tags of the selected song"),
+            new("Delete", "Take the selected songs out"),
+            new("Drag onto a playlist", "Move there (with Ctrl: copy)"),
+        ]),
+        new("Music player in its own window", Glyphs.Music,
+        [
+            new("Space or K", "Play / pause"),
+            new("N / P", "Next / previous song"),
+            new("J / L · ← / →", "Back / forward 10 · 5 seconds"),
+            new("↑ / ↓ · M", "Volume · mute"),
+            new("S / R", "Shuffle / repeat"),
+            new("Q / O", "The queue / settings"),
+            new("H", "The songs before this one in the queue, or not"),
+            new("V", "Another look: the player, a slim bar, a pocket player"),
+            new("Esc", "Fold the queue and the settings away"),
+            new("Double-click the title", "Back into Satchel's top bar (the slim bar: the whole player)"),
+            new("Pocket player: ↑ / ↓ · Enter · Esc", "Through its menus · choose · back (MENU)"),
+        ]),
+        new("Videos (while a video is open)", Glyphs.Video,
+        [
+            new("Space or K", "Play / pause"),
+            new("J / L", "Back / forward 10 seconds"),
+            new("← / →", "Back / forward 5 seconds"),
+            new("F", "Full screen (Esc to leave)"),
+            new("T", "Theater mode: the video takes the whole width"),
+            new("I", "Mini player: keep watching in a small window"),
+            new("N", "Write a note at the current moment"),
+            new("M", "Mute / unmute"),
+            new("Shift+. / Shift+,", "Faster / slower"),
+            new("Esc", "Leave full screen, then back to the videos"),
+            new("Ctrl+F", "Search the videos (in the list)"),
+        ]),
+        new("Money (when you're not typing)", Glyphs.Card,
+        [
+            new("N or Ctrl+N", "Money out — an expense"),
+            new("I", "Money in — salary, a refund"),
+            new("B", "A basket: several things at once (Pick, or Type it: “2x beer 5.40 #drinks”)"),
+            new("W", "Move money between your accounts"),
+            new("← / →", "The month before / after (Overview and Budgets)"),
+            new("Enter", "Save, in the entry boxes"),
+            new("Esc", "Clear the Entries filters, close a detail panel"),
+        ]),
+        new("Mini player", Glyphs.Video,
+        [
+            new("Space or K", "Play / pause"),
+            new("J / L · ← / →", "Back / forward 10 · 5 seconds"),
+            new("N", "A note at the current moment (Enter adds it)"),
+            new("Double-click the title", "Back to the Videos page"),
         ]),
         new("Text and notes", Glyphs.Font,
         [
@@ -131,8 +213,17 @@ public static class Shortcuts
             new("Click the box", "Tick or untick an item"),
             new("Enter", "New item below (on an empty item: end the list)"),
             new("Backspace at the start", "Remove the box (an empty checklist-note item is deleted)"),
-            new("Tab / Shift+Tab", "Indent / outdent"),
+            new("Tab / Shift+Tab", "Make it a sub-item / move it back out (with everything under it)"),
+            new("Tick a parent", "Ticks everything under it; a parent is ticked when all its sub-items are"),
+            new("[] or [x] then Space", "Start a checklist line in a text or board note"),
+            new("Tab in the add box", "The next item goes under the last one (checklist notes)"),
             new("↑ / ↓", "Previous / next item (checklist notes)"),
+        ]),
+        new("Worlds", Glyphs.World,
+        [
+            new("Ctrl+N", "In a world: a new page of the kind you're looking at; on the shelf: a new world"),
+            new("[[", "In a page or the design document: link to another page, a note, a project…"),
+            new("Esc", "Close the page, then back to the pages, then back to the shelf"),
         ]),
         new("Board", Glyphs.Tiles,
         [
@@ -140,7 +231,13 @@ public static class Shortcuts
             new("Double-click a note's top bar", "Open the note large, with the full toolbar"),
             new("Ctrl+V", "Paste an image, link or text as a note"),
             new("Ctrl+wheel", "Zoom"),
-            new("Delete / Backspace", "Remove the selected connection"),
+            new("Middle mouse button + drag", "Move around the board (over notes too)"),
+            new("Drag on empty canvas", "Select the notes inside the box (Ctrl: add to the selection)"),
+            new("Ctrl+click a note", "Add it to the selection, or take it out"),
+            new("Ctrl+A", "Select every note"),
+            new("Drag a selected note", "Move all the selected notes together"),
+            new("Arrow keys", "Nudge the selected notes (Shift: further)"),
+            new("Delete / Backspace", "Remove the selected connection, or the selected notes"),
             new("Esc", "Close a preview, stop connecting, deselect"),
             new("Enter (study panel)", "Add a note at the video's current time"),
         ]),
@@ -158,6 +255,28 @@ public static class Shortcuts
             new("Alt+Enter", "New line inside a cell"),
             new("Ctrl+Space / Shift+Space", "Select the column / row"),
             new("Delete", "Clear the selected cells"),
+            new("Ctrl+F", "Find in the sheet (or the whole workbook)"),
+            new("Ctrl+H", "Find and replace"),
+            new("Enter / Shift+Enter (find)", "Next / previous match"),
+        ]),
+        new("Cheat sheets", Glyphs.CheatSheet,
+        [
+            new("Enter", "In the search box: copy the first match"),
+            new("↓", "In the search box: go to the rows (↑ from the first one: back)"),
+            new("↑ / ↓ / ← / →", "Walk through the rows"),
+            new("Enter or Space", "Copy the row (a click does too)"),
+            new("Esc", "Stop editing, clear the search"),
+        ]),
+        new("Pixel studio", Glyphs.Grid,
+        [
+            new("B / E / G / I / M", "Pencil, eraser, fill, colour picker, move"),
+            new("L / R / O", "Line, rectangle, ellipse (F: filled or not)"),
+            new("X", "Swap the two colours (the right mouse button draws with the second)"),
+            new("H", "Mirror: draw on both sides of the middle"),
+            new(", / .", "Previous / next frame"),
+            new("P", "Play / stop"),
+            new("Ctrl+Z / Ctrl+Y", "Undo / redo"),
+            new("Space+drag, middle button", "Look around; the wheel zooms"),
         ]),
         new("Sketch", Glyphs.Pen,
         [
@@ -186,6 +305,59 @@ public static class Shortcuts
             new("Space", "Start / stop the stopwatch"),
             new("L", "Lap"),
             new("R", "Reset the stopwatch"),
+        ]),
+        new("File vault (when you're not typing)", Glyphs.ProtectedDocument,
+        [
+            new("Ctrl+N", "Add files"),
+            new("Ctrl+V", "Paste files copied in Explorer, a picture, or text (kept as a file)"),
+            new("Space or Enter", "Preview the selected file"),
+            new("← / →", "Previous / next file in the preview"),
+            new("Delete", "Move the selected file to Recently deleted"),
+            new("F2", "Give it a name of your own — or click the name of the selected card (Enter keeps it, Esc cancels)"),
+            new("Esc", "Close the preview, then the details"),
+        ]),
+        new("Health", Glyphs.Health,
+        [
+            new("Ctrl+N", "Log something for the part you're in (weight, a night, a workout, blood pressure, a medicine, a visit)"),
+        ]),
+        new("Skills", Glyphs.Target,
+        [
+            new("Ctrl+N", "A new skill — or, with a skill open, log practice"),
+            new("Esc", "Back to all skills"),
+        ]),
+        new("Links", Glyphs.Link,
+        [
+            new("[[", "In a note or a board note: link to a note, a task, a project, a book, a board, a document, a contact, a video, a bill, a vault account, a file or software"),
+            new("Ctrl+Click", "Open a link in a note (a plain click where the text is read-only)"),
+            new("Ctrl+N", "Read the links again"),
+            new("Esc", "Let go of the item that's chosen"),
+        ]),
+        new("GitHub", Glyphs.Code,
+        [
+            new("Ctrl+N", "Check GitHub now (on Following: the box to follow a project)"),
+            new("Esc", "Close the repository (or the project you follow) that's open"),
+        ]),
+        new("Software", Glyphs.Package,
+        [
+            new("Ctrl+N", "A new program, library or script (the kind you're looking at — with a list open, it goes on the list)"),
+            new("Ctrl+F", "Search the list"),
+            new("Esc", "Close the entry that's open"),
+        ]),
+        new("Stocks", Glyphs.Market,
+        [
+            new("Ctrl+N", "Buy (on the Watchlist: add a stock)"),
+            new("Esc", "Close the stock that's open"),
+        ]),
+        new("Gamble", Glyphs.Dice,
+        [
+            new("Ctrl+N", "Add a bet (or log a session in Poker, Spin & Go and Slots)"),
+            new("1 – 8 (Spin & Go, playing now)", "Log a game you finished in that place (the buy-in and pool picked above it)"),
+        ]),
+        new("Portfolio", Glyphs.Work,
+        [
+            new("Ctrl+N", "Add work"),
+            new("← / →", "Previous / next picture (the large view)"),
+            new("Esc", "Close the picture, then the piece"),
         ]),
         new("Photos", Glyphs.Photo,
         [

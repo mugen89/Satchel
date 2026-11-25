@@ -1,0 +1,29 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinCardsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls">
+    <!-- Spin & Go → Cards (1.4.10): the cards you were dealt and the flops you saw against the odds; waits; best and worst hands. -->
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="No hand histories in this view yet. With hands in, this compares the cards you were dealt and the flops you saw with the odds — pairs, premiums, aces, sets, flushes, the longest waits — and shows the starting hands that won and lost you the most." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <TextBlock Text="{Binding WaitNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,12" Foreground="{DynamicResource WarningBrush}"
+                       Visibility="{Binding HasWait, Converter={StaticResource BoolToVis}}" />
+            <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,18" />
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding LuckNote}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <ContentPresenter Content="{Binding Dealt}" ContentTemplate="{StaticResource StatTablePlain}" Margin="0,0,0,-16" />
+                </StackPanel>
+            </Border>
+            <c:AdaptiveWrapPanel MinItemWidth="460" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <ContentPresenter Content="{Binding Flops}" />
+                <ContentPresenter Content="{Binding Waits}" />
+                <ContentPresenter Content="{Binding Best}" />
+                <ContentPresenter Content="{Binding Worst}" />
+            </c:AdaptiveWrapPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -108,9 +108,15 @@ public sealed partial class AccountItemViewModel : ObservableObject
     public IReadOnlyList<PasswordHistoryEntry> History { get; private set; } = [];
     public bool HasHistory => History.Count > 0;
     public string HistoryHeader => $"Password history ({History.Count})";
+    /// <summary>A user name (or an email) and a password to copy from the folded card (1.5.4).</summary>
+    public bool HasUserName => !string.IsNullOrWhiteSpace(Account.Username) || !string.IsNullOrWhiteSpace(Account.Email);
+    public bool HasPassword => !string.IsNullOrWhiteSpace(Account.Password);
+    public string UserNameTip => !string.IsNullOrWhiteSpace(Account.Username) ? "Copy the user name" : "Copy the email";
 
     [ObservableProperty] private bool _isExpanded = true;
     [ObservableProperty] private bool _showHistory;
+    /// <summary>Just opened from a link (1.5.9): the card glows for a moment.</summary>
+    [ObservableProperty] private bool _isLinkTarget;
 
     // Health flags (set by the page)
     [ObservableProperty] private bool _isWeak;
@@ -177,7 +183,8 @@ public sealed partial class AccountItemViewModel : ObservableObject
         if (a.ExpiresAt.HasValue) Rows.Add(new FieldRow("Expires", Format.Date(a.ExpiresAt.Value), FieldType.Date, Glyphs.Clock));
         History = PasswordHistoryEntry.Parse(a.PasswordHistory).OrderByDescending(h => h.ChangedAt).ToList();
         foreach (var name in new[] { nameof(KindName), nameof(KindGlyph), nameof(HasSignIn), nameof(SignInText), nameof(HasTotp), nameof(HasNotes),
-                     nameof(TagList), nameof(HasTags), nameof(History), nameof(HasHistory), nameof(HistoryHeader), nameof(FooterText) })
+                     nameof(TagList), nameof(HasTags), nameof(History), nameof(HasHistory), nameof(HistoryHeader), nameof(FooterText),
+                     nameof(HasUserName), nameof(HasPassword), nameof(UserNameTip) })
             OnPropertyChanged(name);
     }
 
@@ -195,6 +202,13 @@ public sealed partial class AccountItemViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleExpanded() => IsExpanded = !IsExpanded;
+
+    /// <summary>The folded card's copy buttons do what the field rows do (the password clears from the clipboard by itself).</summary>
+    [RelayCommand]
+    private void CopyUserName() => (Rows.FirstOrDefault(r => r.Label == "Username") ?? Rows.FirstOrDefault(r => r.Label == "Email"))?.CopyCommand.Execute(null);
+
+    [RelayCommand]
+    private void CopyPassword() => Rows.FirstOrDefault(r => r.IsPassword)?.CopyCommand.Execute(null);
 
     [RelayCommand]
     private void ToggleHistory() => ShowHistory = !ShowHistory;

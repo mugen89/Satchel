@@ -413,6 +413,17 @@ public sealed class RatingFilledConverter : ConverterBase
     }
 }
 
+/// <summary>A level (int) + dot number (parameter) → the accent for filled dots, the segment colour otherwise (CV skill levels).</summary>
+public sealed class LevelDotBrushConverter : ConverterBase
+{
+    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        int level = value is int i ? i : 0;
+        int n = int.TryParse(parameter?.ToString(), out var p) ? p : 1;
+        return System.Windows.Application.Current?.TryFindResource(level >= n ? "AccentBrush" : "StrokeStrongBrush");
+    }
+}
+
 /// <summary>Rating (int) + star number (parameter) → gold brush for filled stars, faint otherwise.</summary>
 public sealed class RatingBrushConverter : ConverterBase
 {

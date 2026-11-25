@@ -15,6 +15,16 @@ public sealed class KeyBindingService
 {
     public const string PrivacyAction = "privacy";
     public static readonly KeyChord PrivacyDefault = new(ModifierKeys.Control | ModifierKeys.Shift, Key.H);
+    /// <summary>1.5.9: fold or unfold the open tab's own side panel (its filters, folders or list).</summary>
+    public const string SidePaneAction = "sidepane";
+    public static readonly KeyChord SidePaneDefault = new(ModifierKeys.Control, Key.Q);
+
+    /// <summary>Actions that have keys until you change them ("" stored = no keys at all).</summary>
+    private static readonly Dictionary<string, KeyChord> Defaults = new(StringComparer.Ordinal)
+    {
+        [PrivacyAction] = PrivacyDefault,
+        [SidePaneAction] = SidePaneDefault,
+    };
 
     private readonly SettingsService _settings;
     private Dictionary<KeyChord, string>? _lookup;
@@ -24,6 +34,7 @@ public sealed class KeyBindingService
         _settings = settings;
         // The cheat sheet and Settings → Keyboard shortcuts show the keys you picked.
         Shortcuts.PrivacyKeys = () => Text(PrivacyAction);
+        Shortcuts.SidePaneKeys = () => Text(SidePaneAction);
         Shortcuts.CustomPages = () => Bindings()
             .Where(b => PageOf(b.Action) != null)
             .OrderBy(b => b.Chord.ToString(), StringComparer.Ordinal)
@@ -46,7 +57,9 @@ public sealed class KeyBindingService
     public KeyChord? Get(string action)
     {
         if (Stored.TryGetValue(action, out var text)) return KeyChord.Parse(text);
-        return action == PrivacyAction ? PrivacyDefault : null;
+        if (!Defaults.TryGetValue(action, out var chord)) return null;
+        // keys you gave something else yourself (before this default existed — Ctrl+Q came in 1.5.9) win over it
+        return Stored.Any(p => p.Key != action && KeyChord.Parse(p.Value) == chord) ? null : chord;
     }
 
     public string? Text(string action) => Get(action)?.ToString();
@@ -54,7 +67,7 @@ public sealed class KeyBindingService
     /// <summary>Every action that has keys, defaults included.</summary>
     public IEnumerable<(string Action, KeyChord Chord)> Bindings()
     {
-        foreach (var action in Stored.Keys.Append(PrivacyAction).Distinct().ToList())
+        foreach (var action in Stored.Keys.Concat(Defaults.Keys).Distinct().ToList())
             if (Get(action) is { } chord) yield return (action, chord);
     }
 
@@ -83,10 +96,10 @@ public sealed class KeyBindingService
 
         string? movedFrom = chord is { } k && ActionFor(k) is { } other && other != action ? other : null;
         if (movedFrom != null) Stored[movedFrom] = "";
-        if (action == PrivacyAction && chord == PrivacyDefault) Stored.Remove(action);
+        if (Defaults.TryGetValue(action, out var standard) && chord == standard) Stored.Remove(action);
         else Stored[action] = chord?.ToString() ?? "";
-        // An empty entry only means something for private items ("no keys" instead of the default).
-        foreach (var key in Stored.Where(p => p.Value.Length == 0 && p.Key != PrivacyAction).Select(p => p.Key).ToList()) Stored.Remove(key);
+        // An empty entry only means something for actions with default keys ("no keys" instead of the default).
+        foreach (var key in Stored.Where(p => p.Value.Length == 0 && !Defaults.ContainsKey(p.Key)).Select(p => p.Key).ToList()) Stored.Remove(key);
         Save();
 
         var notes = new List<string>();
@@ -101,7 +114,7 @@ public sealed class KeyBindingService
         return new(true, notes.Count > 0 ? string.Join(" ", notes) : null, movedFrom);
     }
 
-    /// <summary>Back to the defaults: no keys of your own for tabs, Ctrl+Shift+H for private items.</summary>
+    /// <summary>Back to the defaults: no keys of your own for tabs, Ctrl+Shift+H for private items, Ctrl+Q for side panels.</summary>
     public void ResetAll()
     {
         Stored.Clear();
@@ -115,7 +128,12 @@ public sealed class KeyBindingService
         Changed?.Invoke();
     }
 
-    public static string Describe(string action) => action == PrivacyAction ? "showing private items" : PageOf(action) ?? action;
+    public static string Describe(string action) => action switch
+    {
+        PrivacyAction => "showing private items",
+        SidePaneAction => "folding the side panel",
+        _ => PageOf(action) ?? action
+    };
 
     /// <summary>What the keys already do in Satchel or in text boxes (so a binding of your own can't take them over), or null when they're free.</summary>
     public static string? TakenBy(KeyChord chord)

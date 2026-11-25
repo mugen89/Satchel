@@ -1,0 +1,545 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- ===== Health: a reading ===== -->
+    <DataTemplate DataType="{x:Type dvm:HealthEntryDialogViewModel}">
+        <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding DateLabel}" Style="{StaticResource FieldLabel}" />
+                    <c:DateBox SelectedDate="{Binding Date, Mode=TwoWay}" AllowClear="False" KeepTime="False" MinHeight="34" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Visibility="{Binding HasTime, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="At" Style="{StaticResource FieldLabel}" />
+                    <c:TimeBox Time="{Binding Time, Mode=TwoWay}" MinHeight="34" Width="120" />
+                </StackPanel>
+            </Grid>
+
+            <!-- weight -->
+            <Grid Visibility="{Binding IsWeight, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Weight (" /><Run Text="{Binding WeightUnit, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                    <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontSize="16" b:Ui.SelectAllOnFocus="True" b:Ui.FocusOnLoad="True" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Body fat % (if you know it)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- sleep -->
+            <StackPanel Visibility="{Binding IsSleep, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="How long you slept" Style="{StaticResource FieldLabel}" />
+                <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontSize="16" Width="140" HorizontalAlignment="Left" b:Ui.Placeholder="7:30"
+                         b:Ui.SelectAllOnFocus="True" b:Ui.EnterCommand="{Binding SaveCommand}" ToolTip="Hours and minutes (7:30) or hours (7.5)" />
+                <TextBlock Text="How well" Style="{StaticResource FieldLabel}" />
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton Style="{StaticResource Chip}" Content="Awful" IsChecked="{Binding Quality, Converter={StaticResource Equals}, ConverterParameter=1, Mode=OneWay}" Command="{Binding SetQualityCommand}" CommandParameter="1" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="Poor" IsChecked="{Binding Quality, Converter={StaticResource Equals}, ConverterParameter=2, Mode=OneWay}" Command="{Binding SetQualityCommand}" CommandParameter="2" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="Okay" IsChecked="{Binding Quality, Converter={StaticResource Equals}, ConverterParameter=3, Mode=OneWay}" Command="{Binding SetQualityCommand}" CommandParameter="3" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="Good" IsChecked="{Binding Quality, Converter={StaticResource Equals}, ConverterParameter=4, Mode=OneWay}" Command="{Binding SetQualityCommand}" CommandParameter="4" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="Great" IsChecked="{Binding Quality, Converter={StaticResource Equals}, ConverterParameter=5, Mode=OneWay}" Command="{Binding SetQualityCommand}" CommandParameter="5" MinHeight="30" Padding="10,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- workout -->
+            <StackPanel Visibility="{Binding IsWorkout, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="What" Style="{StaticResource FieldLabel}" />
+                <ComboBox IsEditable="True" Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding WorkoutKinds}" MinHeight="34" />
+                <Grid Margin="0,0,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Minutes" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.SelectAllOnFocus="True" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Distance (" /><Run Text="{Binding DistanceUnit, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                        <TextBox Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Calories" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Value3, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="How hard" Style="{StaticResource FieldLabel}" />
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton Style="{StaticResource Chip}" Content="Easy" IsChecked="{Binding Effort, Converter={StaticResource Equals}, ConverterParameter=1, Mode=OneWay}" Command="{Binding SetEffortCommand}" CommandParameter="1" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="Light" IsChecked="{Binding Effort, Converter={StaticResource Equals}, ConverterParameter=2, Mode=OneWay}" Command="{Binding SetEffortCommand}" CommandParameter="2" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="Moderate" IsChecked="{Binding Effort, Converter={StaticResource Equals}, ConverterParameter=3, Mode=OneWay}" Command="{Binding SetEffortCommand}" CommandParameter="3" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="Hard" IsChecked="{Binding Effort, Converter={StaticResource Equals}, ConverterParameter=4, Mode=OneWay}" Command="{Binding SetEffortCommand}" CommandParameter="4" Margin="0,0,6,0" MinHeight="30" Padding="10,0" />
+                    <ToggleButton Style="{StaticResource Chip}" Content="All out" IsChecked="{Binding Effort, Converter={StaticResource Equals}, ConverterParameter=5, Mode=OneWay}" Command="{Binding SetEffortCommand}" CommandParameter="5" MinHeight="30" Padding="10,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- blood pressure -->
+            <Grid Visibility="{Binding IsPressure, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Upper (systolic)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontSize="16" b:Ui.Placeholder="120" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Lower (diastolic)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontSize="16" b:Ui.Placeholder="80" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="Pulse" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Value3, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontSize="16" b:Ui.Placeholder="bpm" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- pulse -->
+            <StackPanel Visibility="{Binding IsPulse, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Beats a minute, at rest" Style="{StaticResource FieldLabel}" />
+                <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontSize="16" Width="140" HorizontalAlignment="Left" b:Ui.EnterCommand="{Binding SaveCommand}" />
+            </StackPanel>
+
+            <!-- steps -->
+            <StackPanel Visibility="{Binding IsSteps, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Steps that day" Style="{StaticResource FieldLabel}" />
+                <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontSize="16" Width="160" HorizontalAlignment="Left" b:Ui.EnterCommand="{Binding SaveCommand}" />
+            </StackPanel>
+
+            <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Anything worth remembering" />
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ===== Health: a medicine ===== -->
+    <DataTemplate DataType="{x:Type dvm:MedicationDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.82}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="e.g. Vitamin D, Ibuprofen" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Dose" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Dose, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="1 tablet, 500 mg" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="What it's for" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="optional" />
+
+                    <CheckBox Content="Taken when needed (no fixed times, no reminders)" IsChecked="{Binding AsNeeded}" Margin="0,14,0,0" />
+                    <StackPanel Visibility="{Binding IsScheduled, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="At" Style="{StaticResource FieldLabel}" />
+                        <WrapPanel>
+                            <ItemsControl ItemsSource="{Binding Times}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type dvm:DoseTime}">
+                                        <Border Style="{StaticResource Pill}" Margin="0,0,6,6" Padding="10,3,4,3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Text}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <Button Style="{StaticResource IconButtonSmall}" Width="20" Height="20" FontSize="8" Content="{x:Static core:Glyphs.Close}" Margin="4,0,0,0" ToolTip="Remove"
+                                                        Command="{Binding DataContext.RemoveTimeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <c:TimeBox Time="{Binding NewTime, Mode=TwoWay}" MinHeight="30" Width="110" Margin="0,0,6,6" />
+                            <Button Content="Add time" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddTimeCommand}" MinHeight="30" Margin="0,0,0,6" />
+                        </WrapPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Every day" Command="{Binding EveryDayCommand}" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="On" Style="{StaticResource FieldLabel}" Margin="0" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Days}" Focusable="False" Margin="0,6,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type dvm:DoseDayToggle}">
+                                    <ToggleButton Style="{StaticResource Chip}" Content="{Binding Label}" IsChecked="{Binding IsOn}" MinHeight="30" MinWidth="44" Padding="8,0" Margin="0,0,6,0" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox Content="Remind me at these times (with “Taken” on the reminder)" IsChecked="{Binding Remind}" Margin="0,12,0,0" />
+                    </StackPanel>
+
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="From" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding StartDate, Mode=TwoWay}" Placeholder="Any day" KeepTime="False" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Until" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding EndDate, Mode=TwoWay}" Placeholder="Ongoing" KeepTime="False" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Doses left" Style="{StaticResource FieldLabel}" ToolTip="Counted down as you take them; a reminder when it runs low" />
+                            <TextBox Text="{Binding StockText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="not counted" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Remind me to refill at" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding RefillText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Margin="0,0,4,4" ToolTip="{Binding Name}"
+                                        Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                                    <Grid>
+                                        <Ellipse x:Name="ring" Width="26" Height="26" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                        <Ellipse Width="18" Height="18" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                                    </Grid>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                <Binding Path="Key" />
+                                                <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter TargetName="ring" Property="Opacity" Value="1" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="With food, not with coffee…" />
+                    <CheckBox Content="Taking it now" IsChecked="{Binding IsActive}" Margin="0,14,0,0" ToolTip="Untick when you stop (its log stays)" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Health: a doctor visit ===== -->
+    <DataTemplate DataType="{x:Type dvm:VisitDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.82}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Kind" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{x:Static dvm:VisitDialogViewModel.Kinds}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Kind}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="What for" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="Knee, yearly check-up, blood test…" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="When" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding Date, Mode=TwoWay}" AllowClear="False" KeepTime="False" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Visibility="{Binding HasTime, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="At" Style="{StaticResource FieldLabel}" />
+                            <c:TimeBox Time="{Binding Time, Mode=TwoWay}" MinHeight="34" Width="110" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4" Visibility="{Binding HasTime, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="For" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{x:Static dvm:VisitDialogViewModel.Durations}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Minutes}" MinHeight="34" Width="110" />
+                        </StackPanel>
+                    </Grid>
+                    <CheckBox Content="At a set time" IsChecked="{Binding HasTime}" Margin="0,10,0,0" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Doctor" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding Doctor, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Doctors}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Where" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding Place, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Places}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="To ask or bring" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                             b:Ui.Placeholder="Questions, the medicine list, earlier results…" />
+                    <TextBlock Text="What came out of it" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Results, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                             b:Ui.Placeholder="Results, values, what to do next, the next appointment…" />
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Remind me" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{x:Static dvm:VisitDialogViewModel.RemindChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Remind}" MinHeight="34" />
+                        </StackPanel>
+                        <CheckBox Grid.Column="2" Content="Done — I went" IsChecked="{Binding IsDone}" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Health: goals and units ===== -->
+    <DataTemplate DataType="{x:Type dvm:HealthGoalsDialogViewModel}">
+        <StackPanel>
+            <TextBlock Text="Goals and units" Style="{StaticResource Title}" FontSize="19" />
+            <TextBlock Text="Shown on the charts and the overview. Kilograms and kilometres are kept either way." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <TextBlock Text="Units" Style="{StaticResource FieldLabel}" />
+            <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segment}" Content="kg · km" IsChecked="{Binding Imperial, Converter={StaticResource Not}}" />
+                    <RadioButton Style="{StaticResource Segment}" Content="lb · mi" IsChecked="{Binding Imperial}" />
+                </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource FieldLabel}"><Run Text="A weight to aim for (" /><Run Text="{Binding WeightUnit, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+            <TextBox Text="{Binding WeightGoal, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Width="140" HorizontalAlignment="Left" b:Ui.Placeholder="none" />
+            <TextBlock Text="Hours of sleep a night" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding SleepGoal, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Width="140" HorizontalAlignment="Left" />
+            <TextBlock Text="Minutes of exercise a week" Style="{StaticResource FieldLabel}" ToolTip="The WHO suggests at least 150 minutes of moderate activity a week" />
+            <TextBox Text="{Binding WorkoutGoal, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Width="140" HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+    <!-- ===== Skills: a skill ===== -->
+    <DataTemplate DataType="{x:Type dvm:SkillDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.82}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" FontSize="15" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="Guitar, Spanish, chess, C#…"
+                             b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    <TextBlock Text="Part of" Style="{StaticResource FieldLabel}" ToolTip="A sub-skill adds its hours to the skill above it" />
+                    <ComboBox ItemsSource="{Binding ParentChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Parent}" MinHeight="34" />
+                    <TextBlock Text="Emoji" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{x:Static dvm:SkillDialogViewModel.Emojis}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button x:Name="eb" Style="{StaticResource IconButtonSmall}" Width="34" Height="34" Margin="0,0,4,4" Content="{Binding}" FontFamily="Segoe UI Emoji" FontSize="16"
+                                        Command="{Binding DataContext.SetEmojiCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                <Binding />
+                                                <Binding Path="DataContext.Emoji" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter TargetName="eb" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Margin="0,0,4,4" ToolTip="{Binding Name}"
+                                        Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                                    <Grid>
+                                        <Ellipse x:Name="ring" Width="26" Height="26" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                        <Ellipse Width="18" Height="18" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                                    </Grid>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                <Binding Path="Key" />
+                                                <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter TargetName="ring" Property="Opacity" Value="1" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Hours before you started here" Style="{StaticResource FieldLabel}" ToolTip="So the level starts where you really are" />
+                            <TextBox Text="{Binding StartingHours, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Practice goal (hours a week)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding WeeklyHours, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="none" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding LevelHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <TextBlock Text="Next step" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding NextStep, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="What to work on next" />
+                    <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="60" AcceptsReturn="True" />
+                    <CheckBox Content="Archived (kept with its hours, out of the way)" IsChecked="{Binding IsArchived}" Margin="0,12,0,0"
+                              Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Skills: practice ===== -->
+    <DataTemplate DataType="{x:Type dvm:SkillPracticeDialogViewModel}">
+        <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <TextBlock Text="{Binding SkillName}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+            <TextBlock Text="When" Style="{StaticResource FieldLabel}" />
+            <c:DateBox SelectedDate="{Binding Date, Mode=TwoWay}" AllowClear="False" KeepTime="False" />
+            <TextBlock Text="Minutes" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Minutes, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" Width="120" HorizontalAlignment="Left" b:Ui.SelectAllOnFocus="True" b:Ui.FocusOnLoad="True" />
+            <ItemsControl ItemsSource="{x:Static dvm:SkillPracticeDialogViewModel.Quick}" Focusable="False" Margin="0,8,0,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource GhostButton}" Content="{Binding}" ContentStringFormat="{}{0} min" Margin="0,0,6,6" MinHeight="28" Padding="10,0"
+                                Command="{Binding DataContext.SetMinutesCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="What you did" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="Scales, chapter 4, two games…" b:Ui.EnterCommand="{Binding SaveCommand}" />
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,8,0,0" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

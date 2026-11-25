@@ -90,6 +90,20 @@
                                        Visibility="{Binding HasMood, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource ChartCard}" Visibility="{Binding HasWeight, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Weight" Style="{StaticResource ChartTitle}" />
+                            <TextBlock Text="{Binding WeightText}" Style="{StaticResource ChartNote}" />
+                            <c:LineChart Points="{Binding Weight}" AutoRange="True" Missing="-1" Unit="{Binding WeightUnit}" Height="160" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ChartCard}" Visibility="{Binding HasExercise, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Exercise per week" Style="{StaticResource ChartTitle}" />
+                            <TextBlock Text="Minutes of workouts from Health" Style="{StaticResource ChartNote}" />
+                            <c:ColumnChart Points="{Binding ExerciseWeekly}" Unit="min" Height="160" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                     <Border Style="{StaticResource ChartCard}">
@@ -113,6 +127,20 @@
                             <c:ColumnChart Points="{Binding Reviews}" Unit="answers" Height="160" Visibility="{Binding HasReviews, Converter={StaticResource BoolToVis}}" />
                             <TextBlock Text="Study a deck in Flashcards and your daily reviews appear here." Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
                                        Visibility="{Binding HasReviews, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ChartCard}" Visibility="{Binding HasSleep, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Sleep" Style="{StaticResource ChartTitle}" />
+                            <TextBlock Text="{Binding SleepText}" Style="{StaticResource ChartNote}" />
+                            <c:ColumnChart Points="{Binding SleepWeekly}" Unit="h a night" Height="160" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ChartCard}" Visibility="{Binding HasPractice, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Practice and study per week" Style="{StaticResource ChartTitle}" />
+                            <TextBlock Text="Skills practice and Learning's study sessions" Style="{StaticResource ChartNote}" />
+                            <c:ColumnChart Points="{Binding PracticeWeekly}" Unit="h" Height="160" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

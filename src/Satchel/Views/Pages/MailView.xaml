@@ -1,0 +1,407 @@
+<UserControl x:Class="Satchel.Views.Pages.MailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             xmlns:s="clr-namespace:Satchel.Services"
+             Focusable="True" FocusVisualStyle="{x:Null}">
+    <UserControl.Resources>
+        <!-- An account's menu (Tag = the page's view model). -->
+        <ContextMenu x:Key="AccountMenu" x:Shared="False">
+            <MenuItem Header="Check now" Icon="{x:Static core:Glyphs.Refresh}"
+                      Command="{Binding PlacementTarget.Tag.SyncAccountCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Account}" />
+            <MenuItem Header="Sign in again…" Icon="{x:Static core:Glyphs.Key}"
+                      Command="{Binding PlacementTarget.Tag.SignInAgainCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Account}" />
+            <MenuItem Header="{Binding Account.Notify, Converter={StaticResource BoolToString}, ConverterParameter='Turn off new-mail notices|Turn on new-mail notices'}" Icon="{x:Static core:Glyphs.Bell}"
+                      Command="{Binding PlacementTarget.Tag.ToggleNotifyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Account}" />
+            <MenuItem Header="{Binding Account.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Account}" />
+            <Separator />
+            <MenuItem Header="Remove the account…" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.RemoveAccountCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Account}" />
+        </ContextMenu>
+
+        <DataTemplate x:Key="FolderItem" DataType="{x:Type vm:MailFolderItem}">
+            <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.Badge="{Binding Badge}" GroupName="mailFolders"
+                         IsChecked="{Binding IsSelected, Mode=OneWay}" Margin="{Binding Indent, Converter={StaticResource Indent}}"
+                         Command="{Binding DataContext.SelectFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+        </DataTemplate>
+
+        <!-- A conversation in the list -->
+        <DataTemplate x:Key="MessageRow" DataType="{x:Type m:MailMessage}">
+            <Grid x:Name="row" Background="Transparent" Margin="0,0,0,2">
+                <Border x:Name="selBg" CornerRadius="{DynamicResource RadiusSmall}" Background="Transparent" />
+                <Border Width="3" HorizontalAlignment="Left" CornerRadius="2" Margin="2,8"
+                        Background="{Binding AccountColor, Converter={StaticResource PaletteBrush}}"
+                        Visibility="{Binding DataContext.IsUnifiedFolder, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
+                <Grid Margin="14,9,10,9">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DateText}" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" x:Name="star" Width="22" Height="22" FontSize="11" Content="{x:Static core:Glyphs.Star}"
+                                Command="{Binding DataContext.StarRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="Star" />
+                        <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Attach}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,0,2,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}" Visibility="{Binding HasAttachments, Converter={StaticResource BoolToVis}}" />
+                        <Ellipse x:Name="dot" Width="8" Height="8" Fill="{DynamicResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="from" Text="{Binding FromName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="13.5" />
+                    </DockPanel>
+                    <DockPanel Grid.Row="1" Margin="0,1,0,0">
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource SegmentBrush}" CornerRadius="6" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                Visibility="{Binding IsThread, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding ThreadCount}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                        </Border>
+                        <TextBlock x:Name="subject" Text="{Binding DisplaySubject}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock Grid.Row="2" Text="{Binding Snippet}" Style="{StaticResource Caption}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                </Grid>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                    <Setter TargetName="from" Property="FontWeight" Value="Bold" />
+                    <Setter TargetName="subject" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="dot" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsStarred}" Value="True">
+                    <Setter TargetName="star" Property="Content" Value="{x:Static core:Glyphs.StarFilled}" />
+                    <Setter TargetName="star" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="selBg" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="selBg" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid x:Name="Root">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition x:Name="ListColumn" Width="400" />
+            <ColumnDefinition x:Name="ReaderColumn" Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Accounts and mailboxes ===== -->
+        <c:SidePane Key="Mail" PaneWidth="250">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="6,4,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Write" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding NewMessageCommand}"
+                            ToolTip="New message (Ctrl+N)" MinHeight="32" Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="Mail" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="6,8,0,0">
+                    <Button Content="Add a Gmail account" b:Ui.Icon="{x:Static core:Glyphs.AddPerson}" Command="{Binding AddAccountCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,10"
+                            Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Refresh}" Command="{Binding RefreshCommand}" ToolTip="Check for new mail" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Settings}" b:Ui.MenuOnClick="True" ToolTip="Mail settings">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Google app (client ID)…" Icon="{x:Static core:Glyphs.Key}" Command="{Binding SetUpGoogleCommand}" />
+                                    <MenuItem Header="Mail settings…" Icon="{x:Static core:Glyphs.Settings}" Command="{Binding OpenMailSettingsCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <ContentControl Content="{Binding AllInboxes}" ContentTemplate="{StaticResource FolderItem}" Focusable="False"
+                                        Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}" />
+                        <ItemsControl ItemsSource="{Binding Accounts}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:MailAccountView}">
+                                    <StackPanel Margin="0,10,0,0">
+                                        <DockPanel Margin="4,0,0,4" Background="Transparent" ContextMenu="{StaticResource AccountMenu}"
+                                                   Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" FontSize="11"
+                                                    ContextMenu="{StaticResource AccountMenu}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Account" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Warning}" FontSize="12" Foreground="{DynamicResource WarningBrush}"
+                                                    Command="{Binding DataContext.SignInAgainCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Account}"
+                                                    ToolTip="{Binding Account.LastError}" Visibility="{Binding Account.HasError, Converter={StaticResource BoolToVis}}" />
+                                            <c:Spinner DockPanel.Dock="Right" Width="12" Height="12" Margin="0,0,6,0" Visibility="{Binding Account.IsSyncing, Converter={StaticResource BoolToVis}}" />
+                                            <Ellipse Width="9" Height="9" Fill="{Binding Account.Color, Converter={StaticResource PaletteBrush}}" Margin="2,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Account.Email}" Style="{StaticResource Caption}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                       ToolTip="{Binding Account.Title}" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Folders}" ItemTemplate="{StaticResource FolderItem}" Focusable="False" />
+                                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="12,2,0,2" Command="{Binding DataContext.ToggleLabelsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Visibility="{Binding HasLabels, Converter={StaticResource BoolToVis}}"
+                                                Content="{Binding ShowLabels, Converter={StaticResource BoolToString}, ConverterParameter='Hide labels|Labels…'}" />
+                                        <ItemsControl ItemsSource="{Binding Labels}" ItemTemplate="{StaticResource FolderItem}" Focusable="False"
+                                                      Visibility="{Binding ShowLabels, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== Opening for the first time ===== -->
+        <c:Spinner Grid.Column="1" Grid.ColumnSpan="2" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding IsOpening, Converter={StaticResource BoolToVis}}" />
+
+        <!-- ===== Not set up yet ===== -->
+        <StackPanel Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" b:Motion.Enter="True"
+                    Visibility="{Binding ShowSetUp, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource EmptyIcon}">
+                <TextBlock Text="{x:Static core:Glyphs.Mail}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+            </Border>
+            <TextBlock Text="Your Gmail, inside Satchel" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,6" />
+            <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="Several accounts side by side or in one inbox, read offline, reply, and turn mail into tasks, notes or files in the vault. The sign-in happens on Google's page in your browser; the copy of your mail on this drive is encrypted." />
+            <Button Style="{StaticResource AccentButton}" Content="Connect Gmail" b:Ui.Icon="{x:Static core:Glyphs.Mail}" HorizontalAlignment="Center" Margin="0,18,0,0"
+                    Command="{Binding SetUpGoogleCommand}" Visibility="{Binding NeedsApp, Converter={StaticResource BoolToVis}}" />
+            <Button Style="{StaticResource AccentButton}" Content="Add a Gmail account" b:Ui.Icon="{x:Static core:Glyphs.AddPerson}" HorizontalAlignment="Center" Margin="0,18,0,0"
+                    Command="{Binding AddAccountCommand}" Visibility="{Binding NeedsAccount, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding NeedsApp, Converter={StaticResource BoolToVis}}"
+                       Text="First time: a free Google sign-in app of your own (about ten minutes, once) — the steps are on the next screen." />
+        </StackPanel>
+
+        <!-- ===== The list ===== -->
+        <DockPanel x:Name="ListPane" Grid.Column="1" Margin="16,0,8,0" Visibility="{Binding IsSetUp, Converter={StaticResource BoolToVis}}">
+            <DockPanel DockPanel.Dock="Top" Margin="0,6,0,10">
+                <c:Spinner DockPanel.Dock="Right" Width="16" Height="16" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding FolderTitle}" Style="{StaticResource Title}" FontSize="18" TextTrimming="CharacterEllipsis" ToolTip="{Binding FolderTitle}" />
+            </DockPanel>
+            <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}" MinHeight="34" Margin="0,0,0,10"
+                     b:Ui.Placeholder="Filter — Enter searches Gmail (from:, has:attachment…)" b:Ui.EnterCommand="{Binding SearchGmailCommand}" b:Ui.EscapeCommand="{Binding ClearSearchCommand}" />
+            <Grid>
+                <ListBox x:Name="List" ItemsSource="{Binding Messages}" ItemTemplate="{StaticResource MessageRow}" BorderThickness="0" Background="Transparent"
+                         ItemContainerStyle="{StaticResource PlainListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" SelectionChanged="OnListSelectionChanged">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ScrollViewer Focusable="False" CanContentScroll="True" Padding="0,0,6,0">
+                                <StackPanel>
+                                    <ItemsPresenter />
+                                    <Button Style="{StaticResource GhostButton}" Content="Load more" HorizontalAlignment="Center" Margin="0,8,0,16"
+                                            Command="{Binding DataContext.LoadMoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            Visibility="{Binding DataContext.HasMore, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                </ListBox>
+                <TextBlock Text="Nothing here." Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                           Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== Reading / writing ===== -->
+        <Grid x:Name="ReaderPane" Grid.Column="2" Margin="8,0,20,16" Visibility="{Binding IsSetUp, Converter={StaticResource BoolToVis}}">
+            <!-- nothing open -->
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.75">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasSelection}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            <DataTrigger Binding="{Binding IsComposing}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{x:Static core:Glyphs.MailRead}" FontFamily="{StaticResource IconFont}" FontSize="34" HorizontalAlignment="Center" Foreground="{DynamicResource TextFaintBrush}" />
+                <TextBlock Text="Pick a conversation" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                <TextBlock Text="R reply · A reply all · F forward · E archive · Delete · S star · U unread · J / K next / previous" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+            </StackPanel>
+
+            <!-- the conversation -->
+            <DockPanel Visibility="{Binding IsReading, Converter={StaticResource BoolToVis}}">
+                <StackPanel DockPanel.Dock="Top" Margin="0,6,0,8">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" Command="{Binding CloseReaderCommand}" ToolTip="Back to the list (Esc)" Margin="0,0,8,0"
+                                x:Name="BackButton" />
+                        <TextBlock Text="{Binding ThreadSubject}" Style="{StaticResource Title}" FontSize="18" TextWrapping="Wrap" MaxHeight="52" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Reply" b:Ui.Icon="{x:Static core:Glyphs.MailReply}" Command="{Binding ReplyCommand}" Margin="0,0,6,6" ToolTip="Reply (R)" />
+                        <Button Content="Reply all" b:Ui.Icon="{x:Static core:Glyphs.MailReplyAll}" Command="{Binding ReplyAllCommand}" Margin="0,0,6,6" ToolTip="Reply to everyone (A)" />
+                        <Button Content="Forward" b:Ui.Icon="{x:Static core:Glyphs.MailForward}" Command="{Binding ForwardCommand}" Margin="0,0,12,6" ToolTip="Forward (F)" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Archive}" Command="{Binding ArchiveCommand}" ToolTip="Archive (E)" Margin="0,0,2,6" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}" ToolTip="Move to the trash (Delete)" Margin="0,0,2,6"
+                                Visibility="{Binding IsSelectedTrash, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Undo}" Command="{Binding RestoreCommand}" ToolTip="Take it out of the trash" Margin="0,0,2,6"
+                                Visibility="{Binding IsSelectedTrash, Converter={StaticResource BoolToVis}}" />
+                        <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Star}" IsChecked="{Binding IsSelectedStarred, Mode=OneWay}"
+                                      Command="{Binding ToggleStarCommand}" ToolTip="Star (S)" Margin="0,0,2,6" />
+                        <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Mail}" IsChecked="{Binding IsSelectedUnread, Mode=OneWay}"
+                                      Command="{Binding ToggleUnreadCommand}" ToolTip="Mark unread (U)" Margin="0,0,2,6" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More" Margin="0,0,0,6">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Make a task of it" Icon="{x:Static core:Glyphs.Tasks}" Command="{Binding ToTaskCommand}" />
+                                    <MenuItem Header="Save as a note" Icon="{x:Static core:Glyphs.Notes}" Command="{Binding ToNoteCommand}" />
+                                    <MenuItem Header="Move to label" Icon="{x:Static core:Glyphs.Tag}" ItemsSource="{Binding LabelsOfSelected}">
+                                        <MenuItem.ItemContainerStyle>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Header" Value="{Binding Title}" />
+                                                <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.MoveToLabelCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                <Setter Property="CommandParameter" Value="{Binding}" />
+                                            </Style>
+                                        </MenuItem.ItemContainerStyle>
+                                    </MenuItem>
+                                    <MenuItem Header="Report spam" Icon="{x:Static core:Glyphs.Warning}" Command="{Binding MarkSpamCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="Open in Gmail" Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenInGmailCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </WrapPanel>
+                    <!-- outside pictures held back -->
+                    <Border Padding="12,6" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}" Margin="0,2,0,6">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasBlockedPictures}" Value="True" />
+                                            <Condition Binding="{Binding ShowPictures}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Show pictures" Command="{Binding ShowPicturesNowCommand}" />
+                            <TextBlock Text="Pictures from the internet are held back — they can tell the sender you opened the mail." Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                    <!-- attachments -->
+                    <ItemsControl ItemsSource="{Binding Attachments}" Focusable="False" Visibility="{Binding HasAttachments, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MailAttachmentRow}">
+                                <Button Margin="0,0,6,6" Padding="10,4" ToolTip="Open it (right-click: save, or keep it in the File vault)"
+                                        Command="{Binding DataContext.OpenAttachmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Open" Icon="{x:Static core:Glyphs.OpenExternal}"
+                                                      Command="{Binding PlacementTarget.Tag.OpenAttachmentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                            <MenuItem Header="Save as…" Icon="{x:Static core:Glyphs.Save}"
+                                                      Command="{Binding PlacementTarget.Tag.SaveAttachmentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                            <MenuItem Header="Keep in the File vault" Icon="{x:Static core:Glyphs.ProtectedDocument}"
+                                                      Command="{Binding PlacementTarget.Tag.AttachmentToVaultCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <Button.Tag>
+                                        <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                    </Button.Tag>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                                        <TextBlock Text="{Binding Name}" Margin="8,0,0,0" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding SizeText}" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <Grid>
+                    <Border CornerRadius="{DynamicResource Radius}" ClipToBounds="True" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                        <c:WebPreview x:Name="Reader" AllowScripts="False" BlockRemoteContent="True" />
+                    </Border>
+                    <c:Spinner Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,30,0,0"
+                               Visibility="{Binding IsThreadLoading, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding ThreadError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="20" VerticalAlignment="Top"
+                               Visibility="{Binding ThreadError, Converter={StaticResource HasValueToVis}}" />
+                </Grid>
+            </DockPanel>
+
+            <!-- writing -->
+            <DockPanel x:Name="ComposePane" DataContext="{Binding Compose}" Visibility="{Binding DataContext.IsComposing, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,6,0,10">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Delete}" ToolTip="Discard"
+                            Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="18" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <ItemsControl ItemsSource="{Binding Attachments}" Focusable="False" Visibility="{Binding HasAttachments, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SegmentBrush}" CornerRadius="8" Padding="10,4,4,4" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{x:Static core:Glyphs.Attach}" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" Margin="6,0,0,0" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding SizeText}" Style="{StaticResource Caption}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9" Width="22" Height="22" Margin="4,0,0,0"
+                                                Command="{Binding DataContext.RemoveAttachmentCommand, ElementName=ComposePane}" CommandParameter="{Binding}" ToolTip="Remove" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left" Content="Attach" b:Ui.Icon="{x:Static core:Glyphs.Attach}" Command="{Binding AddFilesCommand}" ToolTip="Attach files — or drop them here" />
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding AttachmentsText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <c:Spinner Width="16" Height="16" Margin="0,0,10,0" Visibility="{Binding IsSending, Converter={StaticResource BoolToVis}}" />
+                            <Button Style="{StaticResource AccentButton}" Content="Send" b:Ui.Icon="{x:Static core:Glyphs.Send}" Command="{Binding SendCommand}" MinWidth="100" ToolTip="Send (Ctrl+Enter)" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <DockPanel Margin="0,0,0,6" Visibility="{Binding HasSeveralAccounts, Converter={StaticResource BoolToVis}}">
+                        <TextBlock DockPanel.Dock="Left" Text="From" Style="{StaticResource Caption}" Width="56" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding FromAccount}" DisplayMemberPath="Email" MinHeight="32" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock DockPanel.Dock="Left" Text="To" Style="{StaticResource Caption}" Width="56" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Cc / Bcc" Command="{Binding ToggleCcCommand}" Margin="8,0,0,0" />
+                        <TextBox x:Name="ToBox" Text="{Binding To, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" Tag="To" TextChanged="OnAddressChanged" LostKeyboardFocus="OnAddressLostFocus"
+                                 PreviewKeyDown="OnAddressKeyDown" b:Ui.Placeholder="name@example.com, …" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,6" Visibility="{Binding ShowCc, Converter={StaticResource BoolToVis}}">
+                        <TextBlock DockPanel.Dock="Left" Text="Cc" Style="{StaticResource Caption}" Width="56" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Cc, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" Tag="Cc" TextChanged="OnAddressChanged" LostKeyboardFocus="OnAddressLostFocus" PreviewKeyDown="OnAddressKeyDown" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,6" Visibility="{Binding ShowCc, Converter={StaticResource BoolToVis}}">
+                        <TextBlock DockPanel.Dock="Left" Text="Bcc" Style="{StaticResource Caption}" Width="56" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Bcc, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" Tag="Bcc" TextChanged="OnAddressChanged" LostKeyboardFocus="OnAddressLostFocus" PreviewKeyDown="OnAddressKeyDown" />
+                    </DockPanel>
+                    <!-- address suggestions (contacts and people you've mailed) -->
+                    <Border x:Name="SuggestionBox" Margin="56,-2,0,6" Padding="4" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource ElevatedBrush}"
+                            BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl ItemsSource="{Binding Suggestions}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource RowButton}" Content="{Binding}" HorizontalContentAlignment="Left" Padding="10,5" Focusable="False"
+                                            Command="{Binding DataContext.PickSuggestionCommand, ElementName=ComposePane}" CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock DockPanel.Dock="Left" Text="Subject" Style="{StaticResource Caption}" Width="56" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Subject, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" FontWeight="SemiBold" />
+                    </DockPanel>
+                </StackPanel>
+                <TextBox x:Name="BodyBox" Text="{Binding Body, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                         VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="True" FontSize="14" Padding="10,8" AllowDrop="True" PreviewDragOver="OnComposeDragOver" PreviewDrop="OnComposeDrop" />
+            </DockPanel>
+        </Grid>
+    </Grid>
+</UserControl>

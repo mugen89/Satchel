@@ -66,6 +66,17 @@ public static class Ui
         });
     }
 
+    // Focus the element again whenever the bound value changes (after "save and add another", a line added to a basket).
+    public static readonly DependencyProperty FocusOnChangeProperty = DependencyProperty.RegisterAttached(
+        "FocusOnChange", typeof(object), typeof(Ui), new PropertyMetadata(null, OnFocusOnChangeChanged));
+    public static object? GetFocusOnChange(DependencyObject o) => o.GetValue(FocusOnChangeProperty);
+    public static void SetFocusOnChange(DependencyObject o, object? v) => o.SetValue(FocusOnChangeProperty, v);
+
+    private static void OnFocusOnChangeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is FrameworkElement fe && e.OldValue != null && fe.IsLoaded) FocusLater(fe);
+    }
+
     // Select all text when a TextBox receives keyboard focus.
     public static readonly DependencyProperty SelectAllOnFocusProperty = DependencyProperty.RegisterAttached(
         "SelectAllOnFocus", typeof(bool), typeof(Ui), new PropertyMetadata(false, OnSelectAllChanged));
@@ -219,8 +230,24 @@ public static class UiCommands
             target = "https://" + target;
         if (!Uri.TryCreate(target, UriKind.Absolute, out var uri)) return;
         if (uri.Scheme is not ("http" or "https" or "mailto" or "ftp")) return;
+#if DEBUG
+        // tests catch the links instead of opening a browser on the desktop
+        if (LinkCatcher != null) { LinkCatcher(uri.AbsoluteUri); return; }
+#endif
         try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
         catch { /* no browser registered */ }
+    }
+
+#if DEBUG
+    internal static Action<string>? LinkCatcher { get; set; }
+#endif
+
+    /// <summary>A file on disk in its own app (a PDF you just saved).</summary>
+    public static void OpenFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path)) return;
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch { /* no app for it */ }
     }
 
     public static void OpenFolder(string path)

@@ -23,13 +23,22 @@ public partial class VaultView : UserControl
             {
                 _vm.PropertyChanged -= OnVmChanged;
                 _vm.SearchFocusRequested -= FocusSearch;
+                _vm.AccountShowRequested -= OnAccountShowRequested;
             }
             _vm = e.NewValue as VaultViewModel;
             if (_vm == null) return;
             _vm.PropertyChanged += OnVmChanged;
             _vm.SearchFocusRequested += FocusSearch;
+            _vm.AccountShowRequested += OnAccountShowRequested;
         };
     }
+
+    /// <summary>An account opened from a link (1.5.9): its card scrolls into view once it's laid out.</summary>
+    private void OnAccountShowRequested(AccountItemViewModel item) =>
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (AccountList.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement card) card.BringIntoView();
+        });
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
     {

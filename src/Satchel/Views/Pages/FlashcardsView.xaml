@@ -18,11 +18,12 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
+            <!-- a readable width on very wide screens -->
+            <ColumnDefinition Width="*" MaxWidth="1452" />
         </Grid.ColumnDefinitions>
 
         <!-- ===== Decks ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Flashcards">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Flashcards" Style="{StaticResource PageTitle}" Margin="6,4,0,4" />
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="8,0,0,12"><Run Text="{Binding DueToday, Mode=OneWay}" /><Run Text=" due now across all decks" /></TextBlock>
@@ -55,7 +56,7 @@
                     </ItemsControl>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Deck ===== -->
         <DockPanel Grid.Column="1" Margin="28,0,24,0" Visibility="{Binding HasDeck, Converter={StaticResource BoolToVis}}">

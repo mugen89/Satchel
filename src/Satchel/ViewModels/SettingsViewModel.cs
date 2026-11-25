@@ -36,6 +36,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         _keys = keys;
         _privacy = privacy;
         _privacy.VisibilityChanged += OnPrivacyChanged;
+        _privacy.TabsChanged += BuildPrivateTabs;
         _nav = nav;
         _settings = settings;
         _theme = theme;
@@ -46,6 +47,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         _store = store;
         _hint = session.Hint ?? "";
         BuildTabs();
+        BuildPrivateTabs();
         _customAccent = settings.Current.Accent?.StartsWith('#') == true ? settings.Current.Accent : "";
         _theme.Changed += OnThemeChanged;
         BuildAccents();
@@ -61,6 +63,8 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     public IReadOnlyList<KeyBindingGroup> KeyGroupsRight { get; private set; } = [];
 
     public KeyBindingRow PrivacyKey { get; private set; } = new(KeyBindingService.PrivacyAction, "Show or hide private items", Glyphs.Hide);
+    /// <summary>1.5.9: fold or unfold a tab's side panel (Ctrl+Q unless you pick other keys).</summary>
+    public KeyBindingRow SidePaneKey { get; private set; } = new(KeyBindingService.SidePaneAction, "Fold or unfold a tab's side panel", Glyphs.ClosePane);
 
     public string PrivacyKeyText => _keys.Text(KeyBindingService.PrivacyAction) is { } k
         ? $"Or press {k} anywhere in Satchel (change it under Key bindings)."
@@ -70,13 +74,18 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
 
     private List<KeyBindingRow> _tabRows = [];
 
-    private IEnumerable<KeyBindingRow> AllKeyRows => _tabRows.Prepend(PrivacyKey);
+    private IEnumerable<KeyBindingRow> AllKeyRows => _tabRows.Prepend(SidePaneKey).Prepend(PrivacyKey);
 
     private void BuildKeyRows()
     {
         CancelKeyRecording();
         PrivacyKey = new KeyBindingRow(KeyBindingService.PrivacyAction, "Show or hide private items", Glyphs.Hide) { Tooltip = "Ctrl+Shift+H unless you pick other keys" };
         OnPropertyChanged(nameof(PrivacyKey));
+        SidePaneKey = new KeyBindingRow(KeyBindingService.SidePaneAction, "Fold or unfold a tab's side panel", Glyphs.ClosePane)
+        {
+            Tooltip = "Ctrl+Q unless you pick other keys — the filters, folders or list at the left of a tab"
+        };
+        OnPropertyChanged(nameof(SidePaneKey));
         var groups = new List<KeyBindingGroup>();
         _tabRows = [];
         if (_nav is ShellViewModel shell)
@@ -196,6 +205,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         _keys.Set(row.Action, null);
         foreach (var r in AllKeyRows) r.Message = null;
         if (row.Action == KeyBindingService.PrivacyAction) row.Message = "No keys now — switch it in Settings → Privacy or from search (Ctrl+K).";
+        if (row.Action == KeyBindingService.SidePaneAction) row.Message = "No keys now — the panel button at the left of the top bar still folds it.";
         row.IsError = false;
         RefreshKeyRows();
     }
@@ -204,7 +214,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     private async Task ResetKeys()
     {
         CancelKeyRecording();
-        if (!await _dialogs.ConfirmAsync("Reset key bindings?", "The keys you gave tabs are removed, and private items go back to Ctrl+Shift+H.", "Reset")) return;
+        if (!await _dialogs.ConfirmAsync("Reset key bindings?", "The keys you gave tabs are removed, private items go back to Ctrl+Shift+H and side panels to Ctrl+Q.", "Reset")) return;
         _keys.ResetAll();
         foreach (var r in AllKeyRows) r.Message = null;
         RefreshKeyRows();
@@ -249,11 +259,15 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     public static IReadOnlyList<Choice<string>> StartPages { get; } =
     [
         new("Dashboard", "Dashboard"), new("Today", "Today"), new("Notes", "Notes"), new("Tasks", "Tasks"), new("Calendar", "Calendar"), new("Projects", "Projects"),
-        new("Vault", "Vault"), new("Contacts", "Contacts"), new("Money", "Money"), new("Gamble", "Gamble"), new("Bookmarks", "Bookmarks"), new("Board", "Board"), new("Sketch", "Sketch"),
-        new("Library", "Library"), new("Sheets", "Sheets"), new("Photos", "Photos"), new("Reading", "Reading"), new("Games", "Games"), new("Watching", "Watching"),
+        new("Vault", "Vault"), new("Files", "File vault"), new("Contacts", "Contacts"), new("Money", "Money"), new("Stocks", "Stocks"), new("Gamble", "Gamble"), new("Bookmarks", "Bookmarks"),
+        new("Board", "Board"), new("Sketch", "Sketch"), new("Library", "Library"), new("Sheets", "Sheets"), new("Photos", "Photos"), new("CV", "CV builder"),
+        new("Portfolio", "Portfolio"), new("Reading", "Reading"), new("Games", "Games"), new("Watching", "Watching"),
         new("Collections", "Collections"), new("Videos", "Videos"), new("Music", "Music"), new("Feeds", "Feeds"), new("Flashcards", "Flashcards"),
         new("Clock", "Clock"), new("Insights", "Insights")
     ];
+
+    public static IReadOnlyList<Choice<int>> ExpiryChoices { get; } =
+        [new(0, "No reminders"), new(7, "A week before"), new(14, "Two weeks before"), new(30, "A month before"), new(60, "Two months before")];
 
     public static IReadOnlyList<Choice<int>> FeedIntervals { get; } =
         [new(30, "Every 30 minutes"), new(60, "Every hour"), new(180, "Every 3 hours"), new(720, "Twice a day")];
@@ -281,8 +295,42 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
 
     private void OnPrivacyChanged() => OnPropertyChanged(nameof(ShowPrivate));
 
+    /// <summary>Settings → Privacy → Private tabs: a switch for every tab that can be private.</summary>
+    public ObservableCollection<PrivateTabToggle> PrivateTabToggles { get; } = [];
+
+    public string PrivateTabsSummary => PrivateTabToggles.Count(t => t.IsPrivate) switch
+    {
+        0 => "None yet",
+        1 => "1 private tab",
+        var n => $"{n} private tabs"
+    };
+
+    private void BuildPrivateTabs()
+    {
+        if (_nav is not ShellViewModel shell) return;
+        PrivateTabToggles.Clear();
+        foreach (var item in ShellViewModel.Ordered(shell.AllNavItems, _settings.Current.TabOrder).Where(n => PrivacyService.CanBePrivate(n.Key)))
+        {
+            var toggle = new PrivateTabToggle(item.Key, item.Title, item.Glyph, _privacy.IsTabPrivate(item.Key));
+            toggle.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(PrivateTabToggle.IsPrivate)) return;
+                _privacy.SetTabPrivate(toggle.Key, toggle.IsPrivate, toggle.Title);
+                OnPropertyChanged(nameof(PrivateTabsSummary));
+            };
+            PrivateTabToggles.Add(toggle);
+        }
+        OnPropertyChanged(nameof(PrivateTabsSummary));
+    }
+
+    /// <summary>Settings reopens at the same section when pages reload (showing or hiding private items, a tab made private).</summary>
+    public override object? ReloadParameter => ActiveSection;
+
+    public static IReadOnlyList<Choice<int>> MailIntervals { get; } =
+        [new(0, "When I open Mail or press F5"), new(2, "Every 2 minutes"), new(5, "Every 5 minutes"), new(15, "Every 15 minutes"), new(60, "Every hour")];
+
     public static IReadOnlyList<Choice<int>> VideoIntervals { get; } =
-        [new(30, "Every 30 minutes"), new(60, "Every hour"), new(180, "Every 3 hours"), new(720, "Twice a day")];
+        [new(0, "When I open Videos or press F5"), new(30, "Every 30 minutes"), new(60, "Every hour"), new(180, "Every 3 hours"), new(720, "Twice a day")];
 
     /// <summary>Show/hide switches for the sidebar tabs.</summary>
     public ObservableCollection<TabToggle> Tabs { get; } = [];
@@ -313,6 +361,18 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         BuildTabs();
         _toasts.Success("Sidebar order saved");
     }
+
+    /// <summary>Back to the built-in sidebar groups (Organize, Keep, Create…).</summary>
+    [RelayCommand]
+    private void ResetSidebarGroups()
+    {
+        if (_nav is ShellViewModel shell) shell.ResetGroups();
+        else _settings.Current.SidebarGroups = "";
+        BuildTabs();
+        _toasts.Success("The sidebar has its built-in groups again");
+    }
+
+    public bool HasCustomGroups => !string.IsNullOrEmpty(_settings.Current.SidebarGroups);
 
     [RelayCommand]
     private void ShowAllTabs()
@@ -367,6 +427,11 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     [ObservableProperty] private string _activeSection = "Appearance";
 
     public string DataFolder => AppPaths.DataDirectory;
+
+    /// <summary>1.5.13: which data folder (profile) this is, and where another one is picked.</summary>
+    public string DataFolderNote => DataFolders.IsFixed ? "Given with --data when Satchel was started."
+        : DataFolders.IsDefault ? "The usual data folder. Another one — a profile of its own — is opened with the gear on the sign-in window (Lock, then the gear)."
+        : $"The “{DataFolders.CurrentName}” profile. The gear on the sign-in window (Lock, then the gear) opens another one, or the usual one again.";
     public string DatabaseFile => AppPaths.DatabasePath;
     public string DatabaseSize => Format.Bytes(BackupService.DatabaseSize());
     public string DriveText => $"{AppPaths.DriveLabel} · {AppPaths.FreeSpaceText}";
@@ -375,6 +440,9 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     public string Version => $"Version {AppInfo.Version}";
     /// <summary>Settings → Updates.</summary>
     public UpdatesViewModel Updates { get; }
+
+    /// <summary>Opens Settings at Updates and asks to install the version found (the dashboard's "Update to …", 1.5.9).</summary>
+    public const string UpdatesInstall = "Updates:install";
     public string AppName => AppInfo.Name;
     public string ScaleText => $"{Math.Round(S.UiScale * 100)}%";
     public bool HasBackups => Backups.Count > 0;
@@ -394,8 +462,12 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         // e.g. "Bindings" from the command palette: open at that section (the page may still be appearing — it scrolls once it's there).
         if (parameter is string section)
         {
+            // 1.5.9: the dashboard's "Update to …" — Updates, then the install question
+            bool install = section == UpdatesInstall;
+            if (install) section = "Updates";
             PendingSection = section;
             GoToSection(section);
+            if (install) _ = Updates.InstallOfferedAsync();
         }
         return Task.CompletedTask;
     }
@@ -617,6 +689,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     {
         _theme.Changed -= OnThemeChanged;
         _privacy.VisibilityChanged -= OnPrivacyChanged;
+        _privacy.TabsChanged -= BuildPrivateTabs;
         _keys.Changed -= RefreshKeyRows;
         _settings.Changed -= OnSidebarSettingChanged;
     }
@@ -673,6 +746,18 @@ public sealed partial class KeyBindingRow(string action, string title, string gl
     public bool CanClear => HasKeys && !IsRecording;
     public bool HasMessage => !string.IsNullOrEmpty(Message);
     public string BoxText => IsRecording ? Preview ?? "Press keys…" : Keys ?? "Not set";
+}
+
+/// <summary>A tab in Settings → Privacy → Private tabs.</summary>
+public sealed partial class PrivateTabToggle(string key, string title, string glyph, bool isPrivate) : ObservableObject
+{
+    public string Key { get; } = key;
+    public string Title { get; } = title;
+    public string Glyph { get; } = glyph;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    private bool _isPrivate = isPrivate;
+    public string Tooltip => IsPrivate ? $"{Title} is private — click to make it an ordinary tab" : $"Make {Title} a private tab";
 }
 
 public sealed partial class TabToggle(string key, string title, string glyph, bool isVisible, string section = "") : ObservableObject

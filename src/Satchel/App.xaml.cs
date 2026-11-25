@@ -53,6 +53,8 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        // Temporary copies of vault files an app was still holding when Satchel last closed.
+        FileVault.CleanupTemp();
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Log(args.ExceptionObject as Exception);
@@ -74,12 +76,35 @@ public partial class App : Application
         services.AddSingleton<PrivacyService>();
         services.AddSingleton<TimerService>();
         services.AddSingleton<MusicService>();
+        // 1.5.15: the tracks' pictures, and the player in a window of its own
+        services.AddSingleton<MusicCovers>();
+        services.AddSingleton<MusicWindowService>();
         services.AddSingleton<PodcastService>();
         services.AddSingleton<WeatherService>();
         services.AddSingleton<FeedService>();
         services.AddSingleton<DashboardProfileService>();
         services.AddSingleton<KeyBindingService>();
         services.AddSingleton<UpdateService>();
+        services.AddSingleton<MiniPlayerService>();
+        services.AddSingleton<Ledger>();
+        services.AddSingleton<FileVault>();
+        services.AddSingleton<Services.Poker.GambleFx>();
+        services.AddSingleton<GambleService>();
+        services.AddSingleton<Services.Poker.SpinImportService>();
+        services.AddSingleton<MarketData>();
+        services.AddSingleton<StockService>();
+        services.AddSingleton<LedgerLinks>();
+        services.AddSingleton<SteamStatsService>();
+        services.AddSingleton<VideoDownloadService>();
+        services.AddSingleton<MailService>();
+        services.AddSingleton<GitHubService>();
+        services.AddSingleton<LinkService>();
+        services.AddSingleton<WorldService>();
+        services.AddSingleton<HealthService>();
+        services.AddSingleton<EpisodeService>();
+        services.AddSingleton<SidePaneService>();
+        // 1.5.11: Software's scripts, run from the tab and from the dashboard alike
+        services.AddSingleton<ScriptRunner>();
         services.AddSingleton<MainWindowViewModel>();
         Services = services.BuildServiceProvider();
 
@@ -202,7 +227,10 @@ public partial class App : Application
             Directory.CreateDirectory(AppPaths.LogDirectory);
             var file = Path.Combine(AppPaths.LogDirectory, $"errors-{DateTime.Now:yyyy-MM}.log");
             var prefix = context == null ? "" : context + ": ";
-            File.AppendAllText(file, $"[{DateTime.Now:u}] {prefix}{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}\n\n");
+            // The inner exceptions say what really went wrong (a XAML error's cause, a database error's SQL message).
+            var inner = new StringBuilder();
+            for (var e = ex.InnerException; e != null; e = e.InnerException) inner.Append($"  ← {e.GetType().Name}: {e.Message}\n");
+            File.AppendAllText(file, $"[{DateTime.Now:u}] {prefix}{ex.GetType().Name}: {ex.Message}\n{inner}{ex.StackTrace}\n\n");
         }
         catch
         {
@@ -214,6 +242,12 @@ public partial class App : Application
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         try { Services?.GetService<SettingsService>()?.SaveNow(); } catch { }
+        // 1.5.11: scripts still running inside Satchel end with it (what they started too)
+        try { Services?.GetService<ScriptRunner>()?.StopAll(); } catch { }
+        // 1.5.15: downloaded videos deleted a moment ago go for good
+        try { Services?.GetService<VideoDownloadService>()?.PurgeAside(); } catch { }
+        try { Services?.GetService<FileVault>()?.StopWatching(); } catch { }
+        FileVault.CleanupTemp();
         SecureClipboard.ClearIfOurs();
         Crypto.Clear();
         SqliteConnection.ClearAllPools();

@@ -1,4 +1,4 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:b="clr-namespace:Satchel.Behaviors"
                     xmlns:core="clr-namespace:Satchel.Core"
@@ -109,6 +109,108 @@
                                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
                 </Grid>
             </DockPanel>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Board → checklist / list note ===== -->
+    <DataTemplate DataType="{x:Type dvm:BoardToNoteDialogViewModel}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding CancelCommand}" ToolTip="Close (Esc)"
+                        VerticalAlignment="Top" />
+                <StackPanel>
+                    <TextBlock Text="Turn into a checklist" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,0"
+                               Text="Every note becomes an item in a new note in Notes. Connected notes go under the note they're connected to; the best-connected note of each group comes first. The board stays as it is." />
+                </StackPanel>
+            </DockPanel>
+
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" />
+                    <Button Style="{StaticResource AccentButton}" Content="Create the note" b:Ui.Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding CreateCommand}"
+                            MinWidth="150" Margin="10,0,0,0" />
+                </StackPanel>
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,16,0" />
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="250" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,20,0">
+                    <TextBlock Text="Title" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
+                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Board" />
+
+                    <TextBlock Text="Make a" Style="{StaticResource FieldLabel}" />
+                    <Border Style="{StaticResource SegmentHost}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" Content="Checklist" GroupName="b2nKind"
+                                         IsChecked="{Binding Kind, Converter={StaticResource Equals}, ConverterParameter=checklist}" />
+                            <RadioButton Style="{StaticResource Segment}" Content="List" GroupName="b2nKind"
+                                         IsChecked="{Binding Kind, Converter={StaticResource Equals}, ConverterParameter=list}" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="A note with several lines" Style="{StaticResource FieldLabel}" />
+                    <RadioButton Content="Each line is an item" GroupName="b2nLines" IsChecked="{Binding Lines, Converter={StaticResource Equals}, ConverterParameter=items}" />
+                    <RadioButton Content="First line, the rest under it" GroupName="b2nLines" Margin="0,6,0,0"
+                                 IsChecked="{Binding Lines, Converter={StaticResource Equals}, ConverterParameter=under}" />
+
+                    <TextBlock Text="Order" Style="{StaticResource FieldLabel}" />
+                    <RadioButton Content="Row by row" GroupName="b2nOrder" IsChecked="{Binding Order, Converter={StaticResource Equals}, ConverterParameter=rows}" />
+                    <RadioButton Content="Column by column" GroupName="b2nOrder" Margin="0,6,0,0"
+                                 IsChecked="{Binding Order, Converter={StaticResource Equals}, ConverterParameter=columns}" />
+
+                    <CheckBox Content="{Binding SelectionText}" IsChecked="{Binding OnlySelected}" Margin="0,16,0,0"
+                              Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}" />
+
+                    <TextBlock Text="Notebook" Style="{StaticResource FieldLabel}" />
+                    <ComboBox ItemsSource="{Binding Notebooks}" SelectedItem="{Binding Notebook}" DisplayMemberPath="Name" MinHeight="32" />
+                </StackPanel>
+
+                <!-- what it will look like -->
+                <Border Grid.Column="1" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                        CornerRadius="{DynamicResource Radius}" Padding="16,12,10,12" Height="430">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" Margin="0,0,0,10" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                            <ItemsControl ItemsSource="{Binding Preview}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type dvm:OutlinePreviewLine}">
+                                        <DockPanel Margin="{Binding Indent, Converter={StaticResource Indent}}">
+                                            <Grid DockPanel.Dock="Left" Width="22" VerticalAlignment="Top" Margin="0,1,6,0">
+                                                <Border x:Name="box" Width="14" Height="14" CornerRadius="3" BorderThickness="1.5" BorderBrush="{DynamicResource TextMutedBrush}"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0">
+                                                    <TextBlock x:Name="tick" Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="White"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                                                </Border>
+                                                <Ellipse x:Name="bullet" Width="5" Height="5" Fill="{DynamicResource TextMutedBrush}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                         Margin="4,8,0,0" Visibility="Collapsed" />
+                                            </Grid>
+                                            <TextBlock x:Name="text" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Done}" Value="True">
+                                                <Setter TargetName="box" Property="Background" Value="{DynamicResource SuccessBrush}" />
+                                                <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                                                <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                                                <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough" />
+                                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HasBox}" Value="False">
+                                                <Setter TargetName="box" Property="Visibility" Value="Collapsed" />
+                                                <Setter TargetName="bullet" Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
         </DockPanel>
     </DataTemplate>
 </ResourceDictionary>

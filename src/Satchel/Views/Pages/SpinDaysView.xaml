@@ -1,0 +1,69 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinDaysView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core">
+    <!-- Spin & Go → Days (1.4.9): day by day — a calendar, charts, every day, an average day by weekday; open a day for its games. -->
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="No games in this view yet. With games in, this shows every day you played: games, how often you won against break-even, the net, time at the tables and pace — a calendar, charts, the best and worst days." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,18" />
+
+            <!-- a day opened -->
+            <Border Style="{StaticResource GambleCard}" Padding="20,16" BorderThickness="1.5" BorderBrush="{DynamicResource AccentBrush}"
+                    Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                <StackPanel DataContext="{Binding Selected}">
+                    <DockPanel Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" VerticalAlignment="Top" ToolTip="Close"
+                                Command="{Binding DataContext.CloseDayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" FontSize="19" />
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" />
+                    <ContentPresenter Content="{Binding Games}" ContentTemplate="{StaticResource StatTablePlain}" Margin="0,14,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="The calendar" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <TextBlock Text="{Binding CalendarNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    <c:HeatGrid Cells="{Binding Calendar}" RowLabels="{Binding CalendarRows}" ColumnLabels="{Binding CalendarColumns}" Square="True" MaxCell="22" Margin="0,10,0,0"
+                                CellCommand="{Binding OpenDayCommand}" />
+                </StackPanel>
+            </Border>
+
+            <c:AdaptiveWrapPanel MinItemWidth="460" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <Border Style="{StaticResource GambleCard}">
+                    <StackPanel>
+                        <TextBlock Text="Net by day" Style="{StaticResource Subtitle}" FontSize="15" />
+                        <TextBlock Text="The last 60 days you played. Faded: few games that day." Style="{StaticResource Caption}" />
+                        <c:ResultBars Points="{Binding NetBars}" Unit="" Height="180" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GambleCard}">
+                    <StackPanel>
+                        <TextBlock Text="How often you won, by day" Style="{StaticResource Subtitle}" FontSize="15" />
+                        <TextBlock Text="Above the line: more often than you need to break even; below: less." Style="{StaticResource Caption}" />
+                        <c:ResultBars Points="{Binding WinBars}" Unit="%" ZeroLabel="break-even" Height="180" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </c:AdaptiveWrapPanel>
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Games played, by day" Style="{StaticResource Subtitle}" FontSize="15" />
+                    <c:ResultBars Points="{Binding GameBars}" Unit="" Height="150" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <ContentPresenter Content="{Binding Table}" />
+            <ContentPresenter Content="{Binding Weekdays}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

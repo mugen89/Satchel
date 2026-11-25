@@ -1,4 +1,4 @@
-namespace Satchel.Core;
+﻿namespace Satchel.Core;
 
 /// <summary>Segoe Fluent Icons / Segoe MDL2 Assets code points (both ship with Windows 10/11).</summary>
 public static class Glyphs
@@ -164,4 +164,81 @@ public static class Glyphs
     public const string Quote = "";
     public const string Timer = "";
     public const string Feed = "";
+
+    // Money
+    public const string Coffee = "\uEC32";
+    public const string Drop = "\uEB42";
+    public const string Flame = "\uECAD";
+    public const string Train = "\uE7C0";
+    public const string Bus = "\uE806";
+    public const string Transfer = "\uF1CB";
+    public const string PieChart = "\uEB05";
+    public const string AreaChart = "\uE9D2";
+    public const string Charity = "\uF1AD";
+    public const string Box = "\uF158";
+    public const string Thermometer = "\uE9CA";
+    public const string Cash = "\uF0B3";
+
+    // File vault, CV builder, Portfolio, Gamble
+    /// <summary>A document with a padlock: the File vault.</summary>
+    public const string ProtectedDocument = "\uE8A6";
+    /// <summary>A minus sign (steppers: fewer).</summary>
+    public const string Remove = "\uE738";
+    /// <summary>A shield with a keyhole: VPN profiles.</summary>
+    public const string Vpn = "\uE705";
+    /// <summary>A person next to lines of text: a CV.</summary>
+    public const string ContactInfo = "\uE779";
+    /// <summary>A die: Gamble.</summary>
+    public const string Dice = "\uF207";
+    /// <summary>A diamond (the card suit): poker.</summary>
+    public const string Diamond = "\uF179";
+    /// <summary>A dart in a target: sports bets.</summary>
+    public const string Target = "\uF272";
+    /// <summary>A seven: slots.</summary>
+    public const string Seven = "\uF14C";
+    /// <summary>A clipboard with ticks: a bet slip.</summary>
+    public const string Slip = "\uEADF";
+    // 1.4.4: Mail, Snippets & prompts, Recipe book, Cheat sheets, Bucket list, Learning, video downloads
+    /// <summary>An envelope with an arrow going back: reply.</summary>
+    public const string MailReply = "";
+    /// <summary>An envelope with two arrows going back: reply to everyone.</summary>
+    public const string MailReplyAll = "";
+    /// <summary>An envelope with an arrow going on: forward.</summary>
+    public const string MailForward = "";
+    /// <summary>An open envelope: mark as read.</summary>
+    public const string MailRead = "";
+    /// <summary>A paper plane: send.</summary>
+    public const string Send = "";
+    /// <summary>Curly braces: Snippets &amp; prompts.</summary>
+    public const string Braces = "";
+    /// <summary>A command prompt window ("C:\").</summary>
+    public const string Terminal = "";
+    /// <summary>A chat bubble with sparkles: an AI prompt.</summary>
+    public const string Sparkle = "";
+    /// <summary>A slice of pizza: the Recipe book.</summary>
+    public const string Food = "";
+    /// <summary>A clipboard with a list: Cheat sheets.</summary>
+    public const string CheatSheet = "";
+    /// <summary>A filled flag: the Bucket list.</summary>
+    public const string FlagFilled = "";
+    /// <summary>A calendar with a clock: countdowns.</summary>
+    public const string CalendarClock = "";
+    /// <summary>A light bulb with a tick: Learning.</summary>
+    public const string Learn = "";
+    /// <summary>A filled tick in a circle.</summary>
+    public const string CheckFilled = "";
+    /// <summary>Ten seconds back / thirty forward.</summary>
+    public const string Rewind10 = "";
+    /// <summary>A person's group: servings.</summary>
+    public const string Servings = "";
+    /// <summary>A wrench and screwdriver: tools.</summary>
+    public const string Tools = "";
+    /// <summary>A panel with an arrow out (1.5.9): unfold a tab's side panel.</summary>
+    public const string OpenPane = "\uE8A0";
+    /// <summary>A panel with an arrow in (1.5.9): fold a tab's side panel.</summary>
+    public const string ClosePane = "\uE89F";
+    /// <summary>A box (1.5.10): the Software tab.</summary>
+    public const string Package = "\uE7B8";
+    /// <summary>An app's window (1.5.10): a program in Software.</summary>
+    public const string AppIcon = "\uECAA";
 }

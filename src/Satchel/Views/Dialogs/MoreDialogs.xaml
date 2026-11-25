@@ -391,4 +391,187 @@
         </DockPanel>
     </DataTemplate>
 
+    <!-- ===== Name, icon and colour (channel groups, game categories) ===== -->
+    <DataTemplate DataType="{x:Type dvm:CategoryDialogViewModel}">
+        <StackPanel>
+            <DockPanel>
+                <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="12" Margin="0,0,14,0" VerticalAlignment="Top"
+                        Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                    <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="{Binding Placeholder}" b:Ui.FocusOnLoad="True"
+                     b:Ui.SelectAllOnFocus="True" b:Ui.EnterCommand="{Binding SaveCommand}" MaxLength="40" />
+
+            <TextBlock Text="Icon" Style="{StaticResource FieldLabel}" />
+            <ItemsControl ItemsSource="{Binding Icons}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button x:Name="ib" Style="{StaticResource IconButtonSmall}" Width="36" Height="36" FontSize="15" Content="{Binding}" Margin="0,0,4,4"
+                                Command="{Binding DataContext.SetIconCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                        <DataTemplate.Triggers>
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource AllEqual}">
+                                        <Binding />
+                                        <Binding Path="DataContext.Icon" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter TargetName="ib" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                <Setter TargetName="ib" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+            <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource IconButtonSmall}" Width="34" Height="34" Margin="0,0,4,4" ToolTip="{Binding Name}"
+                                Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                            <Grid>
+                                <Ellipse x:Name="ring" Width="28" Height="28" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                <Ellipse Width="20" Height="20" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                            </Grid>
+                        </Button>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource AllEqual}">
+                                        <Binding Path="Key" />
+                                        <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter TargetName="ring" Property="Opacity" Value="1" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+
+            <DockPanel Margin="0,22,0,0">
+                <Button DockPanel.Dock="Left" Style="{StaticResource DangerGhostButton}" Content="{Binding DeleteText}" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Padding="10,0"
+                        Command="{Binding DeleteCommand}" Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" />
+                    <Button Style="{StaticResource AccentButton}" Content="{Binding SaveText}" Command="{Binding SaveCommand}" MinWidth="100" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ===== 1.5.13: the sign-in window's gear — which data folder (profile) Satchel opens ===== -->
+    <DataTemplate DataType="{x:Type dvm:DataFolderDialogViewModel}">
+        <DockPanel MaxHeight="620">
+            <StackPanel DockPanel.Dock="Top">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="12" Margin="0,0,14,0" VerticalAlignment="Top" Background="{DynamicResource AccentSubtleBrush}">
+                        <TextBlock Text="{x:Static core:Glyphs.Folder}" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Data folder" Style="{StaticResource Title}" FontSize="19" />
+                        <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Each data folder is a Satchel of its own — its own password, notes, everything. Opening another one closes Satchel and opens it again there." />
+                    </StackPanel>
+                </DockPanel>
+                <Border Background="{DynamicResource InputBrush}" CornerRadius="{DynamicResource RadiusSmall}" Padding="12,9" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}"><Run Text="Open now: " /><Run Text="{Binding CurrentName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" /></TextBlock>
+                        <TextBlock Text="{Binding CurrentFolder}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource WarningBrush}"
+                           Visibility="{Binding IsFixed, Converter={StaticResource BoolToVis}}"
+                           Text="Satchel was started with --data, which says which folder to open — another one can't be picked here." />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
+                           Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Close" Command="{Binding CancelCommand}" MinWidth="90" Margin="8,0,0,0" />
+                    <WrapPanel IsEnabled="{Binding CanSwitch}">
+                        <Button Style="{StaticResource SubtleAccentButton}" Content="New profile…" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewProfileCommand}" Margin="0,0,8,0"
+                                ToolTip="A new, empty Satchel next to the usual data folder — you make its password when it opens" />
+                        <Button Content="Another folder…" b:Ui.Icon="{x:Static core:Glyphs.FolderOpen}" Command="{Binding AddFolderCommand}" Margin="0,0,8,0"
+                                ToolTip="A folder with Satchel's data in it (a copy, another drive) — or an empty one for a new Satchel" />
+                        <Button Content="Back to the default" b:Ui.Icon="{x:Static core:Glyphs.Home}" Command="{Binding BackToDefaultCommand}"
+                                Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" ToolTip="The usual data folder, next to Satchel.exe" />
+                    </WrapPanel>
+                </DockPanel>
+            </StackPanel>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,-10,0" Padding="0,0,10,0">
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type dvm:DataFolderRow}">
+                            <Border x:Name="card" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,8" Margin="0,0,0,4" Background="Transparent"
+                                    BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Center" Background="{DynamicResource SegmentBrush}">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                    </Border>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Button x:Name="open" Style="{StaticResource SubtleAccentButton}" Content="Open" MinHeight="30" Padding="12,0"
+                                                Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                IsEnabled="{Binding CanOpen}" Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" Margin="4,0,0,0" ToolTip="Its name"
+                                                Command="{Binding DataContext.RenameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" Margin="2,0,0,0"
+                                                ToolTip="Forget it (its files stay where they are)"
+                                                Command="{Binding DataContext.ForgetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding CanForget, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <DockPanel>
+                                            <TextBlock x:Name="status" DockPanel.Dock="Right" Text="{Binding Status}" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" Margin="8,0,0,0"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Folder}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Folder}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter TargetName="card" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                    <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                    <Setter TargetName="status" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
 </ResourceDictionary>

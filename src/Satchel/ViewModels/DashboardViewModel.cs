@@ -31,6 +31,34 @@ public sealed class DashboardData
     public List<Video> NewVideos { get; init; } = [];
     public int ChannelCount { get; init; }
     public List<Countdown> Countdowns { get; init; } = [];
+    // 1.4.4
+    public int MailAccounts { get; init; }
+    public int MailUnread { get; init; }
+    public List<MailMessage> UnreadMail { get; init; } = [];
+    public List<Course> Courses { get; init; } = [];
+    public int StudyWeekMinutes { get; init; }
+    /// <summary>The Money ledger (only loaded while the Money widget is on the dashboard).</summary>
+    public LedgerData? Money { get; set; }
+    // 1.4.5
+    /// <summary>The next week's dates from the other tabs (the Calendar's layers, minus history and countdowns).</summary>
+    public List<DatedItem> Dated { get; init; } = [];
+    /// <summary>Files in the File vault that expire (not in Recently deleted).</summary>
+    public List<VaultFile> ExpiringFiles { get; init; } = [];
+    public List<HealthEntry> Health { get; init; } = [];
+    public List<Medication> Medications { get; init; } = [];
+    public List<MedicationDose> DosesToday { get; init; } = [];
+    public List<HealthVisit> Visits { get; init; } = [];
+    public List<Skill> Skills { get; init; } = [];
+    /// <summary>Practice minutes per skill (own practice and linked courses' study), for the Skills widget.</summary>
+    public Dictionary<int, int> SkillMinutes { get; init; } = [];
+    public int SkillWeekMinutes { get; init; }
+    /// <summary>Stocks (1.4.6; only loaded while the Stocks widget is on the dashboard).</summary>
+    public StockData? Stocks { get; set; }
+
+    /// <summary>What widgets read for themselves (1.5.1), under their key — only for the widgets on the dashboard.</summary>
+    public Dictionary<string, object> Extra { get; } = [];
+
+    public T? Get<T>(string key) where T : class => Extra.TryGetValue(key, out var v) ? v as T : null;
 }
 
 public abstract partial class WidgetViewModel : ObservableObject
@@ -44,10 +72,88 @@ public abstract partial class WidgetViewModel : ObservableObject
     public abstract string Key { get; }
     public abstract string Title { get; }
     public abstract string Glyph { get; }
+
+    /// <summary>The tab whose content the widget shows: it steps aside while that tab is private and hidden.</summary>
+    public string? Tab => Key switch
+    {
+        "tasks" => "Tasks",
+        "pinned" or "quicknote" or "rediscover" => "Notes",
+        "favorites" or "security" => "Vault",
+        "calendar" => "Calendar",
+        "birthdays" => "Contacts",
+        "projects" => "Projects",
+        "reading" or "quote" => "Reading",
+        "videos" => "Videos",
+        "games" => "Games",
+        "clocks" => "Clock",
+        "countdowns" => "Bucket",
+        "mail" => "Mail",
+        "learning" => "Learning",
+        "expiring" => "Files",
+        "health" => "Health",
+        "skills" => "Skills",
+        "music" => "Music",
+        "money" => "Money",
+        "stocks" => "Stocks",
+        // 1.5.1
+        "subscriptions" or "networth" or "goals" or "budgets" => "Money",
+        "watching" => "Watching",
+        "feeds" => "Feeds",
+        "flashcards" => "Flashcards",
+        "photo" => "Photos",
+        "bookmarks" => "Bookmarks",
+        "recipe" => "Recipes",
+        "snippets" => "Snippets",
+        "bucket" => "Bucket",
+        "github" => "GitHub",
+        "spins" => "Gamble",
+        "invoices" => "Files",
+        "timers" => "Clock",
+        "boards" => "Board",
+        // 1.5.2
+        "bills" => "Money",
+        // 1.5.3
+        "ghfollow" => "GitHub",
+        // 1.5.11
+        "scripts" => "Software",
+        _ => null
+    };
     public virtual int DefaultSpan => 1;
     public virtual string? ActionText => null;
     public virtual string? ActionPage => null;
+    /// <summary>What the header link opens the page with (a section, a filter).</summary>
+    public virtual object? ActionParameter => null;
     public bool HasAction => ActionText != null;
+
+    /// <summary>
+    /// The widget reads data of its own (<see cref="Load"/>, <see cref="LoadAsync"/>, the ledger): only while it's on the
+    /// dashboard, so adding it from "Add widgets" fills it in straight away.
+    /// </summary>
+    public virtual bool HasOwnData => NeedsLedger;
+
+    /// <summary>The widget shows the Money ledger (read once for all the widgets that need it).</summary>
+    public virtual bool NeedsLedger => false;
+
+    /// <summary>
+    /// Not offered (and kept out of sight) while its tab is turned off in the sidebar — for the Gamble tab, which is off unless
+    /// you turn it on. Other widgets stay when their tab is merely left out of the sidebar.
+    /// </summary>
+    public virtual bool HidesWithTab => false;
+
+    /// <summary>
+    /// Reads what only this widget shows, inside the dashboard's one database call. It runs on the database's thread: no UI work
+    /// here, just return the rows (they reach <see cref="Update"/> through <see cref="DashboardData.Get{T}"/> under the key).
+    /// </summary>
+    public virtual object? Load(AppDbContext db, DashboardData data) => null;
+
+    /// <summary>Data from the app's services (Spin &amp; Go, GitHub, backups), read after the database call.</summary>
+    public virtual Task<object?> LoadAsync(DashboardData data) => Task.FromResult<object?>(null);
+
+    /// <summary>Called every second while the widget is on the dashboard (for widgets that show the time going by).</summary>
+    public virtual void OnClock(DateTime now) { }
+
+    /// <summary>The dashboard is going away: let go of anything of the app's the widget listens to.</summary>
+    public virtual void Detach() { }
 
     /// <summary>Width in dashboard columns.</summary>
     [ObservableProperty]
@@ -88,6 +194,13 @@ public abstract partial class WidgetViewModel : ObservableObject
     partial void OnHeightChanged(double value) => Reapply();
     partial void OnSpanChanged(int value) => Reapply();
 
+    /// <summary>Fills the widget again from the data it has (after it changed something in it itself).</summary>
+    protected void Redraw()
+    {
+        if (_data == null) return;
+        try { Update(_data); } catch { /* one widget must not break the dashboard */ }
+    }
+
     private void Reapply()
     {
         if (_data == null || Capacity == _appliedCapacity) return;
@@ -103,8 +216,12 @@ public abstract partial class WidgetViewModel : ObservableObject
     [RelayCommand]
     private void Action()
     {
-        if (ActionPage != null) Owner.Navigator.NavigateTo(ActionPage);
+        if (OnAction()) return;
+        if (ActionPage != null) Owner.Navigator.NavigateTo(ActionPage, ActionParameter);
     }
+
+    /// <summary>The header link does something of the widget's own instead of opening a page (1.5.11: Scripts → Choose); true = done.</summary>
+    protected virtual bool OnAction() => false;
 }
 
 public sealed partial class GreetingWidget : WidgetViewModel
@@ -119,6 +236,21 @@ public sealed partial class GreetingWidget : WidgetViewModel
     [ObservableProperty] private string _timeText = "";
     [ObservableProperty] private string _dateText = "";
     [ObservableProperty] private string _summary = "";
+    /// <summary>A newer version (1.5.9): "Update to 1.6.0" beside the quick buttons; "" = none.</summary>
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(HasUpdate))] private string _updateText = "";
+    [ObservableProperty] private string _updateTip = "";
+
+    public bool HasUpdate => UpdateText.Length > 0;
+
+    /// <summary>What the last update check found (null = nothing newer, or checking isn't possible).</summary>
+    public void ShowUpdate(ReleaseInfo? release)
+    {
+        UpdateText = release == null ? "" : $"Update to {release.VersionText}";
+        UpdateTip = release == null ? "" : $"{AppInfo.Name} {release.VersionText} is out — see what's new and install it (you're asked first)";
+    }
+
+    [RelayCommand]
+    private void InstallUpdate() => Owner.Navigator.NavigateTo("Settings", SettingsViewModel.UpdatesInstall);
 
     public void Tick(string userName)
     {
@@ -171,6 +303,9 @@ public sealed partial class AgendaWidget : WidgetViewModel
                 items.Add((start, new AgendaRow(e.IsAllDay ? "All day" : Format.Time(start), e.Title, color, Format.FriendlyDay(start), start.Date, "Calendar")));
             }
         }
+        // Dates from the other tabs the Calendar shows (bills, episodes, expiring files…), still to come.
+        foreach (var d in data.Dated.Where(d => !d.IsDone && (d.IsAllDay || d.End >= now)))
+            items.Add((d.IsAllDay ? d.Start.Date : d.Start, new AgendaRow(d.IsAllDay ? d.Detail : Format.Time(d.Start), d.Title, d.Color, Format.FriendlyDay(d.Start), d.Parameter, d.Page)));
         foreach (var (_, row) in items.OrderBy(i => i.Start).Take(Capacity)) Rows.Add(row);
         IsEmpty = Rows.Count == 0;
     }
@@ -460,11 +595,31 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
     private string _layoutProfileId;
 
     private readonly ClocksWidget _clocksWidget;
-    private static readonly HashSet<string> OptInWidgets = ["clocks", "rediscover", "music"];
+    private static readonly HashSet<string> OptInWidgets =
+    [
+        "clocks", "rediscover", "music", "money", "mail", "learning", "expiring", "health", "skills", "stocks",
+        // 1.5.1
+        "subscriptions", "networth", "goals", "budgets", "watching", "feeds", "flashcards", "photo", "bookmarks", "recipe", "snippets",
+        "bucket", "github", "spins", "invoices", "timers", "boards", "year", "backup",
+        // 1.5.2
+        "bills",
+        // 1.5.3
+        "ghfollow",
+        // 1.5.11
+        "scripts"
+    ];
+    private readonly Ledger _ledger;
+    private readonly StockService _stocks;
+    private readonly UpdateService _updates;
 
     public DashboardViewModel(INavigator nav, DataStore store, SettingsService settings, ToastService toasts, DialogService dialogs, WeatherService weather, MusicService music,
-        DashboardProfileService profiles)
+        DashboardProfileService profiles, Ledger ledger, StockService stocks, UpdateService updates)
     {
+        _ledger = ledger;
+        _stocks = stocks;
+        // 1.5.9: a newer version shows on the greeting — what the last check found at once, then whatever the check at start-up finds
+        _updates = updates;
+        _updates.Checked += OnUpdatesChecked;
         Navigator = nav;
         Store = store;
         Toasts = toasts;
@@ -482,7 +637,16 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
             Greeting, new AgendaWidget(this), new TasksWidget(this), new PinnedNotesWidget(this), new QuickNoteWidget(this),
             new FavoritesWidget(this), new SecurityWidget(this), new CalendarWidget(this), new StatsWidget(this), new BirthdaysWidget(this),
             new ProjectsWidget(this), new ReadingWidget(this), new VideosWidget(this), new GamesWidget(this),
-            new WeatherWidget(this), _clocksWidget, new CountdownsWidget(this), new QuoteWidget(this), new RediscoverWidget(this), new MusicWidget(this)
+            new WeatherWidget(this), _clocksWidget, new CountdownsWidget(this), new QuoteWidget(this), new RediscoverWidget(this), new MusicWidget(this),
+            new MoneyWidget(this), new MailWidget(this), new LearningWidget(this),
+            new ExpiringWidget(this), new HealthWidget(this), new SkillsWidget(this), new StocksWidget(this),
+            // 1.5.1
+            new SubscriptionsWidget(this), new UpcomingBillsWidget(this), new NetWorthWidget(this), new GoalsWidget(this), new BudgetsWidget(this),
+            new WatchingWidget(this), new FeedsWidget(this), new FlashcardsWidget(this), new PhotoWidget(this), new BookmarksWidget(this),
+            new RecipeWidget(this), new SnippetsWidget(this), new BucketWidget(this), new GitHubWidget(this), new GitHubFollowingWidget(this), new SpinsWidget(this),
+            new InvoicesWidget(this), new TimersWidget(this), new BoardsWidget(this), new YearWidget(this), new BackupWidget(this),
+            // 1.5.11
+            new ScriptsWidget(this)
         ];
         ApplyLayout();
         _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -490,10 +654,18 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         {
             Greeting.Tick(UserName);
             if (_clocksWidget.IsVisible) _clocksWidget.Tick();
+            var now = DateTime.Now;
+            foreach (var w in Widgets)
+            {
+                try { w.OnClock(now); } catch { /* one widget must not break the dashboard */ }
+            }
         };
         _clock.Start();
         Greeting.Tick(UserName);
+        Greeting.ShowUpdate(_updates.OfferedUpdate);
     }
+
+    private void OnUpdatesChecked() => Greeting.ShowUpdate(_updates.OfferedUpdate);
 
     public override string Title => "Dashboard";
     public INavigator Navigator { get; }
@@ -503,6 +675,7 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
     public WeatherService Weather { get; }
     public MusicService Music { get; }
     public SettingsService Settings => _settings;
+    public Ledger Ledger => _ledger;
     public GreetingWidget Greeting { get; }
     public ObservableCollection<WidgetViewModel> Widgets { get; } = [];
     public ObservableCollection<WidgetViewModel> HiddenWidgets { get; } = [];
@@ -597,10 +770,14 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
 
     // ----- layout -----
 
+    /// <summary>Widgets of private tabs that are hidden right now: kept out of sight, but their place in the layout is saved.</summary>
+    private readonly List<WidgetViewModel> _suppressed = [];
+
     private void ApplyLayout()
     {
         Widgets.Clear();
         HiddenWidgets.Clear();
+        _suppressed.Clear();
         var layout = _profiles.Active.Layout;
         var ordered = new List<WidgetViewModel>();
         foreach (var state in layout)
@@ -620,16 +797,44 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
             w.IsVisible = !OptInWidgets.Contains(w.Key) && (w.Key != "birthdays" || layout.Count == 0);
             ordered.Add(w);
         }
+        _awayKey = AwayKey();
         foreach (var w in ordered)
         {
-            if (w.IsVisible) Widgets.Add(w);
+            if (IsAway(w)) _suppressed.Add(w);
+            else if (w.IsVisible) Widgets.Add(w);
             else HiddenWidgets.Add(w);
         }
         OnPropertyChanged(nameof(HasHidden));
     }
 
-    private List<WidgetState> CurrentLayout() => Widgets.Concat(HiddenWidgets)
-        .Select(w => new WidgetState { Key = w.Key, Visible = w.IsVisible, Span = w.Span, Height = w.Height }).ToList();
+    /// <summary>The widget's tab is private and hidden (or, for Gamble, turned off): it steps aside, keeping its place.</summary>
+    private bool IsAway(WidgetViewModel w) =>
+        w.Tab != null && (PrivacyState.IsTabHidden(w.Tab) || (w.HidesWithTab && ShellViewModel.HiddenKeys(_settings.Current.HiddenTabs).Contains(w.Tab)));
+
+    /// <summary>Which widgets step aside right now (the layout is applied again when that changes).</summary>
+    private string AwayKey() => string.Join(",", _all.Where(IsAway).Select(w => w.Key));
+
+    private string _awayKey = "";
+
+    private List<WidgetState> CurrentLayout()
+    {
+        static WidgetState State(WidgetViewModel w) => new() { Key = w.Key, Visible = w.IsVisible, Span = w.Span, Height = w.Height };
+        var list = Widgets.Concat(HiddenWidgets).Select(State).ToList();
+        if (_suppressed.Count == 0) return list;
+        // A hidden private tab's widgets go back where they were: right after the widget that came before them.
+        var previous = _profiles.Active.Layout.Select(s => s.Key).ToList();
+        foreach (var w in _suppressed)
+        {
+            int at = previous.IndexOf(w.Key), insert = 0;
+            for (int i = at - 1; i >= 0; i--)
+            {
+                int found = list.FindIndex(s => s.Key == previous[i]);
+                if (found >= 0) { insert = found + 1; break; }
+            }
+            list.Insert(at < 0 ? list.Count : Math.Min(insert, list.Count), State(w));
+        }
+        return list;
+    }
 
     private void SaveLayout() => _profiles.SaveLayout(CurrentLayout());
 
@@ -664,16 +869,98 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         OnPropertyChanged(nameof(UserName));
         OnPropertyChanged(nameof(AmbientEffects));
         Greeting.Tick(UserName);
+        // 1.5.9: online features switched off (or on) since — the update is offered only when it could be installed
+        Greeting.ShowUpdate(_updates.OfferedUpdate);
+        // A tab turned on or off since (Gamble): its widgets come back or step aside.
+        if (AwayKey() != _awayKey) ApplyLayout();
         await RefreshAsync();
     }
 
-    public async Task RefreshAsync()
+    /// <summary>The Inbox's unread count from an account's saved labels.</summary>
+    private static int MailAccountUnread(string json) => new MailAccount { LabelsJson = json }.Labels().FirstOrDefault(l => l.Id == "INBOX")?.Unread ?? 0;
+
+    /// <summary>A service of the app (for widgets that act through one).</summary>
+    public static T? Service<T>() where T : class => App.Services.GetService(typeof(T)) as T;
+
+    /// <summary>The last data every widget was filled from (a widget added later reads its own part into it).</summary>
+    private DashboardData? _lastData;
+    private Task? _refreshing;
+    private bool _refreshAgain;
+
+    /// <summary>
+    /// Reads everything again and fills every widget. Asked while a refresh is running, it runs once more after it (so the
+    /// newest changes always show) — callers wait for that too.
+    /// </summary>
+    public Task RefreshAsync()
+    {
+        if (_refreshing is { IsCompleted: false } running)
+        {
+            _refreshAgain = true;
+            return running;
+        }
+        _refreshing = RefreshLoopAsync();
+        return _refreshing;
+    }
+
+    private async Task RefreshLoopAsync()
+    {
+        do
+        {
+            _refreshAgain = false;
+            await RefreshOnceAsync();
+        } while (_refreshAgain);
+    }
+
+    /// <summary>
+    /// Fills one widget that was just added (its own data only, the rest as last read). While a full refresh is running it
+    /// simply waits for one more round of that.
+    /// </summary>
+    public async Task RefreshWidgetAsync(WidgetViewModel w)
+    {
+        try
+        {
+            if (_lastData is not { } data || _refreshing is { IsCompleted: false })
+            {
+                await RefreshAsync();
+                return;
+            }
+            if (w.NeedsLedger && !PrivacyState.IsTabHidden("Money")) data.Money = await _ledger.LoadAsync();
+            if (w is StocksWidget && !PrivacyState.IsTabHidden("Stocks")) data.Stocks = await _stocks.LoadAsync();
+            data.Extra.Remove(w.Key);
+            var own = await Store.RunAsync(db => w.Load(db, data));
+            if (own != null) data.Extra[w.Key] = own;
+            if (await w.LoadAsync(data) is { } more) data.Extra[w.Key] = more;
+            w.Apply(data);
+        }
+        catch (Exception ex) { App.Log($"Dashboard widget {w.Key}", ex); }
+    }
+
+    private async Task RefreshOnceAsync()
     {
         IsLoading = true;
         try
         {
-            var data = await Store.RunAsync(db => new DashboardData
+            // Only the widgets on the dashboard read data of their own.
+            var shown = Widgets.ToList();
+            var weekStart = Format.StartOfWeek(DateTime.Today);
+            var today = DateTime.Today;
+            var available = CalendarFeed.Available(_settings.Current.HiddenTabs).Where(l => !l.IsHistory && l.Key != "countdowns").Select(l => l.Key).ToHashSet();
+            var layers = CalendarFeed.Enabled(_settings.Current.CalendarLayers).Where(available.Contains).ToHashSet();
+            var currency = _settings.Current.Currency;
+            var readers = shown.Where(w => w.HasOwnData).ToList();
+            var data = await Store.RunAsync(db => ReadOwn(db, readers, new DashboardData
             {
+                Dated = layers.Count == 0 ? [] : CalendarFeed.Collect(db, today, today.AddDays(7), layers, currency),
+                ExpiringFiles = db.VaultFiles.Where(f => f.ExpiresAt != null && f.TrashedAt == null)
+                    .Select(f => new VaultFile { Id = f.Id, Name = f.Name, FileName = f.FileName, ExpiresAt = f.ExpiresAt, Kind = f.Kind }).ToList(),
+                Health = db.HealthEntries.Where(e => e.Date >= today.AddDays(-60)).ToList(),
+                Medications = db.Medications.Where(m => m.IsActive).ToList(),
+                DosesToday = db.MedicationDoses.Where(d => d.ScheduledAt >= today && d.ScheduledAt < today.AddDays(1)).ToList(),
+                Visits = db.HealthVisits.Where(v => !v.IsDone && v.Date >= today).OrderBy(v => v.Date).Take(5).ToList(),
+                Skills = db.Skills.Where(s => !s.IsArchived).ToList(),
+                SkillMinutes = SkillMath.MinutesBySkill(db),
+                SkillWeekMinutes = (db.SkillPractices.Where(p => p.Date >= weekStart).Sum(p => (int?)p.Minutes) ?? 0)
+                                   + (db.StudySessions.Where(s => s.Date >= weekStart && db.Courses.Any(c => c.Id == s.CourseId && c.SkillId != null)).Sum(s => (int?)s.Minutes) ?? 0),
                 Notes = db.Notes.ToList(),
                 Tasks = db.Tasks.ToList(),
                 Lists = db.TaskLists.ToList(),
@@ -688,8 +975,26 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
                 Games = db.Games.Where(g => g.Status == GameStatus.Playing).ToList(),
                 NewVideos = db.Videos.Where(v => v.State == VideoState.New && v.ChannelId != null && !v.IsShort).OrderByDescending(v => v.PublishedAt).Take(16).ToList(),
                 ChannelCount = db.VideoChannels.Count(),
-                Countdowns = db.Countdowns.ToList()
-            });
+                Countdowns = db.Countdowns.ToList(),
+                MailAccounts = db.MailAccounts.Count(),
+                UnreadMail = db.MailMessages.Where(m => m.Labels.Contains(",INBOX,") && m.Labels.Contains(",UNREAD,")).OrderByDescending(m => m.Date).Take(30)
+                    .Select(m => new MailMessage { Id = m.Id, AccountId = m.AccountId, RemoteId = m.RemoteId, ThreadId = m.ThreadId, From = m.From, Subject = m.Subject, Date = m.Date, Labels = m.Labels })
+                    .ToList(),
+                MailUnread = db.MailAccounts.Select(a => a.LabelsJson).ToList().Sum(json => MailAccountUnread(json)),
+                Courses = db.Courses.Where(c => c.Status == CourseStatus.Active).ToList(),
+                StudyWeekMinutes = db.StudySessions.Where(s => s.Date >= weekStart).Sum(s => (int?)s.Minutes) ?? 0
+            }));
+            if (shown.Any(w => w.NeedsLedger) && !PrivacyState.IsTabHidden("Money")) data.Money = await _ledger.LoadAsync();
+            if (shown.OfType<StocksWidget>().Any() && !PrivacyState.IsTabHidden("Stocks")) data.Stocks = await _stocks.LoadAsync();
+            foreach (var w in readers)
+            {
+                try
+                {
+                    if (await w.LoadAsync(data) is { } more) data.Extra[w.Key] = more;
+                }
+                catch (Exception ex) { App.Log($"Dashboard widget {w.Key}", ex); }
+            }
+            _lastData = data;
             foreach (var w in _all)
             {
                 try { w.Apply(data); } catch { /* one widget must not break the dashboard */ }
@@ -699,6 +1004,20 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         {
             IsLoading = false;
         }
+    }
+
+    /// <summary>Each widget's own rows, read in the same database call as the rest (one failing doesn't stop the others).</summary>
+    private static DashboardData ReadOwn(AppDbContext db, List<WidgetViewModel> readers, DashboardData data)
+    {
+        foreach (var w in readers)
+        {
+            try
+            {
+                if (w.Load(db, data) is { } own) data.Extra[w.Key] = own;
+            }
+            catch (Exception ex) { App.Log($"Dashboard widget {w.Key}", ex); }
+        }
+        return data;
     }
 
     [RelayCommand]
@@ -724,6 +1043,8 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         Widgets.Add(w);
         OnPropertyChanged(nameof(HasHidden));
         SaveLayout();
+        // Its own data was left unread while it was off the dashboard.
+        if (w.HasOwnData) _ = RefreshWidgetAsync(w);
     }
 
     [RelayCommand]
@@ -747,5 +1068,7 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
     {
         _clock.Stop();
         _profiles.Changed -= OnProfilesChanged;
+        _updates.Checked -= OnUpdatesChecked;
+        foreach (var w in _all) w.Detach();
     }
 }

@@ -1,0 +1,85 @@
+<UserControl x:Class="Satchel.Controls.MusicNow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:core="clr-namespace:Satchel.Core"
+             x:Name="Root" Focusable="False">
+    <!-- 1.5.15: the song playing, where it is, the buttons and the volume: the detached player's main part and the top bar's panel. Its DataContext is the MusicService. -->
+    <StackPanel>
+        <!-- what's playing (nothing of it while locked) -->
+        <Grid Visibility="{Binding IsLocked, ElementName=Root, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid Width="116" Height="65" Margin="0,0,14,0" Visibility="{Binding ShowPictures, Converter={StaticResource BoolToVis}}">
+                <c:MusicCover Track="{Binding Current}" IsLarge="True" Radius="7" />
+                <c:Spinner Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsBuffering, Converter={StaticResource BoolToVis}}" />
+            </Grid>
+            <c:Spinner Grid.Column="1" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,0,0" Panel.ZIndex="1">
+                <c:Spinner.Style>
+                    <Style TargetType="c:Spinner">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsBuffering}" Value="True" />
+                                    <Condition Binding="{Binding ShowPictures}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </c:Spinner.Style>
+            </c:Spinner>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Current.TitleTip}" />
+                <TextBlock Text="{Binding Artist}" Style="{StaticResource Muted}" FontSize="12.5" Margin="0,1,0,0" Visibility="{Binding HasArtist, Converter={StaticResource BoolToVis}}" />
+                <ItemsControl ItemsSource="{Binding CurrentTags}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Margin="0,4,0,-4" MaxHeight="22" ClipToBounds="True"
+                              Visibility="{Binding CurrentTags.Count, Converter={StaticResource HasValueToVis}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Visibility="{Binding IsLocked, ElementName=Root, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{x:Static core:Glyphs.Lock}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Text="Satchel is locked — the music goes on" Style="{StaticResource Muted}" Margin="10,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- where it is: drag or click -->
+        <DockPanel Margin="0,8,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="{Binding PositionText}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" FontSize="11" MinWidth="34" VerticalAlignment="Center" />
+            <TextBlock DockPanel.Dock="Right" Text="{Binding LeftText}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" FontSize="11" MinWidth="38" TextAlignment="Right"
+                       VerticalAlignment="Center" ToolTip="{Binding DurationText}" />
+            <c:SeekBar x:Name="Seek" Value="{Binding Progress}" Duration="{Binding Duration}" Command="{Binding SeekToCommand}" Margin="6,0" />
+        </DockPanel>
+
+        <!-- buttons, and the volume -->
+        <Grid Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="86" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Margin="-6,0,12,0">
+                <ToggleButton Style="{StaticResource ToolToggle}" Width="30" Height="30" FontSize="13" Content="{x:Static core:Glyphs.Shuffle}" IsChecked="{Binding Shuffle}" ToolTip="Shuffle (S)" />
+                <Button Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="14" Content="&#xE892;" Command="{Binding PreviousCommand}" ToolTip="Previous (P)" />
+                <Button Style="{StaticResource AccentButton}" Width="40" Height="40" MinHeight="0" Padding="0" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="3,0"
+                        Command="{Binding PlayPauseCommand}" ToolTip="Play / pause (Space)"
+                        Content="{Binding IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
+                <Button Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="14" Content="&#xE893;" Command="{Binding NextCommand}" ToolTip="Next (N)" />
+                <ToggleButton Style="{StaticResource ToolToggle}" Width="30" Height="30" FontSize="13" Content="{Binding RepeatGlyph}" IsChecked="{Binding RepeatOn, Mode=OneWay}"
+                              Command="{Binding CycleRepeatCommand}" ToolTip="{Binding RepeatTip}" />
+            </StackPanel>
+            <c:VolumeBar x:Name="VolumePart" Grid.Column="1" ShowNumber="True" MaxWidth="280" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding IsSleeping, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{x:Static core:Glyphs.Moon}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+            <TextBlock Text="{Binding SleepText}" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

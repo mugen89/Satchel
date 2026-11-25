@@ -106,6 +106,15 @@ public static class DnD
     public static bool GetNoDrag(DependencyObject o) => (bool)o.GetValue(NoDragProperty);
     public static void SetNoDrag(DependencyObject o, bool v) => o.SetValue(NoDragProperty, v);
 
+    /// <summary>
+    /// The part of a wide row that's shown while it's dragged — a song's picture — beside the pointer, so what's under the
+    /// pointer can be seen (1.5.15). Without one, the whole row or card is shown.
+    /// </summary>
+    public static readonly DependencyProperty IsPictureProperty = DependencyProperty.RegisterAttached(
+        "IsPicture", typeof(bool), typeof(DnD), new PropertyMetadata(false));
+    public static bool GetIsPicture(DependencyObject o) => (bool)o.GetValue(IsPictureProperty);
+    public static void SetIsPicture(DependencyObject o, bool v) => o.SetValue(IsPictureProperty, v);
+
     public static readonly DependencyProperty DragDataProperty = DependencyProperty.RegisterAttached(
         "DragData", typeof(object), typeof(DnD), new PropertyMetadata(null, OnSourceChanged));
     public static object? GetDragData(DependencyObject o) => o.GetValue(DragDataProperty);
@@ -136,6 +145,9 @@ public static class DnD
     /// <summary>Diagnostics hook (debug automation only).</summary>
     public static Action<string>? Trace { get; set; }
 
+    /// <summary>A small badge on what's dragged ("5": five songs are selected), from its data; null = none (1.5.15).</summary>
+    public static Func<object, string?>? BadgeOf { get; set; }
+
     private const double Threshold = 5;
     private static Pending? _pending;
     private static Session? _session;
@@ -165,6 +177,8 @@ public static class DnD
         public DragAdorner? Adorner;
         public AdornerLayer? Layer;
         public FrameworkElement? Target;
+        /// <summary>Another list the item has moved into (it lands there if released now); marked with IsDragOver.</summary>
+        public ItemsControl? LandingList;
         public object? LastHover;
         public readonly List<UIElement> Ghosted = [];
         public DispatcherTimer? ScrollTimer;
@@ -259,13 +273,15 @@ public static class DnD
 
         if (layer != null)
         {
-            var image = Snapshot(p.Visual, out var size);
+            var picture = PictureOf(p.Visual);
+            if (picture != null) s.Grab = new Point(-16, -10);
+            var image = Snapshot(picture ?? p.Visual, out var size);
             if (image != null)
             {
                 double tilt = s.IsList && GetMode(p.List!) is ReorderMode.Hover or ReorderMode.Nearest ? 1.6 : 0.8;
                 // Big cards tilt less, so their corners don't swing far.
                 tilt = Math.Min(tilt, 160 / Math.Max(1, Math.Max(size.Width, size.Height)));
-                s.Adorner = new DragAdorner(root, image, size, tilt);
+                s.Adorner = new DragAdorner(root, image, size, tilt, BadgeOf?.Invoke(p.Data));
                 layer.Add(s.Adorner);
                 s.Adorner.MoveTo(Mouse.GetPosition(root) - (Vector)s.Grab);
                 s.Adorner.PickUp();
@@ -299,7 +315,16 @@ public static class DnD
         Trace?.Invoke($"move {p} hit={hit?.GetType().Name} list={(list == null ? "-" : GetListTag(list) ?? "?")} target={(dropTarget == null ? "-" : "yes")}");
         SetTarget(s, dropTarget);
         if (list != null) Hover(s, list, p);
+        SetLandingList(s, s.Target == null && s.IsList && !ReferenceEquals(s.CurrentList, s.OriginList) ? s.CurrentList : null);
         UpdateAutoScroll(s, hit);
+    }
+
+    private static void SetLandingList(Session s, ItemsControl? list)
+    {
+        if (ReferenceEquals(s.LandingList, list)) return;
+        if (s.LandingList != null) SetIsDragOver(s.LandingList, false);
+        s.LandingList = list;
+        if (list != null) SetIsDragOver(list, true);
     }
 
     private static void FindTargets(Session s, DependencyObject? hit, out ItemsControl? list, out FrameworkElement? dropTarget)
@@ -347,11 +372,23 @@ public static class DnD
 
         if (mode is ReorderMode.Vertical or ReorderMode.Horizontal)
         {
-            int insertion = 0;
+            int insertion = 0, notMade = 0;
+            bool anyMade = false;
             for (int i = 0; i < items.Count; i++)
             {
                 if (ReferenceEquals(items[i], s.Data)) continue;
-                if (list.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c || !c.IsVisible) continue;
+                if (list.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement c)
+                {
+                    // a list that only makes the rows in sight (1.5.15): those before the first one are above the pointer
+                    if (!anyMade) notMade++;
+                    continue;
+                }
+                if (!anyMade)
+                {
+                    anyMade = true;
+                    insertion += notMade;
+                }
+                if (!c.IsVisible) continue;
                 var r = SlotRect(c, s.Root);
                 if (r.IsEmpty) continue;
                 bool after = mode == ReorderMode.Vertical ? p.Y > r.Top + r.Height / 2 : p.X > r.Left + r.Width / 2;
@@ -547,6 +584,7 @@ public static class DnD
         s.Root.LostMouseCapture -= OnLostCapture;
         if (s.Window != null) s.Window.PreviewKeyDown -= OnSessionKey;
         if (s.Target != null) SetIsDragOver(s.Target, false);
+        if (s.LandingList != null) SetIsDragOver(s.LandingList, false);
         Mouse.OverrideCursor = null;
         _session = null;
         if (s.Root.IsMouseCaptured) s.Root.ReleaseMouseCapture();
@@ -685,6 +723,17 @@ public static class DnD
         return false;
     }
 
+    private static FrameworkElement? PictureOf(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement { IsVisible: true, ActualWidth: > 1 } fe && GetIsPicture(fe)) return fe;
+            if (PictureOf(child) is { } inner) return inner;
+        }
+        return null;
+    }
+
     private static ImageSource? Snapshot(FrameworkElement element, out Size size)
     {
         size = new Size(element.ActualWidth, element.ActualHeight);
@@ -724,8 +773,11 @@ public static class DnD
         private readonly ScaleTransform _scale = new(1, 1);
         private readonly RotateTransform _rotate;
 
-        public DragAdorner(UIElement adorned, ImageSource image, Size size, double angle) : base(adorned)
+        private readonly string? _badge;
+
+        public DragAdorner(UIElement adorned, ImageSource image, Size size, double angle, string? badge) : base(adorned)
         {
+            _badge = badge;
             _image = image;
             _size = size;
             _rotate = new RotateTransform(0, size.Width / 2, size.Height / 2);
@@ -788,6 +840,17 @@ public static class DnD
 
         protected override Size MeasureOverride(Size constraint) => _size;
 
-        protected override void OnRender(DrawingContext dc) => dc.DrawImage(_image, new Rect(_size));
+        protected override void OnRender(DrawingContext dc)
+        {
+            dc.DrawImage(_image, new Rect(_size));
+            if (string.IsNullOrEmpty(_badge)) return;
+            var app = Application.Current;
+            var text = new FormattedText(_badge, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Semibold"), 12,
+                app?.TryFindResource("OnAccentBrush") as Brush ?? Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            double w = Math.Max(22, text.Width + 12);
+            var pill = new Rect(_size.Width - w / 2 - 2, -10, w, 22);
+            dc.DrawRoundedRectangle(app?.TryFindResource("AccentBrush") as Brush ?? Brushes.Teal, null, pill, 11, 11);
+            dc.DrawText(text, new Point(pill.X + (w - text.Width) / 2, pill.Y + (22 - text.Height) / 2));
+        }
     }
 }

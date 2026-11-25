@@ -1,0 +1,526 @@
+<UserControl x:Class="Satchel.Views.Pages.HealthView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="CardHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style x:Key="HealthFigure" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Margin" Value="0,2,0,1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <!-- the figures at the top -->
+        <DataTemplate x:Key="HealthTiles">
+            <ItemsControl ItemsSource="{Binding Tiles}" Focusable="False" Margin="0,0,0,16">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <c:AdaptiveWrapPanel MinItemWidth="170" Spacing="12" RowSpacing="12" MaxColumns="5" Balanced="True" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:MoneyStat}">
+                        <Border Style="{StaticResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="value" Text="{Binding Value}" Style="{StaticResource HealthFigure}" />
+                                <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Caption}" />
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsGood}" Value="True">
+                                <Setter TargetName="value" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                <Setter TargetName="value" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+
+        <!-- a reading: what it was and when; click to change it -->
+        <DataTemplate x:Key="EntryRow" DataType="{x:Type m:HealthEntry}">
+            <Grid x:Name="row" Background="Transparent">
+                <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Change it"
+                        Command="{Binding DataContext.EditEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DateText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,30,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"><Run x:Name="kind" Text="" /><Run Text="{Binding Summary, Mode=OneWay}" /></TextBlock>
+                            <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button x:Name="delete" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Opacity="0" ToolTip="Delete" Command="{Binding DataContext.DeleteEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="delete" Property="Opacity" Value="1" />
+                </Trigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Workout">
+                    <Setter TargetName="kind" Property="Text" Value="{Binding WorkoutTitle, Mode=OneWay, StringFormat='{}{0} · '}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="BloodPressure">
+                    <Setter TargetName="kind" Property="Text" Value="Blood pressure · " />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="HeartRate">
+                    <Setter TargetName="kind" Property="Text" Value="Resting pulse · " />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Steps">
+                    <Setter TargetName="kind" Property="Text" Value="Steps · " />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a dose planned for today: Taken / Skip, or Undo -->
+        <DataTemplate x:Key="DoseTemplate" DataType="{x:Type vm:DoseRow}">
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock DockPanel.Dock="Left" Text="{Binding TimeText}" FontFamily="{StaticResource MonoFont}" FontSize="13" Width="54" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+                <Border DockPanel.Dock="Left" Width="4" Height="28" CornerRadius="2" Margin="0,0,12,0" Background="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                <StackPanel x:Name="open" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
+                    <Button Style="{StaticResource GhostButton}" Content="Skip" MinHeight="28" Padding="10,0" Margin="0,0,6,0"
+                            Command="{Binding DataContext.SkipDoseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button Style="{StaticResource AccentButton}" Content="Taken" b:Ui.Icon="{x:Static core:Glyphs.Check}" MinHeight="28" Padding="12,0"
+                            Command="{Binding DataContext.TakeDoseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                </StackPanel>
+                <Button x:Name="undo" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Undo" FontSize="12" VerticalAlignment="Center" Visibility="Collapsed"
+                        Command="{Binding DataContext.UndoDoseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="title" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="sub" Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOpen}" Value="False">
+                    <Setter TargetName="undo" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsTaken}" Value="True">
+                    <Setter TargetName="sub" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsLate}" Value="True">
+                    <Setter TargetName="sub" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a doctor visit -->
+        <DataTemplate x:Key="VisitRow" DataType="{x:Type m:HealthVisit}">
+            <Grid x:Name="row" Background="Transparent">
+                <Button Style="{StaticResource RowButton}" Padding="8,8" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open"
+                        Command="{Binding DataContext.EditVisitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Margin="0,0,12,0" Background="{Binding Source=rose, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding Source=rose, Converter={StaticResource PaletteBrush}}" />
+                        </Border>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,64,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="title" Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"><Run Text="{Binding KindText, Mode=OneWay}" /><Run x:Name="who" Text="{Binding WhoText, Mode=OneWay, StringFormat=' · {0}'}" /></TextBlock>
+                            <TextBlock Text="{Binding Results}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis"
+                                       Margin="0,2,0,0" Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="file" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Attach}" FontSize="11" ToolTip="Open the results file"
+                            Visibility="{Binding FileId, Converter={StaticResource HasValueToVis}}"
+                            Command="{Binding DataContext.OpenResultsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button x:Name="more" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" FontSize="11" b:Ui.MenuOnClick="True" Opacity="0" ToolTip="More"
+                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{Binding IsDone, Converter={StaticResource BoolToString}, ConverterParameter='Not done yet|Done — I went'}" Icon="{x:Static core:Glyphs.Check}"
+                                          Command="{Binding PlacementTarget.Tag.MarkVisitDoneCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                <MenuItem Header="Add a results file…" Icon="{x:Static core:Glyphs.Attach}"
+                                          Command="{Binding PlacementTarget.Tag.AttachResultsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                                          Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="more" Property="Opacity" Value="1" />
+                </Trigger>
+                <DataTrigger Binding="{Binding WhoText}" Value="">
+                    <Setter TargetName="who" Property="Text" Value="" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel: the parts of Health, quick logging ===== -->
+        <c:SidePane Key="Health">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Health" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource LinkButton}" Content="Goals and units" Command="{Binding EditGoalsCommand}" FontSize="12" HorizontalAlignment="Left"
+                        Margin="8,10,0,0" ToolTip="A weight to aim for, hours of sleep, exercise a week; kilograms or pounds" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <RadioButton Style="{StaticResource SideItem}" Content="Overview" b:Ui.Icon="{x:Static core:Glyphs.Health}" GroupName="healthf"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Overview, Mode=OneWay}" Command="{Binding SetSectionCommand}" CommandParameter="Overview" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Weight" b:Ui.Icon="{x:Static core:Glyphs.AreaChart}" GroupName="healthf"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Weight, Mode=OneWay}" Command="{Binding SetSectionCommand}" CommandParameter="Weight" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Sleep" b:Ui.Icon="{x:Static core:Glyphs.Moon}" GroupName="healthf"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Sleep, Mode=OneWay}" Command="{Binding SetSectionCommand}" CommandParameter="Sleep" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Workouts" b:Ui.Icon="{x:Static core:Glyphs.Pulse}" GroupName="healthf"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Workouts, Mode=OneWay}" Command="{Binding SetSectionCommand}" CommandParameter="Workouts" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Blood pressure &amp; more" b:Ui.Icon="{x:Static core:Glyphs.Thermometer}" GroupName="healthf"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Vitals, Mode=OneWay}" Command="{Binding SetSectionCommand}" CommandParameter="Vitals" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Medicine" b:Ui.Icon="{x:Static core:Glyphs.Drop}" GroupName="healthf"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Medication, Mode=OneWay}" Command="{Binding SetSectionCommand}" CommandParameter="Medication" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Doctor visits" b:Ui.Icon="{x:Static core:Glyphs.ContactCard}" GroupName="healthf"
+                                     IsChecked="{Binding Section, Converter={StaticResource Equals}, ConverterParameter=Visits, Mode=OneWay}" Command="{Binding SetSectionCommand}" CommandParameter="Visits" />
+
+                        <TextBlock Text="Log" Style="{StaticResource SectionLabel}" />
+                        <WrapPanel Margin="4,0,0,0">
+                            <Button Style="{StaticResource GhostButton}" Content="Weight" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogWeightCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Sleep" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogSleepCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Workout" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogWorkoutCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Blood pressure" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogPressureCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Pulse" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogPulseCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Steps" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogStepsCommand}" MinHeight="30" Margin="0,0,6,6" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== The section ===== -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+                <c:HeaderBar Margin="0,4,0,14" MinTitleWidth="220">
+                    <TextBlock Text="{Binding SectionTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource AccentButton}" Content="Log weight" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogWeightCommand}"
+                                Visibility="{Binding IsWeight, Converter={StaticResource BoolToVis}}" ToolTip="Ctrl+N" />
+                        <Button Style="{StaticResource AccentButton}" Content="Log a night" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogSleepCommand}"
+                                Visibility="{Binding IsSleep, Converter={StaticResource BoolToVis}}" ToolTip="Ctrl+N" />
+                        <Button Style="{StaticResource AccentButton}" Content="Log a workout" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogWorkoutCommand}"
+                                Visibility="{Binding IsWorkouts, Converter={StaticResource BoolToVis}}" ToolTip="Ctrl+N" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsVitals, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Pulse" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogPulseCommand}" Margin="0,0,8,0" />
+                            <Button Content="Steps" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogStepsCommand}" Margin="0,0,8,0" />
+                            <Button Style="{StaticResource AccentButton}" Content="Blood pressure" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogPressureCommand}" ToolTip="Ctrl+N" />
+                        </StackPanel>
+                        <Button Style="{StaticResource AccentButton}" Content="New medicine" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewMedicationCommand}"
+                                Visibility="{Binding IsMedication, Converter={StaticResource BoolToVis}}" ToolTip="Ctrl+N" />
+                        <Button Style="{StaticResource AccentButton}" Content="New visit" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewVisitCommand}"
+                                Visibility="{Binding IsVisits, Converter={StaticResource BoolToVis}}" ToolTip="Ctrl+N" />
+                    </StackPanel>
+                </c:HeaderBar>
+
+                <!-- ===== Overview ===== -->
+                <StackPanel Visibility="{Binding IsOverview, Converter={StaticResource BoolToVis}}">
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource HealthTiles}" />
+                    <!-- nothing yet -->
+                    <Border Style="{StaticResource Card}" Padding="24,20" Margin="0,0,0,16" Visibility="{Binding HasAnything, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <StackPanel>
+                            <TextBlock Text="Start with whatever matters to you" Style="{StaticResource Subtitle}" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12"
+                                       Text="Your weight now and then, a night's sleep, a workout, the medicine you take (with a reminder at its time — and “Taken” right on it), and doctor visits with their results. Everything stays encrypted on your drive." />
+                            <WrapPanel>
+                                <Button Style="{StaticResource AccentButton}" Content="Log your weight" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding LogWeightCommand}" Margin="0,0,8,8" />
+                                <Button Content="Add a medicine" b:Ui.Icon="{x:Static core:Glyphs.Drop}" Command="{Binding NewMedicationCommand}" Margin="0,0,8,8" />
+                                <Button Content="Book a visit" b:Ui.Icon="{x:Static core:Glyphs.Calendar}" Command="{Binding NewVisitCommand}" Margin="0,0,8,8" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <ItemsControl Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:AdaptiveWrapPanel MinItemWidth="380" Spacing="16" RowSpacing="16" MaxColumns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <!-- medicine today -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All medicine" Command="{Binding SetSectionCommand}" CommandParameter="Medication" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Drop}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Medicine today" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding TodayDoses}" ItemTemplate="{StaticResource DoseTemplate}" Focusable="False" />
+                                <WrapPanel Visibility="{Binding HasAsNeeded, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
+                                    <TextBlock Text="When needed:" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,6" />
+                                    <ItemsControl ItemsSource="{Binding AsNeeded}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type m:Medication}">
+                                                <Button Style="{StaticResource GhostButton}" Content="{Binding DisplayName}" ContentStringFormat="Took {0}" MinHeight="28" Padding="10,0" Margin="0,0,6,6"
+                                                        Command="{Binding DataContext.TakeAsNeededCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding MedicineText}" Style="{StaticResource Muted}" Visibility="{Binding HasTodayDoses, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                        </Border>
+                        <!-- weight -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Log" Command="{Binding LogWeightCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.AreaChart}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Weight · 90 days" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <c:LineChart Points="{Binding WeightPoints}" Height="150" AutoRange="True" Missing="-1" GoalValue="{Binding WeightGoalShown}" Unit="{Binding WeightUnit}"
+                                             Visibility="{Binding HasWeights, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding WeightText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <!-- sleep -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Log" Command="{Binding LogSleepCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Moon}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Sleep · 30 nights" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <c:ColumnChart Points="{Binding SleepPoints}" Height="130" Unit="h" Visibility="{Binding HasSleep, Converter={StaticResource BoolToVis}}" />
+                                <ProgressBar Value="{Binding SleepFraction, Mode=OneWay}" Maximum="1" Height="5" Margin="0,8,0,0" Visibility="{Binding HasSleep, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding SleepText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <!-- exercise -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Log" Command="{Binding LogWorkoutCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Pulse}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Exercise · 12 weeks" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <c:ColumnChart Points="{Binding WorkoutWeeks}" Height="130" Unit="min" Visibility="{Binding HasWorkouts, Converter={StaticResource BoolToVis}}" />
+                                <ProgressBar Value="{Binding WorkoutFraction, Mode=OneWay}" Maximum="1" Height="5" Margin="0,8,0,0" />
+                                <TextBlock Text="{Binding WorkoutText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <!-- coming up -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="New visit" Command="{Binding NewVisitCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.ContactCard}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Coming up" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding UpcomingVisits}" ItemTemplate="{StaticResource VisitRow}" Focusable="False" />
+                                <TextBlock Text="No visits booked. They show on the calendar, with a reminder before." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                           Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                        </Border>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- ===== Weight ===== -->
+                <StackPanel Visibility="{Binding IsWeight, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding HasWeights, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <c:LineChart Points="{Binding WeightPoints}" Height="240" AutoRange="True" Missing="-1" GoalValue="{Binding WeightGoalShown}" Unit="{Binding WeightUnit}" />
+                            <TextBlock Text="{Binding WeightText}" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="14,8">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding WeightEntries}" ItemTemplate="{StaticResource EntryRow}" Focusable="False" />
+                            <TextBlock Text="No weights yet. Once a week is enough to see the trend." Style="{StaticResource Muted}" Margin="0,8"
+                                       Visibility="{Binding HasWeights, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Sleep ===== -->
+                <StackPanel Visibility="{Binding IsSleep, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding HasSleep, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <c:ColumnChart Points="{Binding SleepPoints}" Height="220" Unit="h" />
+                            <ProgressBar Value="{Binding SleepFraction, Mode=OneWay}" Maximum="1" Height="5" Margin="0,10,0,0" />
+                            <TextBlock Text="{Binding SleepText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="14,8">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding SleepEntries}" ItemTemplate="{StaticResource EntryRow}" Focusable="False" />
+                            <TextBlock Text="No nights yet. Log when you wake up — how long, and how well." Style="{StaticResource Muted}" Margin="0,8"
+                                       Visibility="{Binding HasSleep, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Workouts ===== -->
+                <StackPanel Visibility="{Binding IsWorkouts, Converter={StaticResource BoolToVis}}">
+                    <Grid Margin="0,0,0,16" Visibility="{Binding HasWorkouts, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Minutes a week" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                                <c:ColumnChart Points="{Binding WorkoutWeeks}" Height="200" Unit="min" />
+                                <ProgressBar Value="{Binding WorkoutFraction, Mode=OneWay}" Maximum="1" Height="5" Margin="0,10,0,0" />
+                                <TextBlock Text="{Binding WorkoutText}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="The last 90 days" Style="{StaticResource Caption}" Margin="0,0,0,8" />
+                                <ItemsControl ItemsSource="{Binding WorkoutKinds}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:WorkoutKindRow}">
+                                            <StackPanel Margin="0,0,0,10">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}"><Run Text="{Binding Minutes, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Count, Mode=OneWay}" /><Run Text="×" /></TextBlock>
+                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                                <ProgressBar Value="{Binding Share, Mode=OneWay}" Maximum="1" Height="4" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Border Style="{StaticResource Card}" Padding="14,8">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding WorkoutEntries}" ItemTemplate="{StaticResource EntryRow}" Focusable="False" />
+                            <TextBlock Text="No workouts yet: a walk, a run, the gym, a swim… with minutes, distance and how hard it was." Style="{StaticResource Muted}" Margin="0,8" TextWrapping="Wrap"
+                                       Visibility="{Binding HasWorkouts, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Blood pressure, pulse, steps ===== -->
+                <StackPanel Visibility="{Binding IsVitals, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding HasPressure, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Blood pressure (the upper number) · 90 days" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                            <c:LineChart Points="{Binding PressurePoints}" Height="200" AutoRange="True" Missing="-1" Unit="mmHg" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="14,8">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding VitalEntries}" ItemTemplate="{StaticResource EntryRow}" Focusable="False" />
+                            <TextBlock Text="Blood pressure readings, your resting pulse and a day's steps — whatever your doctor asked you to keep an eye on." Style="{StaticResource Muted}"
+                                       Margin="0,8" TextWrapping="Wrap" Visibility="{Binding HasVitals, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Medicine ===== -->
+                <StackPanel Visibility="{Binding IsMedication, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding HasTodayDoses, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.Clock}" Style="{StaticResource CardIcon}" />
+                                <TextBlock Text="Today" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding TodayDoses}" ItemTemplate="{StaticResource DoseTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Medications}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:AdaptiveWrapPanel MinItemWidth="300" Spacing="14" RowSpacing="14" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MedicationRow}">
+                                <Button x:Name="card" Style="{StaticResource CardButton}" Padding="16,14" HorizontalContentAlignment="Stretch"
+                                        Command="{Binding DataContext.EditMedicationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Medication}">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="18" Margin="0,0,12,0"
+                                                    Background="{Binding Medication.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                                                <TextBlock Text="{x:Static core:Glyphs.Drop}" FontFamily="{StaticResource IconFont}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Foreground="{Binding Medication.Color, Converter={StaticResource PaletteBrush}}" />
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Schedule}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Next}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" />
+                                        <TextBlock Text="{Binding Adherence}" Style="{StaticResource Caption}" Visibility="{Binding HasAdherence, Converter={StaticResource BoolToVis}}" />
+                                        <DockPanel Margin="0,8,0,0" Visibility="{Binding Medication.HasStock, Converter={StaticResource BoolToVis}}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Refill" FontSize="12"
+                                                    Command="{Binding DataContext.RefillCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Medication}" />
+                                            <TextBlock x:Name="stock" Text="{Binding Medication.StockText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsLow}" Value="True">
+                                        <Setter TargetName="stock" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                        <Setter TargetName="card" Property="Opacity" Value="0.6" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Margin="0,40,0,0" HorizontalAlignment="Center" Visibility="{Binding HasMedications, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <Border Style="{StaticResource EmptyIcon}">
+                            <TextBlock Text="{x:Static core:Glyphs.Drop}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                        </Border>
+                        <TextBlock Text="No medicine yet" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                        <TextBlock Text="Add what you take and when — a reminder comes at each time, with “Taken” on it." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
+                        <Button Style="{StaticResource AccentButton}" Content="New medicine" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewMedicationCommand}" HorizontalAlignment="Center" Margin="0,16,0,0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- ===== Doctor visits ===== -->
+                <StackPanel Visibility="{Binding IsVisits, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Coming up" Style="{StaticResource Overline}" Margin="2,0,0,8" />
+                    <Border Style="{StaticResource Card}" Padding="14,8" Margin="0,0,0,18">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding UpcomingVisits}" ItemTemplate="{StaticResource VisitRow}" Focusable="False" />
+                            <TextBlock Text="Nothing booked. A visit shows on the calendar and reminds you the day before." Style="{StaticResource Muted}" Margin="0,8"
+                                       Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Earlier — with what came out of them" Style="{StaticResource Overline}" Margin="2,0,0,8" Visibility="{Binding HasPast, Converter={StaticResource BoolToVis}}" />
+                    <Border Style="{StaticResource Card}" Padding="14,8" Visibility="{Binding HasPast, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl ItemsSource="{Binding PastVisits}" ItemTemplate="{StaticResource VisitRow}" Focusable="False" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

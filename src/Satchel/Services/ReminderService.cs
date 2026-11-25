@@ -11,25 +11,58 @@ namespace Satchel.Services;
 
 public sealed record ReminderInfo(string Title, string Message, string Page, object? Parameter);
 
-/// <summary>Checks upcoming events and tasks every 30 seconds while unlocked and raises reminders.</summary>
+/// <summary>
+/// Checks every 30 seconds while unlocked and raises reminders: events, tasks, bills, and (1.4.5) loan instalments, saving
+/// goals, expiring files / cards / tokens, new episodes, the study streak, medicine doses and doctor visits.
+/// </summary>
 public sealed class ReminderService
 {
     private readonly DataStore _store;
     private readonly SettingsService _settings;
     private readonly ToastService _toasts;
+    private readonly HealthService _health;
+    private readonly EpisodeService _episodes;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly HashSet<string> _fired = [];
     private bool _checking;
+    private DateTime _slowCheckAt = DateTime.MinValue;
 
     public event Action<ReminderInfo>? OpenRequested;
 
-    public ReminderService(DataStore store, SettingsService settings, ToastService toasts)
+    public ReminderService(DataStore store, SettingsService settings, ToastService toasts, HealthService health, EpisodeService episodes)
     {
         _store = store;
         _settings = settings;
         _toasts = toasts;
+        _health = health;
+        _episodes = episodes;
         _timer.Tick += async (_, _) => await CheckAsync();
     }
+
+    /// <summary>
+    /// True the first time a reminder key is seen (kept in settings, so it isn't repeated after a restart). Keys end with
+    /// ":yyyy-MM-dd" — the day they're about — and keys about days more than two months ago are dropped.
+    /// </summary>
+    private bool FirstTime(string key)
+    {
+        var s = _settings.Current;
+        if (s.RemindedKeys.Contains(key) || !_fired.Add("k" + key)) return false;
+        var cutoff = DateTime.Today.AddDays(-60).ToString("yyyy-MM-dd");
+        s.RemindedKeys = [.. s.RemindedKeys.Where(k => string.CompareOrdinal(k[(k.LastIndexOf(':') + 1)..], cutoff) >= 0), key];
+        _settings.ScheduleSave();
+        return true;
+    }
+
+    private static string Day(DateTime d) => d.ToString("yyyy-MM-dd");
+
+    private static string InDays(int days) => days switch
+    {
+        < -1 => $"{-days} days ago",
+        -1 => "yesterday",
+        0 => "today",
+        1 => "tomorrow",
+        _ => $"in {days} days"
+    };
 
     public void Start()
     {
@@ -98,10 +131,23 @@ public sealed class ReminderService
                 var what = s.Kind == MoneyKind.Bill ? "Bill" : "Payment";
                 Raise(new ReminderInfo(s.Name, $"{what} of {Subscription.FormatMoney(s.Amount, s.Currency)} {when}{(s.AutoPay ? " · auto-pay" : "")}", "Money", s.Id));
             }
+
+            await CheckMedicineAsync(now);
+            await CheckVisitsAsync(now);
+            CheckStudy(now);
+            // The rest changes once a day at most: every few minutes is plenty.
+            if (now - _slowCheckAt > TimeSpan.FromMinutes(5))
+            {
+                _slowCheckAt = now;
+                await CheckLoansAndGoalsAsync();
+                await CheckExpiryAsync();
+                await CheckEpisodesAsync();
+            }
         }
-        catch
+        catch (Exception ex)
         {
             // Reminders are best effort.
+            App.Log("Reminders", ex);
         }
         finally
         {
@@ -109,9 +155,199 @@ public sealed class ReminderService
         }
     }
 
-    private void Raise(ReminderInfo info)
+    /// <summary>Loan instalments a few days ahead (like bills); saving goals a week before their date while there's still some to save.</summary>
+    private async Task CheckLoansAndGoalsAsync()
     {
-        _toasts.Show(info.Message, ToastKind.Info, "Open", () => OpenRequested?.Invoke(info), durationMs: 15000, title: "🔔 " + info.Title);
+        var (loans, payments, goals) = await _store.RunAsync(db => (db.MoneyLoans.Where(l => l.Status == LoanStatus.Active).ToList(), db.LoanPayments.ToList(),
+            db.MoneyGoals.Where(g => g.Status == GoalStatus.Active && g.TargetDate != null).ToList()));
+        var currency = _settings.Current.Currency;
+        var data = new LedgerData([], [], [], [], [], [], [], goals, loans, payments, [], currency, 1);
+        foreach (var loan in loans)
+        {
+            int remind = loan.RemindDays ?? 3;
+            if (remind <= 0) continue;
+            var state = data.LoanStateOf(loan);
+            if (state.NextDue is not { } due || state.Remaining <= 0) continue;
+            int days = (due.Date - DateTime.Today).Days;
+            if (days > remind || days < -7 || !FirstTime($"loan{loan.Id}:{Day(due)}")) continue;
+            var amount = Math.Min(state.Instalment, state.Remaining + Math.Round(state.Remaining * loan.Rate / 1200m, 2));
+            var what = loan.IsLentOut ? "Repayment to you" : "Loan instalment";
+            Raise(new ReminderInfo(loan.Name, $"{what} of {Amounts.Format(amount, currency)} {(days < 0 ? "was due " : "is due ")}{InDays(days)}", "Money",
+                new ViewModels.MoneyTarget("Loans", loan.Id)));
+        }
+        foreach (var g in goals)
+        {
+            if (g.TargetDate is not { } date || g.Remaining <= 0) continue;
+            int days = (date.Date - DateTime.Today).Days;
+            if (days is > 7 or < 0 || !FirstTime($"goal{g.Id}:{Day(date)}")) continue;
+            Raise(new ReminderInfo(g.Name, $"Saving goal: {Amounts.Format(g.Remaining, currency)} still to put aside, {(days == 0 ? "and the date is today" : "the date is " + InDays(days))}",
+                "Money", new ViewModels.MoneyTarget("Goals")));
+        }
+    }
+
+    /// <summary>
+    /// Files in the File vault and vault cards / tokens: N days before they expire, a week before, and on the day. 1.5.4: a
+    /// document warns as early as its kind needs (a passport six months ahead) or as you set it, and a contract with a notice
+    /// period also before the last day to cancel it.
+    /// </summary>
+    private async Task CheckExpiryAsync()
+    {
+        int ahead = _settings.Current.ExpiryRemindDays;
+        if (ahead <= 0) return;
+        var limit = DateTime.Today.AddDays(ahead);
+        var fileLimit = DateTime.Today.AddDays(Math.Max(ahead, 400));
+        var (files, accounts, profiles) = await _store.RunAsync(db => (
+            db.VaultFiles.Where(f => f.ExpiresAt != null && f.ExpiresAt <= fileLimit && f.TrashedAt == null).Select(f => new { f.Id, f.Name, f.FileName, f.ExpiresAt, f.DocumentJson }).ToList(),
+            db.Accounts.Where(a => a.ExpiresAt != null && a.ExpiresAt <= limit).Select(a => new { a.Id, a.Label, a.ProfileId, a.ExpiresAt }).ToList(),
+            db.Profiles.Select(p => new { p.Id, p.Name }).ToList().ToDictionary(p => p.Id, p => p.Name)));
+
+        // The step of the warning: N days before, a week before, the day itself (each said once).
+        string? Step(DateTime expires)
+        {
+            int days = (expires.Date - DateTime.Today).Days;
+            if (days < -3) return null;
+            return days <= 0 ? "day" : days <= 7 ? "week" : "ahead";
+        }
+
+        foreach (var f in files)
+        {
+            var date = f.ExpiresAt!.Value;
+            int days = (date.Date - DateTime.Today).Days;
+            var name = string.IsNullOrWhiteSpace(f.Name) ? f.FileName : f.Name;
+            var doc = VaultDocument.Parse(f.DocumentJson);
+            if (doc.IsDocument)
+            {
+                var what = doc.Title;
+                // a contract or insurance with notice: the last day to cancel it — two weeks before, three days before, on the day
+                if (doc.NoticeDays > 0)
+                {
+                    var cancel = date.Date.AddDays(-doc.NoticeDays);
+                    int left = (cancel - DateTime.Today).Days;
+                    string? cstep = left < 0 ? null : left == 0 ? "day" : left <= 3 ? "soon" : left <= 14 ? "ahead" : null;
+                    if (cstep != null && FirstTime($"xn{f.Id}{cstep}:{Day(cancel)}"))
+                        Raise(new ReminderInfo(name, $"{what}: cancel by {Format.Date(cancel)} ({InDays(left)}) if it shouldn't {(doc.AutoRenews ? "renew" : "go on")} (File vault)", "Files", f.Id));
+                }
+                // its own warning time (0 = never)
+                int lead = doc.Lead;
+                if (lead <= 0) continue;
+                string? dstep = days < -3 ? null : days <= 0 ? "day" : days <= 7 ? "week" : days <= lead ? "ahead" : null;
+                if (dstep == null || !FirstTime($"xf{f.Id}{dstep}:{Day(date)}")) continue;
+                Raise(new ReminderInfo(name, days < 0 ? $"{what} ran out {InDays(days)} (File vault)" : $"{what} runs out {InDays(days)} — {Format.Date(date)} (File vault)", "Files", f.Id));
+                continue;
+            }
+            if (date.Date > limit) continue;
+            if (Step(date) is not { } step || !FirstTime($"xf{f.Id}{step}:{Day(date)}")) continue;
+            Raise(new ReminderInfo(name, days < 0 ? $"Expired {InDays(days)} (File vault)" : $"Expires {InDays(days)} — {Format.Date(date)} (File vault)", "Files", f.Id));
+        }
+        foreach (var a in accounts)
+        {
+            var date = a.ExpiresAt!.Value;
+            if (Step(date) is not { } step || !FirstTime($"xa{a.Id}{step}:{Day(date)}")) continue;
+            int days = (date.Date - DateTime.Today).Days;
+            var profile = profiles.GetValueOrDefault(a.ProfileId, "");
+            var name = string.IsNullOrWhiteSpace(a.Label) ? profile : a.Label;
+            Raise(new ReminderInfo(name, (days < 0 ? $"Expired {InDays(days)}" : $"Expires {InDays(days)} — {Format.Date(date)}") + (profile.Length > 0 && profile != name ? $" ({profile})" : ""),
+                "Vault", a.ProfileId));
+        }
+    }
+
+    /// <summary>A new episode of a show you're watching (or plan to): on the day it airs, or within two days if Satchel wasn't open.</summary>
+    private async Task CheckEpisodesAsync()
+    {
+        if (!_settings.Current.EpisodeAlerts) return;
+        await _episodes.RefreshIfDueAsync();
+        var shows = await _store.RunAsync(db => db.WatchItems.Where(w => w.Kind == WatchKind.Show && (w.Status == WatchStatus.Watching || w.Status == WatchStatus.Planned))
+            .Select(w => new { w.Id, w.Title, w.EpisodesJson, w.Status }).ToList());
+        foreach (var show in shows)
+        {
+            var fresh = WatchItem.ParseEpisodes(show.EpisodesJson)
+                .Where(e => !e.Watched && CalendarFeed.ParseAirdate(e.Airdate) is { } d && d <= DateTime.Today && d >= DateTime.Today.AddDays(-2)).ToList();
+            // A planned show: only its premiere is news.
+            if (show.Status == WatchStatus.Planned) fresh = fresh.Where(e => e.Season == 1 && e.Number == 1).ToList();
+            if (fresh.Count == 0) continue;
+            var first = fresh[0];
+            if (!fresh.Select(e => FirstTime($"ep{show.Id}s{e.Season}e{e.Number}:{e.Airdate}")).ToList().Any(x => x)) continue;
+            var message = fresh.Count == 1 ? $"New episode: {first.Label}" : $"{fresh.Count} new episodes, from {first.Code}";
+            Raise(new ReminderInfo(show.Title, message + (CalendarFeed.ParseAirdate(first.Airdate) == DateTime.Today ? " — out today" : ""), "Watching", show.Id));
+        }
+    }
+
+    /// <summary>The evening nudge when today's study goal (or the streak) is still open.</summary>
+    private void CheckStudy(DateTime now)
+    {
+        var s = _settings.Current;
+        if (!s.StudyReminder || !TimeSpan.TryParse(s.StudyReminderTime, CultureInfoInvariant, out var at) || now.TimeOfDay < at || now.TimeOfDay > at + TimeSpan.FromHours(3)) return;
+        var key = $"study:{Day(now)}";
+        if (s.RemindedKeys.Contains(key) || _fired.Contains("k" + key)) return;
+        _ = StudyNudgeAsync(key);
+    }
+
+    private static readonly System.Globalization.CultureInfo CultureInfoInvariant = System.Globalization.CultureInfo.InvariantCulture;
+
+    private async Task StudyNudgeAsync(string key)
+    {
+        var s = _settings.Current;
+        var since = DateTime.Today.AddDays(-400);
+        var sessions = await _store.RunAsync(db => db.StudySessions.Where(x => x.Date >= since).Select(x => new { x.Date, x.Minutes }).ToList());
+        if (sessions.Count == 0) return; // nothing studied yet: nothing to keep going
+        var progress = StudyGoal.Of(sessions.Select(x => (x.Date, x.Minutes)), s.StudyGoalKind, s.StudyGoalMinutes);
+        if (progress.Message is not { } message || !FirstTime(key)) return;
+        Raise(new ReminderInfo("Learning", message, "Learning", null));
+    }
+
+    /// <summary>Medicine at its time of day (once per dose), with "Taken" on the reminder; a low stock once a day.</summary>
+    private async Task CheckMedicineAsync(DateTime now)
+    {
+        var today = DateTime.Today;
+        var (meds, logs) = await _store.RunAsync(db => (db.Medications.Where(m => m.IsActive).ToList(),
+            db.MedicationDoses.Where(d => d.ScheduledAt >= today && d.ScheduledAt < today.AddDays(1)).ToList()));
+        if (meds.Count == 0) return;
+        foreach (var dose in HealthService.Plan(meds.Where(m => m.Remind), logs, today))
+        {
+            if (!dose.IsOpen || dose.At > now || now - dose.At > TimeSpan.FromHours(2)) continue;
+            var m = dose.Medication;
+            if (!FirstTime($"med{m.Id}t{dose.At:HHmm}:{Day(dose.At)}")) continue;
+            var text = (m.Dose.Length > 0 ? m.Dose + " · " : "") + Format.Time(dose.At) + (m.Purpose.Length > 0 ? " · " + m.Purpose : "");
+            var medicationId = m.Id;
+            var at = dose.At;
+            Raise(new ReminderInfo("💊 " + m.DisplayName, text, "Health", new HealthTarget("Medication", m.Id)), "Taken", async () =>
+            {
+                await _health.TakeAsync(medicationId, at);
+                _toasts.Success($"{m.DisplayName} taken");
+            });
+        }
+        // Running low: said again every three days until there's more.
+        var recent = Day(today.AddDays(-2));
+        foreach (var m in meds.Where(m => m.IsLow))
+        {
+            var prefix = $"refill{m.Id}:";
+            if (_settings.Current.RemindedKeys.Any(k => k.StartsWith(prefix, StringComparison.Ordinal) && string.CompareOrdinal(k[prefix.Length..], recent) >= 0)) continue;
+            if (FirstTime(prefix + Day(today)))
+                Raise(new ReminderInfo(m.DisplayName, m.Stock <= 0 ? "None left — time to get more" : $"Only {m.Stock} left — time to get more", "Health", new HealthTarget("Medication", m.Id)));
+        }
+    }
+
+    /// <summary>Doctor visits, tests and check-ups, the chosen time before.</summary>
+    private async Task CheckVisitsAsync(DateTime now)
+    {
+        var horizon = now.AddDays(3);
+        var visits = await _store.RunAsync(db => db.HealthVisits.Where(v => !v.IsDone && v.RemindMinutes != null && v.Date <= horizon && v.Date >= now.AddDays(-1)).ToList());
+        foreach (var v in visits)
+        {
+            var start = v.HasTime ? v.Date : v.Date.Date.AddHours(9);
+            var trigger = start.AddMinutes(-(v.RemindMinutes ?? 0));
+            if (trigger > now || start < now.AddMinutes(-15) || !FirstTime($"visit{v.Id}:{Day(start)}")) continue;
+            var minutes = (int)Math.Round((start - now).TotalMinutes);
+            var when = minutes <= 0 ? "now" : minutes < 60 ? $"in {minutes} min" : start.Date == now.Date ? $"today at {Format.Time(start)}" :
+                start.Date == now.Date.AddDays(1) ? (v.HasTime ? $"tomorrow at {Format.Time(start)}" : "tomorrow") : $"{Format.FriendlyDay(start)}{(v.HasTime ? " at " + Format.Time(start) : "")}";
+            Raise(new ReminderInfo(v.DisplayTitle, $"{v.KindText} {when}" + (v.WhoText.Length > 0 ? " · " + v.WhoText : ""), "Health", new HealthTarget("Visits", v.Id)));
+        }
+    }
+
+    private void Raise(ReminderInfo info, string? actionText = null, Func<Task>? action = null)
+    {
+        Action act = action != null ? () => _ = action() : () => OpenRequested?.Invoke(info);
+        _toasts.Show(info.Message, ToastKind.Info, actionText ?? "Open", act, durationMs: 15000, title: (info.Title.StartsWith("💊") ? "" : "🔔 ") + info.Title);
         if (_settings.Current.ReminderSound) SystemSounds.Asterisk.Play();
         Flash();
     }

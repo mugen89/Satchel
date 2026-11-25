@@ -1,0 +1,118 @@
+<UserControl x:Class="Satchel.Views.Pages.MoneyEntriesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="DirChip" TargetType="RadioButton" BasedOn="{StaticResource ChipRadio}">
+            <Setter Property="GroupName" Value="entryDirection" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="240">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronLeft}" Command="{Binding StepCommand}" CommandParameter="-1" ToolTip="The month before"
+                        Visibility="{Binding CanStep, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding PeriodTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
+                <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronRight}" Command="{Binding StepCommand}" CommandParameter="1" ToolTip="The month after"
+                        Visibility="{Binding CanStep, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Export" b:Ui.Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportCommand}" Margin="0,0,8,0" ToolTip="Save what's shown as a CSV file" />
+                <Button Content="Import" b:Ui.Icon="{x:Static core:Glyphs.Import}" Command="{Binding ImportCommand}" Margin="0,0,8,0"
+                        ToolTip="Entries from a CSV file (the Finance Tracker's export works as it is)" />
+                <Button Style="{StaticResource AccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding Owner.AddEntryCommand}" ToolTip="Money out (N)" />
+            </StackPanel>
+        </c:HeaderBar>
+
+        <!-- filters -->
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+            <Border Style="{StaticResource SegmentHost}" Margin="0,0,12,8">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segment}" Content="Month" GroupName="entryPeriod" IsChecked="{Binding Period, Converter={StaticResource Equals}, ConverterParameter=month, Mode=OneWay}"
+                                 Command="{Binding SetPeriodCommand}" CommandParameter="month" />
+                    <RadioButton Style="{StaticResource Segment}" Content="30 days" GroupName="entryPeriod" IsChecked="{Binding Period, Converter={StaticResource Equals}, ConverterParameter=30, Mode=OneWay}"
+                                 Command="{Binding SetPeriodCommand}" CommandParameter="30" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Year" GroupName="entryPeriod" IsChecked="{Binding Period, Converter={StaticResource Equals}, ConverterParameter=year, Mode=OneWay}"
+                                 Command="{Binding SetPeriodCommand}" CommandParameter="year" />
+                    <RadioButton Style="{StaticResource Segment}" Content="All" GroupName="entryPeriod" IsChecked="{Binding Period, Converter={StaticResource Equals}, ConverterParameter=all, Mode=OneWay}"
+                                 Command="{Binding SetPeriodCommand}" CommandParameter="all" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Dates…" GroupName="entryPeriod" IsChecked="{Binding Period, Converter={StaticResource Equals}, ConverterParameter=custom, Mode=OneWay}"
+                                 Command="{Binding SetPeriodCommand}" CommandParameter="custom" />
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,8">
+                <RadioButton Style="{StaticResource DirChip}" Content="All" IsChecked="{Binding Direction, Converter={StaticResource Equals}, ConverterParameter=all, Mode=OneWay}"
+                             Command="{Binding SetDirectionCommand}" CommandParameter="all" />
+                <RadioButton Style="{StaticResource DirChip}" Content="Out" IsChecked="{Binding Direction, Converter={StaticResource Equals}, ConverterParameter=out, Mode=OneWay}"
+                             Command="{Binding SetDirectionCommand}" CommandParameter="out" />
+                <RadioButton Style="{StaticResource DirChip}" Content="In" IsChecked="{Binding Direction, Converter={StaticResource Equals}, ConverterParameter=in, Mode=OneWay}"
+                             Command="{Binding SetDirectionCommand}" CommandParameter="in" />
+                <RadioButton Style="{StaticResource DirChip}" Content="Transfers" IsChecked="{Binding Direction, Converter={StaticResource Equals}, ConverterParameter=transfers, Mode=OneWay}"
+                             Command="{Binding SetDirectionCommand}" CommandParameter="transfers" />
+            </StackPanel>
+            <ComboBox Width="190" ItemsSource="{Binding CategoryChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding CategoryId}" Margin="0,0,8,8" MinHeight="32" />
+            <ComboBox Width="170" ItemsSource="{Binding AccountChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding AccountId}" Margin="0,0,8,8" MinHeight="32" />
+            <TextBox Style="{StaticResource SearchBox}" Width="220" MinHeight="32" Margin="0,0,8,8" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                     b:Ui.Placeholder="Search, or an amount" b:Ui.EscapeCommand="{Binding ClearFiltersCommand}" />
+            <Button Style="{StaticResource LinkButton}" Content="Clear filters" Command="{Binding ClearFiltersCommand}" VerticalAlignment="Center" Margin="4,0,0,8"
+                    Visibility="{Binding IsFiltered, Converter={StaticResource BoolToVis}}" />
+        </WrapPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8" Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <c:DateBox SelectedDate="{Binding From}" Width="160" MinHeight="32" KeepTime="False" />
+            <TextBlock Text="to" VerticalAlignment="Center" Margin="12,0,8,0" />
+            <c:DateBox SelectedDate="{Binding To}" Width="160" MinHeight="32" KeepTime="False" />
+        </StackPanel>
+
+        <!-- totals of what's shown -->
+        <Border DockPanel.Dock="Top" Padding="14,9" Margin="0,2,0,12" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}"
+                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <WrapPanel>
+                <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" Margin="0,0,20,0" />
+                <TextBlock Margin="0,0,20,0"><Run Text="Out " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding OutText, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                <TextBlock Margin="0,0,20,0"><Run Text="In " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding InText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" /></TextBlock>
+                <TextBlock><Run Text="Net " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding NetText, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+            </WrapPanel>
+        </Border>
+
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,14,24" MaxWidth="1100" HorizontalAlignment="Stretch">
+                    <ItemsControl ItemsSource="{Binding Days}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:DayGroup}">
+                                <StackPanel Margin="0,0,0,14">
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Totals}" Style="{StaticResource Caption}" VerticalAlignment="Bottom" />
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Overline}" />
+                                    </DockPanel>
+                                    <Border Style="{StaticResource Card}" Padding="14,4">
+                                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource EntryRowEditTemplate}" Focusable="False" />
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Show more" Command="{Binding ShowMoreCommand}" HorizontalAlignment="Center" Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- nothing matches -->
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                <Border Style="{StaticResource EmptyIcon}" HorizontalAlignment="Center">
+                    <TextBlock Text="{x:Static core:Glyphs.List}" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource AccentTextBrush}" />
+                </Border>
+                <TextBlock Text="No entries here" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,14,0,4" />
+                <TextBlock Text="Nothing matches — try another month or clear the filters." Style="{StaticResource Muted}" HorizontalAlignment="Center"
+                           Visibility="{Binding IsLedgerEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="Add what you spend with N, or a whole shopping trip with B." Style="{StaticResource Muted}" HorizontalAlignment="Center"
+                           Visibility="{Binding IsLedgerEmpty, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

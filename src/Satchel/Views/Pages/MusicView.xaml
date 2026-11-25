@@ -4,7 +4,11 @@
              xmlns:c="clr-namespace:Satchel.Controls"
              xmlns:b="clr-namespace:Satchel.Behaviors"
              xmlns:core="clr-namespace:Satchel.Core"
-             xmlns:m="clr-namespace:Satchel.Models">
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             xmlns:vp="clr-namespace:Satchel.Views.Pages"
+             Focusable="True" FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
         <Style x:Key="TransportButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
             <Setter Property="Width" Value="38" />
@@ -12,65 +16,526 @@
             <Setter Property="FontSize" Value="15" />
         </Style>
 
-        <DataTemplate x:Key="TrackRow" DataType="{x:Type m:MusicTrack}">
-            <Grid x:Name="row" Background="Transparent" Margin="0,0,0,2">
-                <Border x:Name="hover" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource HoverOverlayBrush}" Opacity="0" />
+        <!-- a playlist in a Move / Copy menu -->
+        <Style x:Key="TargetItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Setter Property="HeaderTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" VerticalAlignment="Center"
+                                       Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== a song's menu: one for the page, opened on the song it's about ===== -->
+        <ContextMenu x:Key="SongMenu">
+            <MenuItem Header="Play" Icon="{x:Static core:Glyphs.Play}" Command="{Binding Tag.PlayRowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Play next" Icon="&#xE893;" Command="{Binding Tag.PlayNextCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Add to the queue" Icon="&#xE90B;" Command="{Binding Tag.AddToQueueCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding Tag.IsQueue, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+            <Separator />
+            <MenuItem Header="Name, artist and tags…" Icon="{x:Static core:Glyphs.Edit}" InputGestureText="F2" Command="{Binding Tag.EditCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding Tag.MoveText, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Icon="&#xE8DE;" ItemsSource="{Binding Tag.Targets, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      Visibility="{Binding Tag.IsQueue, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <MenuItem.ItemContainerStyle>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
+                        <EventSetter Event="Click" Handler="OnMoveTo" />
+                    </Style>
+                </MenuItem.ItemContainerStyle>
+            </MenuItem>
+            <MenuItem Header="{Binding Tag.CopyText, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Icon="{x:Static core:Glyphs.Copy}" ItemsSource="{Binding Tag.Targets, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.ItemContainerStyle>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
+                        <EventSetter Event="Click" Handler="OnCopyTo" />
+                    </Style>
+                </MenuItem.ItemContainerStyle>
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="Select" Icon="{x:Static core:Glyphs.CheckboxChecked}" InputGestureText="Ctrl+click" Command="{Binding Tag.ToggleSelectCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Open on YouTube" Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding Tag.OpenOnYouTubeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Copy its link" Icon="{x:Static core:Glyphs.Link}" Command="{Binding Tag.CopyLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="{Binding Track.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{Binding Tag.TogglePrivateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding Tag.IsQueue, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+            <Separator />
+            <MenuItem Header="{Binding Tag.RemoveText, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Icon="{x:Static core:Glyphs.Delete}" InputGestureText="Delete" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding Tag.RemoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- ===== a playlist's menu ===== -->
+        <ContextMenu x:Key="PlaylistMenu" x:Shared="False">
+            <MenuItem Header="Play" Icon="{x:Static core:Glyphs.Play}" Command="{Binding PlacementTarget.Tag.PlayPlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Shuffle" Icon="{x:Static core:Glyphs.Shuffle}" Command="{Binding PlacementTarget.Tag.ShufflePlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Add to the queue" Icon="&#xE90B;" Command="{Binding PlacementTarget.Tag.QueuePlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding PlacementTarget.Tag.RenamePlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Colour" Icon="{x:Static core:Glyphs.Palette}" ItemsSource="{x:Static core:Palettes.Tags}">
+                <MenuItem.ItemContainerStyle>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                        <Setter Property="HeaderTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="12" Height="12" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" Margin="0,0,10,0" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <EventSetter Event="Click" Handler="OnPlaylistColor" />
+                    </Style>
+                </MenuItem.ItemContainerStyle>
+            </MenuItem>
+            <MenuItem Header="Tags for its songs…" Icon="{x:Static core:Glyphs.Tag}" Command="{Binding PlacementTarget.Tag.TagPlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Refresh from YouTube" Icon="{x:Static core:Glyphs.Sync}" Command="{Binding PlacementTarget.Tag.RefreshFromSourceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding SourceUrl, Converter={StaticResource HasValueToVis}}" ToolTip="Tracks added to the YouTube playlist since you brought it in join at the end" />
+            <MenuItem Header="Open on YouTube" Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding PlacementTarget.Tag.OpenPlaylistOnYouTubeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding SourceUrl, Converter={StaticResource HasValueToVis}}" />
+            <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Delete playlist" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.DeletePlaylistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="TagMenu" x:Shared="False">
+            <MenuItem Header="Play its songs" Icon="{x:Static core:Glyphs.Play}" Command="{Binding PlacementTarget.Tag.PlayTagCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Rename the tag…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding PlacementTarget.Tag.RenameTagCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Take it off every song" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                      Command="{Binding PlacementTarget.Tag.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
+
+        <!-- ticks a song (shown when the mouse is over it, or anything is selected) -->
+        <Style x:Key="SongTick" TargetType="ToggleButton">
+            <Setter Property="Background" Value="#99000000" />
+            <Setter Property="BorderBrush" Value="#E6FFFFFF" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ToolTip" Value="Select (Ctrl+click) — Shift+click selects up to here" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid Background="Transparent">
+                            <Border x:Name="box" Width="20" Height="20" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5">
+                                <TextBlock x:Name="tick" Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="tick" Property="Opacity" Value="0.7" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="box" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="tick" Property="Opacity" Value="1" />
+                                <Setter TargetName="tick" Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- …on a row or a tile without a picture (1.5.16) -->
+        <Style x:Key="SongTickPlain" TargetType="ToggleButton" BasedOn="{StaticResource SongTick}">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+
+        <!-- a song that can't be dragged into another order can still be dragged onto a playlist or a tag -->
+        <Style x:Key="SongDrag" TargetType="Grid">
+            <Setter Property="b:DnD.Group" Value="tracks" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.CanReorder, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
+                    <Setter Property="b:DnD.DragData" Value="{Binding}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="ListChip" DataType="{x:Type m:MusicPlaylist}">
+            <Border CornerRadius="9" Padding="8,1" Margin="0,0,4,0" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                <TextBlock Text="{Binding Name}" FontSize="11.5" MaxWidth="120" TextTrimming="CharacterEllipsis" Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+            </Border>
+        </DataTemplate>
+
+        <!-- ===== a song as a row ===== -->
+        <DataTemplate x:Key="SongRow" DataType="{x:Type vm:MusicRow}">
+            <Grid x:Name="row" Background="Transparent" Style="{StaticResource SongDrag}">
                 <Border x:Name="current" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
-                <DockPanel Margin="8,6">
-                    <Grid DockPanel.Dock="Left" Width="64" Height="36" Margin="0,0,14,0">
-                        <Border CornerRadius="5" ClipToBounds="True" Background="{DynamicResource SegmentBrush}">
-                            <Image Source="{Binding Thumbnail, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
-                        </Border>
-                        <Border x:Name="playOverlay" CornerRadius="5" Background="#99000000" Opacity="0">
-                            <TextBlock x:Name="playGlyph" Text="{x:Static core:Glyphs.Play}" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="White"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                <Border x:Name="hover" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource HoverOverlayBrush}" Opacity="0" />
+                <Border x:Name="selected" CornerRadius="{DynamicResource RadiusSmall}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
+                <Button Style="{StaticResource RowButton}" Opacity="0" Cursor="Hand" ToolTip="{Binding Track.TitleTip}" ToolTipService.InitialShowDelay="900" Focusable="False"
+                        Command="{Binding DataContext.ClickRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <Grid Margin="8,0,8,0" IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="62" />
+                        <ColumnDefinition Width="34" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="78" Height="44" Margin="0,0,14,0">
+                        <c:MusicCover Track="{Binding Track}" Radius="6" b:DnD.IsPicture="True" />
+                        <Border x:Name="shade" CornerRadius="6" Background="#88000000" Opacity="0" />
+                        <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Play}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0" />
                     </Grid>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="&#xE783;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource WarningBrush}" Margin="0,0,10,0" VerticalAlignment="Center"
-                                   ToolTip="The owner doesn't allow playing this outside YouTube — it's skipped" Visibility="{Binding CannotEmbed, Converter={StaticResource BoolToVis}}" />
-                        <TextBlock Text="{Binding DurationText}" Style="{StaticResource Caption}" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right" />
-                        <Button x:Name="more" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Margin="6,0,0,0" Opacity="0" ToolTip="More">
-                            <Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Play next" Icon="{x:Static core:Glyphs.Play}"
-                                              Command="{Binding PlacementTarget.DataContext.PlayNextTrackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                    <MenuItem Header="Move to playlist…" Icon="{x:Static core:Glyphs.Folder}"
-                                              Command="{Binding PlacementTarget.DataContext.MoveTrackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                    <MenuItem Header="Open on YouTube" Icon="{x:Static core:Glyphs.OpenExternal}"
-                                              Command="{Binding PlacementTarget.DataContext.OpenOnYouTubeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                    <Separator />
-                                    <MenuItem Header="Remove" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
-                                              Command="{Binding PlacementTarget.DataContext.RemoveTrackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock x:Name="title" Text="{Binding Track.DisplayTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <DockPanel Margin="0,2,0,0" LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Track.DisplayArtist}" Style="{StaticResource Caption}" VerticalAlignment="Center" MaxWidth="340" Margin="0,0,10,0"
+                                       Visibility="{Binding Track.DisplayArtist, Converter={StaticResource HasValueToVis}}" />
+                            <ItemsControl x:Name="tags" ItemsSource="{Binding Track.TagList}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Height="22" Margin="0,-1,0,-3" ClipToBounds="True" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <Grid />
+                        </DockPanel>
                     </StackPanel>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="title" Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Artist}" Style="{StaticResource Caption}" />
+                    <ItemsControl x:Name="lists" Grid.Column="2" ItemsSource="{Binding Lists}" ItemTemplate="{StaticResource ListChip}" Focusable="False" MaxWidth="250" ClipToBounds="True" VerticalAlignment="Center"
+                                  Margin="0,0,10,0" Visibility="Collapsed">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Grid.Column="3" Text="{Binding PlaysText}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="blocked" Text="&#xE783;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource WarningBrush}" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock Text="{Binding Track.DurationText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
                     </StackPanel>
-                </DockPanel>
-                <Button Style="{StaticResource RowButton}" Opacity="0" Margin="0,0,80,0" Cursor="Hand" ToolTip="Play"
-                        Command="{Binding DataContext.PlayTrackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                </Grid>
+                <ToggleButton x:Name="tick" Style="{StaticResource SongTick}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,18" Visibility="Collapsed" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                              Command="{Binding DataContext.TickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <Button x:Name="more" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0" ToolTip="More"
+                        Click="OnSongMore" />
             </Grid>
             <DataTemplate.Triggers>
                 <Trigger SourceName="row" Property="IsMouseOver" Value="True">
                     <Setter TargetName="hover" Property="Opacity" Value="1" />
-                    <Setter TargetName="playOverlay" Property="Opacity" Value="1" />
+                    <Setter TargetName="shade" Property="Opacity" Value="1" />
+                    <Setter TargetName="glyph" Property="Opacity" Value="1" />
                     <Setter TargetName="more" Property="Opacity" Value="1" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
                 </Trigger>
+                <DataTrigger Binding="{Binding Track.HasTags}" Value="True">
+                    <Setter TargetName="tags" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasLists}" Value="True">
+                    <Setter TargetName="lists" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Track.CannotEmbed}" Value="True">
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                    <Setter TargetName="blocked" Property="Visibility" Value="Visible" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                     <Setter TargetName="current" Property="Opacity" Value="1" />
                     <Setter TargetName="title" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-                    <Setter TargetName="playOverlay" Property="Opacity" Value="1" />
-                    <Setter TargetName="playGlyph" Property="Text" Value="&#xE995;" />
+                    <Setter TargetName="shade" Property="Opacity" Value="1" />
+                    <Setter TargetName="glyph" Property="Opacity" Value="1" />
+                    <Setter TargetName="glyph" Property="Text" Value="&#xE995;" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding CannotEmbed}" Value="True">
-                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                <DataTrigger Binding="{Binding IsPicking}" Value="True">
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="selected" Property="Opacity" Value="1" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- ===== a song as a tile ===== -->
+        <DataTemplate x:Key="SongTile" DataType="{x:Type vm:MusicRow}">
+            <Grid x:Name="row" Background="Transparent" Style="{StaticResource SongDrag}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid>
+                    <c:MusicCover x:Name="cover" Track="{Binding Track}" IsLarge="True" KeepShape="True" Radius="10" b:DnD.IsPicture="True" />
+                    <Border x:Name="shade" CornerRadius="10" Background="#66000000" Opacity="0" />
+                    <Border x:Name="selected" CornerRadius="10" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="3" Opacity="0" />
+                    <Border CornerRadius="5" Background="#B3000000" Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6"
+                            Visibility="{Binding Track.DurationText, Converter={StaticResource HasValueToVis}}">
+                        <TextBlock Text="{Binding Track.DurationText}" FontSize="11" Foreground="White" />
+                    </Border>
+                    <TextBlock x:Name="blocked" Text="&#xE783;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource WarningBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Visibility="Collapsed"
+                               ToolTip="The owner doesn't allow playing this outside YouTube — it's skipped" />
+                    <Border x:Name="play" Width="40" Height="40" CornerRadius="20" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+                        <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Play}" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+                <StackPanel Grid.Row="1" Margin="2,7,2,0">
+                    <TextBlock x:Name="title" Text="{Binding Track.DisplayTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="35" LineHeight="17" LineStackingStrategy="BlockLineHeight" />
+                    <TextBlock Text="{Binding Track.DisplayArtist}" Style="{StaticResource Caption}" FontSize="11.5" Margin="0,1,0,0" Visibility="{Binding Track.DisplayArtist, Converter={StaticResource HasValueToVis}}" />
+                    <Grid x:Name="marks" Margin="0,4,0,0" Height="20" ClipToBounds="True">
+                        <StackPanel Orientation="Horizontal">
+                            <ItemsControl x:Name="lists" ItemsSource="{Binding Lists}" ItemTemplate="{StaticResource ListChip}" Focusable="False" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <ItemsControl x:Name="tags" ItemsSource="{Binding Track.TagList}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+                <Button Grid.RowSpan="2" Style="{StaticResource RowButton}" Opacity="0" Cursor="Hand" ToolTip="{Binding Track.TitleTip}" ToolTipService.InitialShowDelay="900" Focusable="False"
+                        Command="{Binding DataContext.ClickRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <ToggleButton x:Name="tick" Style="{StaticResource SongTick}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Visibility="Collapsed" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                              Command="{Binding DataContext.TickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <Button x:Name="more" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" Foreground="White" Background="#99000000" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                        Visibility="Collapsed" ToolTip="More" Click="OnSongMore" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="shade" Property="Opacity" Value="1" />
+                    <Setter TargetName="play" Property="Opacity" Value="1" />
+                    <Setter TargetName="more" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                </Trigger>
+                <DataTrigger Binding="{Binding Track.HasTags}" Value="True">
+                    <Setter TargetName="tags" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasLists}" Value="True">
+                    <Setter TargetName="lists" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.IsSmallTiles, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter TargetName="marks" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="title" Property="FontSize" Value="12" />
+                    <Setter TargetName="title" Property="LineHeight" Value="16" />
+                    <Setter TargetName="title" Property="MaxHeight" Value="33" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Track.CannotEmbed}" Value="True">
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                    <Setter TargetName="blocked" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="cover" Property="Opacity" Value="0.5" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                    <Setter TargetName="shade" Property="Opacity" Value="1" />
+                    <Setter TargetName="play" Property="Opacity" Value="1" />
+                    <Setter TargetName="glyph" Property="Text" Value="&#xE995;" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPicking}" Value="True">
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="selected" Property="Opacity" Value="1" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- ===== a song as a row, without pictures (1.5.16) ===== -->
+        <DataTemplate x:Key="SongRowPlain" DataType="{x:Type vm:MusicRow}">
+            <Grid x:Name="row" Background="Transparent" Style="{StaticResource SongDrag}">
+                <Border x:Name="current" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
+                <Border x:Name="hover" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource HoverOverlayBrush}" Opacity="0" />
+                <Border x:Name="selected" CornerRadius="{DynamicResource RadiusSmall}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
+                <Button Style="{StaticResource RowButton}" Opacity="0" Cursor="Hand" ToolTip="{Binding Track.TitleTip}" ToolTipService.InitialShowDelay="900" Focusable="False"
+                        Command="{Binding DataContext.ClickRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <Grid Margin="8,0,8,0" IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="34" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="62" />
+                        <ColumnDefinition Width="34" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Music}" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TextFaintBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock x:Name="title" Text="{Binding Track.DisplayTitle}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                        <DockPanel x:Name="under" Margin="0,1,0,0" LastChildFill="True" Visibility="Collapsed">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Track.DisplayArtist}" Style="{StaticResource Caption}" FontSize="11.5" VerticalAlignment="Center" MaxWidth="340" Margin="0,0,10,0"
+                                       Visibility="{Binding Track.DisplayArtist, Converter={StaticResource HasValueToVis}}" />
+                            <ItemsControl x:Name="tags" ItemsSource="{Binding Track.TagList}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Height="22" Margin="0,-2,0,-5" ClipToBounds="True" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <Grid />
+                        </DockPanel>
+                    </StackPanel>
+                    <ItemsControl x:Name="lists" Grid.Column="2" ItemsSource="{Binding Lists}" ItemTemplate="{StaticResource ListChip}" Focusable="False" MaxWidth="250" ClipToBounds="True" VerticalAlignment="Center"
+                                  Margin="0,0,10,0" Visibility="Collapsed">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Grid.Column="3" Text="{Binding PlaysText}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" TextAlignment="Right" />
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="blocked" Text="&#xE783;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource WarningBrush}" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock Text="{Binding Track.DurationText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+                <ToggleButton x:Name="tick" Style="{StaticResource SongTickPlain}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0" Visibility="Collapsed" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                              Command="{Binding DataContext.TickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <Button x:Name="more" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0" ToolTip="More"
+                        Click="OnSongMore" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Track.DisplayArtist, Converter={StaticResource HasValueToVis}}" Value="Visible">
+                    <Setter TargetName="under" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Track.HasTags}" Value="True">
+                    <Setter TargetName="under" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="tags" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasLists}" Value="True">
+                    <Setter TargetName="lists" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Track.CannotEmbed}" Value="True">
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                    <Setter TargetName="blocked" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter TargetName="current" Property="Opacity" Value="1" />
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="&#xE995;" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                </DataTrigger>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="hover" Property="Opacity" Value="1" />
+                    <Setter TargetName="more" Property="Opacity" Value="1" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="glyph" Property="Opacity" Value="0" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsPicking}" Value="True">
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="glyph" Property="Opacity" Value="0" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="selected" Property="Opacity" Value="1" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="glyph" Property="Opacity" Value="0" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- ===== a song as a tile, without pictures (1.5.16) ===== -->
+        <DataTemplate x:Key="SongTilePlain" DataType="{x:Type vm:MusicRow}">
+            <Grid x:Name="row" Background="Transparent" Style="{StaticResource SongDrag}">
+                <Border x:Name="card" CornerRadius="10" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" />
+                <Border x:Name="hover" CornerRadius="10" Background="{DynamicResource HoverOverlayBrush}" Opacity="0" />
+                <Border x:Name="selected" CornerRadius="10" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
+                <DockPanel Margin="12,9,12,8" IsHitTestVisible="False">
+                    <DockPanel x:Name="marks" DockPanel.Dock="Bottom" Height="20" Margin="0,2,0,0" ClipToBounds="True">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <TextBlock x:Name="blocked" Text="&#xE783;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource WarningBrush}" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <TextBlock Text="{Binding Track.DurationText}" Style="{StaticResource Caption}" FontSize="11.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ItemsControl x:Name="lists" ItemsSource="{Binding Lists}" ItemTemplate="{StaticResource ListChip}" Focusable="False" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <ItemsControl x:Name="tags" ItemsSource="{Binding Track.TagList}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="glyph" DockPanel.Dock="Left" Text="&#xE995;" FontFamily="{StaticResource IconFont}" FontSize="12.5" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Top" Margin="0,2,8,0" Visibility="Collapsed" />
+                    <StackPanel>
+                        <TextBlock x:Name="title" Text="{Binding Track.DisplayTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="35" LineHeight="17" LineStackingStrategy="BlockLineHeight" />
+                        <TextBlock Text="{Binding Track.DisplayArtist}" Style="{StaticResource Caption}" FontSize="11.5" Margin="0,1,0,0" Visibility="{Binding Track.DisplayArtist, Converter={StaticResource HasValueToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+                <Button Style="{StaticResource RowButton}" Opacity="0" Cursor="Hand" ToolTip="{Binding Track.TitleTip}" ToolTipService.InitialShowDelay="900" Focusable="False"
+                        Command="{Binding DataContext.ClickRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <ToggleButton x:Name="tick" Style="{StaticResource SongTickPlain}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-6,-6,0,0" Visibility="Collapsed" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                              Command="{Binding DataContext.TickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <Button x:Name="more" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" Background="{DynamicResource SurfaceBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                        Visibility="Collapsed" ToolTip="More" Click="OnSongMore" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="hover" Property="Opacity" Value="1" />
+                    <Setter TargetName="more" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                </Trigger>
+                <DataTrigger Binding="{Binding Track.HasTags}" Value="True">
+                    <Setter TargetName="tags" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasLists}" Value="True">
+                    <Setter TargetName="lists" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.IsSmallTiles, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter TargetName="marks" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="title" Property="FontSize" Value="12" />
+                    <Setter TargetName="title" Property="LineHeight" Value="16" />
+                    <Setter TargetName="title" Property="MaxHeight" Value="33" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Track.CannotEmbed}" Value="True">
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                    <Setter TargetName="blocked" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter TargetName="card" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                    <Setter TargetName="glyph" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPicking}" Value="True">
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="selected" Property="Opacity" Value="1" />
+                    <Setter TargetName="tick" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- ===== a group's name ===== -->
+        <DataTemplate x:Key="GroupRow" DataType="{x:Type vm:MusicGroup}">
+            <Button Style="{StaticResource RowButton}" Padding="6,4" Margin="0,8,0,4" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                    Command="{Binding DataContext.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding IsFolded, Converter={StaticResource BoolToString}, ConverterParameter=&#xE76C;|&#xE70D;}" FontFamily="{StaticResource IconFont}" FontSize="9" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,10,0" />
+                    <Ellipse Style="{StaticResource Dot}" Fill="{Binding Color, Converter={StaticResource PaletteBrush}}" Margin="0,1,8,0" Visibility="{Binding HasColor, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" MaxWidth="520" />
+                    <TextBlock Text="{Binding Info}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,1,0,0" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <vp:MusicRowSelector x:Key="Rows" Song="{StaticResource SongRow}" Group="{StaticResource GroupRow}" />
+        <vp:MusicRowSelector x:Key="Tiles" Song="{StaticResource SongTile}" Group="{StaticResource GroupRow}" />
+        <vp:MusicRowSelector x:Key="RowsPlain" Song="{StaticResource SongRowPlain}" Group="{StaticResource GroupRow}" />
+        <vp:MusicRowSelector x:Key="TilesPlain" Song="{StaticResource SongTilePlain}" Group="{StaticResource GroupRow}" />
     </UserControl.Resources>
 
     <Grid>
@@ -80,26 +545,29 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel ===== -->
-        <Border Style="{StaticResource SidePanel}">
+        <c:SidePane Key="Music">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Music" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <Button Style="{StaticResource AccentButton}" Content="Add music" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" HorizontalAlignment="Stretch"
                             ToolTip="Paste YouTube or YouTube Music links (Ctrl+N)" />
-                    <TextBlock Text="Plays in the background while you use the rest of Satchel — and keeps going when it locks." Style="{StaticResource Caption}" TextWrapping="Wrap"
-                               TextTrimming="None" Margin="4,10,0,0" />
+                    <DockPanel Margin="6,12,0,0" ToolTip="Off: deleting goes ahead without a window in the way. There's an Undo either way.">
+                        <CheckBox x:Name="AskSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding AskBeforeDeleting}" />
+                        <TextBlock Text="Ask before deleting" VerticalAlignment="Center" Style="{StaticResource Caption}" FontSize="12.5" />
+                    </DockPanel>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
                     <StackPanel>
-                        <RadioButton Style="{StaticResource SideItem}" Content="Playing queue" b:Ui.Icon="{x:Static core:Glyphs.Music}"
-                                     b:Ui.Badge="{Binding Player.Queue.Count, Converter={StaticResource CountBadge}}"
-                                     IsChecked="{Binding ShowQueue, Mode=OneWay}" Command="{Binding ShowQueueViewCommand}" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="Playing queue" b:Ui.Icon="&#xE90B;" GroupName="musicside" IsChecked="{Binding IsQueue, Mode=OneWay}" Command="{Binding OpenQueueCommand}"
+                                     b:Ui.Badge="{Binding Player.QueueCount, Converter={StaticResource CountBadge}}" b:DnD.Group="tracks" b:DnD.DropCommand="{Binding DropOnQueueCommand}" />
+                        <RadioButton Style="{StaticResource SideItem}" Content="All tracks" b:Ui.Icon="&#xE93C;" GroupName="musicside" IsChecked="{Binding IsAllOpen, Mode=OneWay}" Command="{Binding OpenAllCommand}"
+                                     b:Ui.Badge="{Binding AllCountText}" ToolTip="Every song of every playlist — search, filter, sort, tag, move" />
                         <DockPanel Margin="0,8,0,0">
                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding NewPlaylistCommand}" ToolTip="New playlist"
                                     FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
                             <TextBlock Text="Playlists" Style="{StaticResource SectionLabel}" />
                         </DockPanel>
-                        <ItemsControl ItemsSource="{Binding Playlists}" Focusable="False" b:DnD.IsReorderable="True" b:DnD.Group="playlists" b:DnD.Mode="Vertical"
+                        <ItemsControl x:Name="PlaylistList" ItemsSource="{Binding Playlists}" Focusable="False" b:DnD.IsReorderable="True" b:DnD.Group="playlists" b:DnD.Mode="Vertical"
                                       b:DnD.ReorderCommand="{Binding ReorderPlaylistsCommand}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -108,140 +576,334 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type m:MusicPlaylist}">
-                                    <RadioButton Style="{StaticResource SideItem}" Content="{Binding Name}" b:Ui.Icon="{x:Static core:Glyphs.List}" GroupName="playlists"
-                                                 b:Ui.IconBrush="{Binding Color, Converter={StaticResource PaletteBrush}}" b:Ui.Badge="{Binding TrackCount, Converter={StaticResource CountBadge}}"
-                                                 Command="{Binding DataContext.SelectPlaylistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                                        <RadioButton.IsChecked>
-                                            <MultiBinding Converter="{StaticResource SameObject}" Mode="OneWay">
-                                                <Binding />
-                                                <Binding Path="DataContext.Selected" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                            </MultiBinding>
-                                        </RadioButton.IsChecked>
-                                    </RadioButton>
+                                    <RadioButton Style="{StaticResource SideItem}" Content="{Binding Name}" b:Ui.Icon="{x:Static core:Glyphs.List}" GroupName="musicside" ToolTip="{Binding Name}"
+                                                 b:Ui.IconBrush="{Binding Color, Converter={StaticResource PaletteBrush}}" b:Ui.Badge="{Binding CountText}" IsChecked="{Binding IsOpen, Mode=OneWay}"
+                                                 Command="{Binding DataContext.OpenPlaylistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                 Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource PlaylistMenu}"
+                                                 b:DnD.Group="tracks" b:DnD.DropCommand="{Binding DataContext.DropOnPlaylistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="No playlists yet." Style="{StaticResource Caption}" Margin="10,4,0,0" Visibility="{Binding HasPlaylists, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <TextBlock Text="Drag songs here to move them — with Ctrl, to copy them." Style="{StaticResource Caption}" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" TextTrimming="None"
+                                   Margin="10,6,0,0" Visibility="{Binding HasPlaylists, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="Tags" Style="{StaticResource SectionLabel}" Visibility="{Binding HasTags, Converter={StaticResource BoolToVis}}" />
+                        <ItemsControl ItemsSource="{Binding SideTags}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:MusicTag}">
+                                    <RadioButton Style="{StaticResource SideItem}" Content="{Binding Name}" b:Ui.Icon="{x:Static core:Glyphs.Tag}" GroupName="musicside" b:Ui.Badge="{Binding CountText}"
+                                                 IsChecked="{Binding IsSelected, Mode=OneWay}" Command="{Binding DataContext.OpenTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                 Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource TagMenu}"
+                                                 b:DnD.Group="tracks" b:DnD.DropCommand="{Binding DataContext.DropOnTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Main ===== -->
-        <DockPanel Grid.Column="1" Margin="28,0,24,0">
+        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
             <!-- now playing -->
-            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="16" Margin="0,4,0,18" Visibility="{Binding Player.HasTrack, Converter={StaticResource BoolToVis}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border x:Name="VideoSlot" Width="288" Height="162" CornerRadius="{DynamicResource RadiusSmall}" ClipToBounds="True" Background="#FF101114">
-                        <Grid>
-                            <Image Source="{Binding Player.Thumbnail, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <Border Background="#33000000" />
+            <Grid DockPanel.Dock="Top" Margin="0,4,0,14" Visibility="{Binding Player.HasTrack, Converter={StaticResource BoolToVis}}">
+                <!-- the whole card -->
+                <Border x:Name="Card" Style="{StaticResource Card}" Padding="16" Visibility="{Binding IsCardSlim, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="VideoSlot" Width="288" Height="162" Margin="0,0,20,0" Visibility="{Binding ShowCardPicture, Converter={StaticResource BoolToVis}}">
+                            <c:MusicCover Track="{Binding Player.Current}" IsLarge="True" Radius="9" />
                             <c:Spinner Width="34" Height="34" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Player.IsBuffering, Converter={StaticResource BoolToVis}}" />
                         </Grid>
-                    </Border>
-                    <DockPanel Grid.Column="1" Margin="20,0,0,0">
-                        <StackPanel DockPanel.Dock="Top">
-                            <TextBlock Text="{Binding Player.SourceName, StringFormat=Playing from {0}}" Style="{StaticResource Overline}" />
-                            <TextBlock Text="{Binding Player.Title}" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
-                            <TextBlock Text="{Binding Player.Artist}" Style="{StaticResource Muted}" FontSize="14" />
-                        </StackPanel>
-                        <StackPanel DockPanel.Dock="Bottom">
-                            <!-- seek bar: click anywhere to jump -->
-                            <Grid x:Name="SeekBar" Height="16" Background="Transparent" Cursor="Hand" MouseLeftButtonDown="OnSeek" ToolTip="Click to jump">
-                                <Border x:Name="SeekTrack" Height="5" CornerRadius="2.5" Background="{DynamicResource SegmentBrush}" VerticalAlignment="Center" />
-                                <Border Height="5" CornerRadius="2.5" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Border.Width>
-                                        <MultiBinding Converter="{StaticResource ProgressWidth}">
-                                            <Binding Path="Player.Progress" />
-                                            <Binding Path="ActualWidth" ElementName="SeekTrack" />
-                                        </MultiBinding>
-                                    </Border.Width>
-                                </Border>
-                            </Grid>
-                            <DockPanel Margin="0,2,0,6">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Player.DurationText}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" />
-                                <TextBlock Text="{Binding Player.PositionText}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" />
-                            </DockPanel>
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Player.VolumeGlyph}" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
-                                               Foreground="{DynamicResource TextMutedBrush}" />
-                                    <Slider Width="110" Minimum="0" Maximum="100" Value="{Binding Player.Volume}" VerticalAlignment="Center" ToolTip="Volume (Ctrl+Shift+↑/↓)" />
-                                    <ToggleButton Style="{StaticResource Chip}" Content="Video" b:Ui.Icon="{x:Static core:Glyphs.Video}" IsChecked="{Binding ShowVideo}" Margin="12,0,0,0"
-                                                  ToolTip="Show the video instead of the cover" />
+                        <DockPanel Grid.Column="1">
+                            <DockPanel DockPanel.Dock="Top">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,-4,-6,0">
+                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" Command="{Binding EditCurrentCommand}" ToolTip="Name, artist and tags of this song" />
+                                    <Button x:Name="DetachButton" Style="{StaticResource IconButtonSmall}" Content="&#xEE49;" Command="{Binding Popout.DetachCommand}" ToolTip="The player in a window of its own — it stays with you in other tabs and apps"
+                                            Visibility="{Binding Popout.IsOpen, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                    <Button Style="{StaticResource IconButtonSmall}" Content="&#xEE47;" Command="{Binding Popout.AttachCommand}" ToolTip="The player's window goes back into the top bar"
+                                            Visibility="{Binding Popout.IsOpen, Converter={StaticResource BoolToVis}}" />
+                                    <Button Style="{StaticResource IconButtonSmall}" FontSize="11" Content="{x:Static core:Glyphs.ChevronUp}" Command="{Binding ToggleCardCommand}" ToolTip="Fold this card to one line" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Shuffle}" IsChecked="{Binding Player.Shuffle}"
-                                                  ToolTip="Shuffle" Margin="0,0,4,0" />
-                                    <Button Style="{StaticResource TransportButton}" Content="&#xE892;" Command="{Binding Player.PreviousCommand}" ToolTip="Previous (Ctrl+Shift+←)" />
-                                    <Button Style="{StaticResource AccentButton}" Width="46" Height="46" MinHeight="0" Padding="0" FontFamily="{StaticResource IconFont}" FontSize="17"
-                                            Command="{Binding Player.PlayPauseCommand}" ToolTip="Play / pause (Ctrl+Shift+Space)" Margin="4,0"
-                                            Content="{Binding Player.IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
-                                    <Button Style="{StaticResource TransportButton}" Content="&#xE893;" Command="{Binding Player.NextCommand}" ToolTip="Next (Ctrl+Shift+→)" />
-                                    <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{Binding Player.RepeatGlyph}" IsChecked="{Binding Player.RepeatOn, Mode=OneWay}"
-                                                  Command="{Binding Player.CycleRepeatCommand}" ToolTip="Repeat: all → one → off" Margin="4,0,0,0" />
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Player.SourceName, StringFormat=Playing from {0}}" Style="{StaticResource Overline}" TextTrimming="CharacterEllipsis" MaxWidth="520" />
+                                        <c:Spinner Width="13" Height="13" Margin="10,0,0,0">
+                                            <c:Spinner.Style>
+                                                <Style TargetType="c:Spinner">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding Player.IsBuffering}" Value="True" />
+                                                                <Condition Binding="{Binding ShowCardPicture}" Value="False" />
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </MultiDataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </c:Spinner.Style>
+                                        </c:Spinner>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Player.Title}" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" ToolTip="{Binding Player.Current.TitleTip}" />
+                                    <DockPanel Margin="0,1,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Player.Artist}" Style="{StaticResource Muted}" FontSize="14" Margin="0,0,10,0" Visibility="{Binding Player.HasArtist, Converter={StaticResource BoolToVis}}" />
+                                        <ItemsControl ItemsSource="{Binding Player.CurrentTags}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Height="22" Margin="0,2,0,-2" ClipToBounds="True" VerticalAlignment="Center">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </DockPanel>
                                 </StackPanel>
                             </DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <c:SeekBar Value="{Binding Player.Progress}" Duration="{Binding Player.Duration}" Command="{Binding Player.SeekToCommand}" />
+                                <DockPanel Margin="0,2,0,6">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Player.DurationText}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" />
+                                    <TextBlock Text="{Binding Player.PositionText}" Style="{StaticResource Caption}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+                                <c:HeaderBar MinTitleWidth="250" Gap="12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Shuffle}" IsChecked="{Binding Player.Shuffle}"
+                                                      ToolTip="Shuffle" Margin="0,0,4,0" />
+                                        <Button Style="{StaticResource TransportButton}" Content="&#xE892;" Command="{Binding Player.PreviousCommand}" ToolTip="Previous (Ctrl+Shift+←)" />
+                                        <Button Style="{StaticResource AccentButton}" Width="46" Height="46" MinHeight="0" Padding="0" FontFamily="{StaticResource IconFont}" FontSize="17"
+                                                Command="{Binding Player.PlayPauseCommand}" ToolTip="Play / pause (Ctrl+Shift+Space)" Margin="4,0"
+                                                Content="{Binding Player.IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
+                                        <Button Style="{StaticResource TransportButton}" Content="&#xE893;" Command="{Binding Player.NextCommand}" ToolTip="Next (Ctrl+Shift+→)" />
+                                        <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{Binding Player.RepeatGlyph}" IsChecked="{Binding Player.RepeatOn, Mode=OneWay}"
+                                                      Command="{Binding Player.CycleRepeatCommand}" ToolTip="{Binding Player.RepeatTip}" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <c:VolumeBar DataContext="{Binding Player}" ShowNumber="True" Width="172" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Volume (Ctrl+Shift+↑/↓)" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Content="{x:Static core:Glyphs.Moon}" b:Ui.MenuOnClick="True" ToolTip="Sleep timer">
+                                            <Button.ContextMenu>
+                                                <ContextMenu ItemsSource="{x:Static s:MusicService.SleepChoices}">
+                                                    <ContextMenu.ItemContainerStyle>
+                                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                            <Setter Property="Header" Value="{Binding Label}" />
+                                                            <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.Player.SetSleepCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                            <Setter Property="CommandParameter" Value="{Binding Value}" />
+                                                        </Style>
+                                                    </ContextMenu.ItemContainerStyle>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                        <Button Style="{StaticResource GhostButton}" Content="{Binding Player.SpeedText}" MinHeight="30" Padding="8,0" b:Ui.MenuOnClick="True" ToolTip="Speed" Margin="0,0,6,0">
+                                            <Button.ContextMenu>
+                                                <ContextMenu ItemsSource="{x:Static s:MusicService.Speeds}">
+                                                    <ContextMenu.ItemContainerStyle>
+                                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                            <Setter Property="Header" Value="{Binding}" />
+                                                            <Setter Property="HeaderStringFormat" Value="{}{0:0.##}×" />
+                                                            <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.Player.SetSpeedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                            <Setter Property="CommandParameter" Value="{Binding}" />
+                                                        </Style>
+                                                    </ContextMenu.ItemContainerStyle>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
+                                        <ToggleButton Style="{StaticResource Chip}" Content="Video" b:Ui.Icon="{x:Static core:Glyphs.Video}" IsChecked="{Binding ShowVideo}" VerticalAlignment="Center"
+                                                      ToolTip="Show the video instead of the cover" />
+                                    </WrapPanel>
+                                </c:HeaderBar>
+                                <TextBlock Text="{Binding Player.SleepText}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,4,0,0" Visibility="{Binding Player.IsSleeping, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                            <Grid />
+                        </DockPanel>
+                    </Grid>
+                </Border>
+
+                <!-- folded to one line -->
+                <Border x:Name="SlimCard" Style="{StaticResource Card}" Padding="10,7" Visibility="{Binding IsCardSlim, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <c:MusicCover DockPanel.Dock="Left" Track="{Binding Player.Current}" Width="64" Height="36" Radius="6" Margin="0,0,12,0" Visibility="{Binding Pictures, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Button Style="{StaticResource IconButtonSmall}" Content="&#xE892;" Command="{Binding Player.PreviousCommand}" ToolTip="Previous (Ctrl+Shift+←)" />
+                            <Button Style="{StaticResource IconButton}" Command="{Binding Player.PlayPauseCommand}" ToolTip="Play / pause (Ctrl+Shift+Space)"
+                                    Content="{Binding Player.IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="&#xE893;" Command="{Binding Player.NextCommand}" ToolTip="Next (Ctrl+Shift+→)" />
+                            <c:VolumeBar DataContext="{Binding Player}" Width="130" VerticalAlignment="Center" Margin="10,0,6,0" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" Command="{Binding EditCurrentCommand}" ToolTip="Name, artist and tags of this song" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="&#xEE49;" Command="{Binding Popout.DetachCommand}" ToolTip="The player in a window of its own"
+                                    Visibility="{Binding Popout.IsOpen, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            <Button Style="{StaticResource IconButtonSmall}" FontSize="11" Content="{x:Static core:Glyphs.ChevronDown}" Command="{Binding ToggleCardCommand}" ToolTip="The whole card"
+                                    Visibility="{Binding IsShort, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                         </StackPanel>
-                        <Grid />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Player.Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding Player.Artist, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12.5" /></TextBlock>
+                            <c:SeekBar Value="{Binding Player.Progress}" Duration="{Binding Player.Duration}" Command="{Binding Player.SeekToCommand}" Height="14" Thickness="4" Margin="0,2,0,0" />
+                        </StackPanel>
                     </DockPanel>
-                </Grid>
+                </Border>
+            </Grid>
+
+            <!-- what's being read from YouTube -->
+            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="12,7" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}"
+                    Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <c:Spinner Width="16" Height="16" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding WorkText}" VerticalAlignment="Center" />
+                </StackPanel>
             </Border>
 
-            <!-- header -->
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBox Style="{StaticResource SearchBox}" Width="200" MinHeight="34" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}" b:Ui.Placeholder="Filter tracks"
-                             b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,10,0" Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-                    <Button Content="Shuffle" b:Ui.Icon="{x:Static core:Glyphs.Shuffle}" Command="{Binding ShuffleAllCommand}" Margin="0,0,8,0"
-                            Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-                    <Button Style="{StaticResource AccentButton}" Content="Play all" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding PlayAllCommand}"
-                            Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+            <!-- title and actions -->
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,0,0,10" MinTitleWidth="220">
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding HeaderTitle}" Style="{StaticResource Title}" FontSize="20" MaxWidth="560" />
+                        <Button Style="{StaticResource IconButtonSmall}" Width="24" Height="24" FontSize="11" Content="{x:Static core:Glyphs.Edit}" Command="{Binding RenamePlaylistCommand}" ToolTip="Rename the playlist" Margin="6,2,0,0"
+                                Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding HeaderInfo}" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Width="220" MinHeight="34" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Search songs, artists, tags"
+                             b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,10,0" />
+                    <!-- rows or tiles -->
+                    <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="RowsButton" Style="{StaticResource Segment}" IsChecked="{Binding IsTiles, Mode=OneWay, Converter={StaticResource Not}}" Command="{Binding SetLayoutCommand}" CommandParameter="list"
+                                         ToolTip="Rows" Padding="9,0" GroupName="musicLayout" b:Ui.Icon="{x:Static core:Glyphs.List}" />
+                            <RadioButton x:Name="TilesButton" Style="{StaticResource Segment}" IsChecked="{Binding IsTiles, Mode=OneWay}" Command="{Binding SetLayoutCommand}" CommandParameter="tiles"
+                                         ToolTip="Tiles" Padding="9,0" GroupName="musicLayout" b:Ui.Icon="{x:Static core:Glyphs.Grid}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding IsTiles, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" Content="S" ToolTip="Small tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=S, Mode=OneWay}"
+                                         Command="{Binding SetTileSizeCommand}" CommandParameter="S" />
+                            <RadioButton Style="{StaticResource Segment}" Content="M" ToolTip="Medium tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=M, Mode=OneWay}"
+                                         Command="{Binding SetTileSizeCommand}" CommandParameter="M" />
+                            <RadioButton Style="{StaticResource Segment}" Content="L" ToolTip="Large tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=L, Mode=OneWay}"
+                                         Command="{Binding SetTileSizeCommand}" CommandParameter="L" />
+                        </StackPanel>
+                    </Border>
+                    <ToggleButton x:Name="PicturesButton" Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="&#xEB9F;" IsChecked="{Binding Pictures}" VerticalAlignment="Center" Margin="-4,0,8,0"
+                                  ToolTip="Pictures on this page (the player has its own switch, in its settings)" />
+                    <Button Content="Shuffle" b:Ui.Icon="{x:Static core:Glyphs.Shuffle}" Command="{Binding ShuffleAllCommand}" Margin="0,0,8,0" MinHeight="34"
+                            Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <Button Style="{StaticResource AccentButton}" Content="Play all" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding PlayAllCommand}" MinHeight="34"
+                            Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                     <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Margin="6,0,0,0" ToolTip="Playlist options"
-                            Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVis}}">
                         <Button.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Add links…" Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" />
+                                <MenuItem Header="Add it to the queue" Icon="&#xE90B;" Command="{Binding QueuePlaylistCommand}" />
+                                <MenuItem Header="Refresh from YouTube" Icon="{x:Static core:Glyphs.Sync}" Command="{Binding RefreshFromSourceCommand}"
+                                          Visibility="{Binding CanRefreshFromSource, Converter={StaticResource BoolToVis}}" ToolTip="Tracks added to the YouTube playlist since you brought it in join at the end" />
+                                <Separator />
+                                <MenuItem Header="Select all" Icon="{x:Static core:Glyphs.SelectAll}" InputGestureText="Ctrl+A" Command="{Binding SelectAllCommand}" />
+                                <MenuItem Header="Tags for its songs…" Icon="{x:Static core:Glyphs.Tag}" Command="{Binding TagPlaylistCommand}" />
                                 <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding RenamePlaylistCommand}" />
                                 <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
-                                          Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}"
-                                          xmlns:s="clr-namespace:Satchel.Services" />
+                                          Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
                                 <Separator />
                                 <MenuItem Header="Delete playlist" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeletePlaylistCommand}" />
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
-                    <Button Content="Stop" b:Ui.Icon="&#xE71A;" Command="{Binding Player.StopCommand}"
-                            Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}}" ToolTip="Stop and clear the queue" />
-                </StackPanel>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding HeaderTitle}" Style="{StaticResource Title}" FontSize="20" />
-                    <TextBlock Text="{Binding HeaderInfo}" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </DockPanel>
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.SelectAll}" Command="{Binding SelectAllCommand}" ToolTip="Select all (Ctrl+A)" Margin="6,0,0,0"
+                            Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
+                    <Button Content="Clear up next" Command="{Binding Player.ClearUpNextCommand}" Margin="0,0,8,0" MinHeight="34" Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}}"
+                            ToolTip="Everything after the song playing leaves the queue" />
+                    <Button Content="Stop" b:Ui.Icon="&#xE71A;" Command="{Binding Player.StopCommand}" MinHeight="34"
+                            Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}}" ToolTip="Stop and clear the queue" />
+                </WrapPanel>
+            </c:HeaderBar>
+
+            <!-- sorting, groups, filters -->
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4" Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{Binding SortChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SortBy}" Width="150" Margin="0,0,8,6" ToolTip="Sort" />
+                <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.GroupChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GroupBy}" Width="170" Margin="0,0,8,6" ToolTip="Groups"
+                          Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
+                <ToggleButton x:Name="FiltersButton" Style="{StaticResource Chip}" Content="{Binding FiltersText}" b:Ui.Icon="{x:Static core:Glyphs.Filter}" IsChecked="{Binding ShowFilters}" MinHeight="32" Margin="0,0,8,6" ToolTip="Filter by playlist, artist, length, plays…" />
+                <WrapPanel Visibility="{Binding ShowFilterRow, Converter={StaticResource BoolToVis}}">
+                    <ComboBox x:Name="PlaylistBox" Style="{StaticResource SmallCombo}" ItemsSource="{Binding PlaylistFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding PlaylistFilter}" Width="160" Margin="0,0,8,6" ToolTip="Playlist"
+                              Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
+                    <ComboBox x:Name="ArtistBox" Style="{StaticResource SmallCombo}" ItemsSource="{Binding ArtistFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding ArtistFilter}" Width="170" Margin="0,0,8,6" ToolTip="Artist" />
+                    <ComboBox x:Name="LengthBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.LengthFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding LengthFilter}" Width="150" Margin="0,0,8,6" ToolTip="Length" />
+                    <ComboBox x:Name="PlayedBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.PlayedFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding PlayedFilter}" Width="170" Margin="0,0,8,6" ToolTip="Plays" />
+                    <ComboBox x:Name="MoreBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.MoreFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding MoreFilter}" Width="180" Margin="0,0,8,6" ToolTip="More" />
+                </WrapPanel>
+                <Button Style="{StaticResource LinkButton}" Content="Clear filters" Command="{Binding ClearAllFiltersCommand}" VerticalAlignment="Center" Margin="2,0,0,6" Visibility="{Binding IsFiltered, Converter={StaticResource BoolToVis}}" />
+            </WrapPanel>
+
+            <!-- tags -->
+            <WrapPanel x:Name="TagRow" DockPanel.Dock="Top" Margin="0,0,0,6" Visibility="{Binding ShowTags, Converter={StaticResource BoolToVis}}">
+                <ItemsControl ItemsSource="{Binding Tags}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:MusicTag}">
+                            <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" Padding="10,0" MinHeight="26" FontSize="12.5" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                          Command="{Binding DataContext.ToggleTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                          Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding CountText}" Foreground="{DynamicResource TextFaintBrush}" FontSize="11.5" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Style="{StaticResource GhostButton}" Content="{Binding MoreTagsText}" Command="{Binding ToggleAllTagsCommand}" MinHeight="26" Padding="8,0" FontSize="12.5" Margin="0,0,6,6"
+                        Visibility="{Binding MoreTagsText, Converter={StaticResource HasValueToVis}}" />
+                <Button Style="{StaticResource GhostButton}" Command="{Binding ToggleTagsModeCommand}" MinHeight="26" Padding="8,0" FontSize="12.5" Margin="0,0,6,6"
+                        Content="{Binding TagsAll, Converter={StaticResource BoolToString}, ConverterParameter='With all of them|With any of them'}" ToolTip="Songs with all of the chosen tags, or with any of them — click to change"
+                        Visibility="{Binding ShowTagsMode, Converter={StaticResource BoolToVis}}" />
+            </WrapPanel>
 
             <Grid>
-                <!-- playlist tracks -->
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,20" Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                    <ItemsControl ItemsSource="{Binding Tracks}" ItemTemplate="{StaticResource TrackRow}" Focusable="False"
-                                  b:DnD.IsReorderable="True" b:DnD.Group="tracks" b:DnD.Mode="Vertical" b:DnD.ReorderCommand="{Binding ReorderTracksCommand}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <c:AnimatedStackPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </ScrollViewer>
-                <!-- queue -->
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,20" Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}}">
-                    <ItemsControl ItemsSource="{Binding Player.Queue}" ItemTemplate="{StaticResource TrackRow}" Focusable="False" />
-                </ScrollViewer>
+                <ItemsControl x:Name="SongList" ItemsSource="{Binding Rows}" Focusable="False" b:DnD.IsReorderable="{Binding CanReorder}" b:DnD.Group="tracks" b:DnD.ReorderCommand="{Binding ReorderCommand}"
+                              MouseRightButtonUp="OnSongRightClick">
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Setter Property="ItemTemplateSelector" Value="{StaticResource Rows}" />
+                            <Setter Property="b:DnD.Mode" Value="Vertical" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTiles}" Value="True">
+                                    <Setter Property="ItemTemplateSelector" Value="{StaticResource Tiles}" />
+                                    <Setter Property="b:DnD.Mode" Value="Hover" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Pictures}" Value="False">
+                                    <Setter Property="ItemTemplateSelector" Value="{StaticResource RowsPlain}" />
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsTiles}" Value="True" />
+                                        <Condition Binding="{Binding Pictures}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="ItemTemplateSelector" Value="{StaticResource TilesPlain}" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer x:Name="Scroll" CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <c:TilePanel MinItemWidth="{Binding TileMinWidth}" ItemHeight="{Binding ItemHeight}" ItemRatio="{Binding ItemRatio}" Spacing="{Binding ItemSpacing}" RowSpacing="{Binding LineSpacing}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
 
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                <!-- nothing yet -->
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsFirstTime, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
                     <Border Style="{StaticResource EmptyIcon}">
                         <TextBlock Text="{x:Static core:Glyphs.Music}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
                     </Border>
@@ -249,15 +911,15 @@
                     <TextBlock Text="Paste YouTube or YouTube Music links — songs, mixes, whole playlists." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
                     <Button Style="{StaticResource AccentButton}" Content="Add music" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" HorizontalAlignment="Center" Margin="0,18,0,0" />
                 </StackPanel>
-                <TextBlock Text="Nothing is playing. Pick a playlist and press Play all." HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="{Binding EmptyText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
                                 <MultiDataTrigger>
                                     <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding ShowQueue}" Value="True" />
-                                        <Condition Binding="{Binding Player.HasTrack}" Value="False" />
+                                        <Condition Binding="{Binding IsEmpty}" Value="True" />
+                                        <Condition Binding="{Binding IsFirstTime}" Value="False" />
                                     </MultiDataTrigger.Conditions>
                                     <Setter Property="Visibility" Value="Visible" />
                                 </MultiDataTrigger>
@@ -265,33 +927,53 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsNothingFound, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="No song matches." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
+                    <Button Content="Clear filters" Command="{Binding ClearAllFiltersCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                </StackPanel>
+
+                <!-- what to do with the songs selected -->
+                <!-- at the left, under the ticks: the messages with Undo come up at the right -->
+                <Border x:Name="SelectionBar" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="14,6,6,6" CornerRadius="22" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                        BorderThickness="1" Effect="{DynamicResource PopupShadow}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Play}" Command="{Binding PlaySelectedCommand}" ToolTip="Play them" />
+                        <Button Style="{StaticResource IconButtonSmall}" Content="&#xE893;" Command="{Binding PlayNextCommand}" ToolTip="Play them next" />
+                        <Button Style="{StaticResource IconButtonSmall}" Content="&#xE90B;" Command="{Binding AddToQueueCommand}" ToolTip="Add them to the queue"
+                                Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <Border Style="{StaticResource VDivider}" Margin="8,4" />
+                        <Button x:Name="MoveButton" Style="{StaticResource GhostButton}" Content="Move to" b:Ui.Icon="&#xE8DE;" MinHeight="30" Padding="10,0" b:Ui.MenuOnClick="True" ToolTip="Out of where they are, into that playlist"
+                                Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <Button.ContextMenu>
+                                <ContextMenu ItemsSource="{Binding Targets}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
+                                            <EventSetter Event="Click" Handler="OnMoveSelectedTo" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="Copy to" b:Ui.Icon="{x:Static core:Glyphs.Copy}" MinHeight="30" Padding="10,0" b:Ui.MenuOnClick="True" ToolTip="Into that playlist too">
+                            <Button.ContextMenu>
+                                <ContextMenu ItemsSource="{Binding Targets}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
+                                            <EventSetter Event="Click" Handler="OnCopySelectedTo" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" Content="Tags" b:Ui.Icon="{x:Static core:Glyphs.Tag}" Command="{Binding EditTagsCommand}" MinHeight="30" Padding="10,0" ToolTip="Tags for all of them" />
+                        <Button Style="{StaticResource GhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding RemoveCommand}" MinHeight="30" Padding="10,0" Foreground="{DynamicResource DangerBrush}"
+                                ToolTip="{Binding RemoveText}" />
+                        <Border Style="{StaticResource VDivider}" Margin="8,4" />
+                        <Button Style="{StaticResource IconButtonSmall}" FontSize="11" Content="{x:Static core:Glyphs.Close}" Command="{Binding ClearSelectionCommand}" ToolTip="Select nothing (Esc)" />
+                    </StackPanel>
+                </Border>
             </Grid>
         </DockPanel>
-
-        <!-- ===== Add music overlay ===== -->
-        <Grid Grid.ColumnSpan="2" Background="{DynamicResource OverlayBrush}" Visibility="{Binding IsAdding, Converter={StaticResource BoolToVis}}">
-            <Border Width="600" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource ElevatedBrush}" CornerRadius="{DynamicResource RadiusLarge}"
-                    Effect="{DynamicResource DialogShadow}" Padding="22,18">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding CloseAddCommand}" />
-                        <TextBlock Text="Add music" Style="{StaticResource Title}" />
-                    </DockPanel>
-                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None">
-                        <Run Text="Paste YouTube or YouTube Music links, one per line. Songs go into" /> <Run Text="{Binding Selected.Name, Mode=OneWay, TargetNullValue='a new playlist'}" FontWeight="SemiBold" /><Run Text="; a playlist link imports the whole playlist." />
-                    </TextBlock>
-                    <TextBox Style="{StaticResource MultilineTextBox}" Text="{Binding AddText, UpdateSourceTrigger=PropertyChanged}" MinHeight="150" MaxHeight="260" Margin="0,14,0,0"
-                             b:Ui.Placeholder="https://music.youtube.com/watch?v=…&#x0a;https://www.youtube.com/playlist?list=…" b:Ui.FocusOnLoad="True" FontFamily="{StaticResource MonoFont}" FontSize="12.5" />
-                    <DockPanel Margin="0,14,0,0">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddLinksCommand}"
-                                IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" MinWidth="100" />
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
-                            <c:Spinner Width="18" Height="18" Margin="0,0,10,0" />
-                            <TextBlock Text="{Binding WorkText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-        </Grid>
     </Grid>
 </UserControl>

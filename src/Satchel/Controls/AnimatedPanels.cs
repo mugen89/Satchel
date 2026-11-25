@@ -31,9 +31,47 @@ public abstract class AnimatedPanel : Panel
 
     protected abstract Size ArrangeItems(Size finalSize);
 
+    /// <summary>The part of the panel that can be seen (its scroll viewer's window), or null when it isn't in one.</summary>
+    private Rect? _view;
+    private ScrollViewer? _scroll;
+    private bool _scrollLooked;
+
+    protected override void OnVisualParentChanged(DependencyObject oldParent)
+    {
+        base.OnVisualParentChanged(oldParent);
+        _scrollLooked = false;
+        _scroll = null;
+    }
+
+    /// <summary>
+    /// Only what's in sight (or comes into sight) glides (1.5.0): adding an item near the top of a list of hundreds started
+    /// two animations for every row below it, and the window drew them all for a third of a second.
+    /// </summary>
+    private Rect? VisibleArea()
+    {
+        if (!_scrollLooked)
+        {
+            _scrollLooked = true;
+            for (DependencyObject? p = VisualTreeHelper.GetParent(this); p != null; p = VisualTreeHelper.GetParent(p))
+                if (p is ScrollViewer sv) { _scroll = sv; break; }
+        }
+        if (_scroll is not { ActualHeight: > 0 } scroll || !scroll.IsAncestorOf(this)) return null;
+        try
+        {
+            var area = scroll.TransformToDescendant(this).TransformBounds(new Rect(0, 0, scroll.ActualWidth, scroll.ActualHeight));
+            area.Inflate(0, Math.Max(200, area.Height * 0.25));
+            return area;
+        }
+        catch (InvalidOperationException) { return null; }
+    }
+
+    private int _newPlaced;
+
     protected sealed override Size ArrangeOverride(Size finalSize)
     {
         _entranceIndex = 0;
+        _newPlaced = 0;
+        _view = InternalChildren.Count > 40 ? VisibleArea() : null;
         var size = ArrangeItems(finalSize);
         if (_last.Count > InternalChildren.Count)
         {
@@ -51,7 +89,8 @@ public abstract class AnimatedPanel : Panel
 
         if (_last.TryGetValue(child, out var old))
         {
-            if (animate && (Math.Abs(old.X - rect.X) > 0.5 || Math.Abs(old.Y - rect.Y) > 0.5))
+            if (animate && (Math.Abs(old.X - rect.X) > 0.5 || Math.Abs(old.Y - rect.Y) > 0.5)
+                && (_view is not { } view || view.IntersectsWith(rect) || view.IntersectsWith(new Rect(old, rect.Size))))
             {
                 var tt = Translate(child);
                 double fromX = old.X + tt.X - rect.X;
@@ -61,7 +100,8 @@ public abstract class AnimatedPanel : Panel
                 tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromY, 0, Anim.Ms(ms)) { EasingFunction = Anim.EaseOutQuint });
             }
         }
-        else if (animate && Entrance && !DnD.IsDragging)
+        // A new one fades in when it can be seen: the first forty of a list being shown, or in the scroll viewer's window.
+        else if (animate && Entrance && !DnD.IsDragging && (_view is { } view ? view.IntersectsWith(rect) : _newPlaced++ < 40))
         {
             var tt = Translate(child);
             double delay = _arrangedOnce ? 0 : Math.Min(_entranceIndex++ * 28, 360);

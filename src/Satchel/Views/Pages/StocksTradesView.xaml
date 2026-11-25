@@ -1,0 +1,79 @@
+<UserControl x:Class="Satchel.Views.Pages.StocksTradesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <c:HeaderBar Margin="0,4,0,10" MinTitleWidth="220">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis"><Run Text="Trades" /><Run Text="  " /><Run Text="{Binding PortfolioName, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="17" /></TextBlock>
+                    <TextBlock Text="Every buy, sale and payment — and why. The sums below are what a tax return asks for." Style="{StaticResource Caption}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource GhostButton}" Content="Export" b:Ui.Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportCommand}" Margin="0,0,8,0" ToolTip="All of this portfolio's trades, as a CSV" />
+                    <Button Style="{StaticResource AccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding Owner.BuyCommand}" ToolTip="A trade (Ctrl+N)" />
+                </StackPanel>
+            </c:HeaderBar>
+
+            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StockTiles}" Margin="0,0,0,12" />
+
+            <!-- filters -->
+            <WrapPanel Margin="0,0,0,10">
+                <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,6">
+                    <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                             Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.Kind" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <ComboBox ItemsSource="{Binding StockChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding StockId}" Width="220" MinHeight="32" Margin="0,0,10,6" />
+                <ComboBox ItemsSource="{Binding YearChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Year}" Width="130" MinHeight="32" Margin="0,0,10,6" />
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=150}" Width="200" MinHeight="32" Margin="0,0,10,6"
+                         b:Ui.Placeholder="Search notes, tickers" />
+                <Button Style="{StaticResource LinkButton}" Content="Clear" Command="{Binding ClearFiltersCommand}" VerticalAlignment="Center" Margin="0,0,10,6"
+                        Visibility="{Binding IsFiltered, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,0,6" />
+            </WrapPanel>
+
+            <ItemsControl ItemsSource="{Binding Months}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:TradeMonth}">
+                        <Border Style="{StaticResource StocksCard}" Padding="18,12">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource Subtitle}" FontSize="15" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource TradeRowTemplate}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="520" Margin="0,30,0,0"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"
+                       Text="Nothing here yet. Buys, sales, dividends and money in or out show up here, month by month — with the reason you wrote for each." />
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,20"
+                       Text="The card icon marks what's in Money: a sale's gain or loss, dividends, interest, fees, money in and out. Buying isn't spending — the money is still yours, as shares." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

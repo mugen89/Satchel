@@ -1,0 +1,172 @@
+<UserControl x:Class="Satchel.Views.Pages.StocksPlanView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" MaxWidth="860" HorizontalAlignment="Left">
+            <StackPanel Margin="0,4,0,14">
+                <TextBlock Text="Plan and rules" Style="{StaticResource Title}" FontSize="22" />
+                <TextBlock Text="Decide how you invest while nothing is moving — then let the rules keep you to it." Style="{StaticResource Caption}" />
+            </StackPanel>
+
+            <!-- a healthy start, from Money -->
+            <Border Style="{StaticResource StocksCard}" Visibility="{Binding HasChecks, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Money" Command="{Binding OpenMoneyCommand}" VerticalAlignment="Top" />
+                        <StackPanel>
+                            <TextBlock Text="Before investing" Style="{StaticResource Subtitle}" />
+                            <TextBlock Text="What most guides check first, worked out from Money." Style="{StaticResource Caption}" Margin="0,2,0,8" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Checks}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:HealthCheck}">
+                                <DockPanel Margin="0,5">
+                                    <TextBlock x:Name="icon" DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="0,1,12,0" VerticalAlignment="Top"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsGood}" Value="True">
+                                        <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                        <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- your rules -->
+            <Border Style="{StaticResource StocksCard}">
+                <StackPanel>
+                    <TextBlock Text="Your rules" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="A short list you agree with now, while your head is clear. Before a real buy they're a checklist — every one ticked — so a hot tip or a scary headline gets a second thought." />
+                    <ItemsControl ItemsSource="{Binding Rules}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:RuleItem}">
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" ToolTip="Remove" Margin="6,0,0,0"
+                                            Command="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Checkbox}" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource TextFaintBrush}"
+                                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" MinHeight="32" b:Ui.Placeholder="A rule of your own"
+                                             b:Ui.EnterCommand="{Binding DataContext.SaveRulesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" LostFocus="OnRuleLostFocus" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Content="Add a rule" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddRuleCommand}" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource GhostButton}" Content="Back to the starting rules" Command="{Binding ResetRulesCommand}" />
+                    </WrapPanel>
+                    <Border Style="{StaticResource Divider}" Margin="0,14" />
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding ChecklistBeforeBuy}" VerticalAlignment="Center" />
+                        <StackPanel>
+                            <TextBlock Text="Tick them before every real buy" />
+                            <TextBlock Text="Practice money skips the checklist." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,12,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBox Text="{Binding MaxPositionText, UpdateSourceTrigger=PropertyChanged, Delay=400}" Width="64" MinHeight="32" TextAlignment="Right" b:Ui.Placeholder="off" />
+                            <TextBlock Text="%" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="The most in one stock" />
+                            <TextBlock Text="A warning when one stock (not a fund) would be more than this share of a portfolio. Empty = no warning." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- portfolios -->
+            <Border Style="{StaticResource StocksCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Practice money" b:Ui.Icon="{x:Static core:Glyphs.Education}" Command="{Binding NewPracticeCommand}" Margin="0,0,8,0" />
+                            <Button Content="Broker account" b:Ui.Icon="{x:Static core:Glyphs.Work}" Command="{Binding NewPortfolioCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="Portfolios" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="A broker account's results go to its account in Money (sales, dividends, fees; money in and out as transfers). Practice money stays here." />
+                    <ItemsControl ItemsSource="{Binding Portfolios}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:PortfolioRow}">
+                                <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Edit"
+                                        Command="{Binding DataContext.EditPortfolioCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Edit}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource TextFaintBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- prices -->
+            <Border Style="{StaticResource StocksCard}">
+                <StackPanel>
+                    <TextBlock Text="Prices" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="From Yahoo Finance's public pages, a little delayed — for following along, not for trading to the second. Exchange rates turn other currencies into yours. Nothing about you is sent: only the tickers." />
+                    <DockPanel>
+                        <ComboBox DockPanel.Dock="Right" Width="200" ItemsSource="{Binding QuoteChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding QuoteMinutes}" />
+                        <TextBlock Text="Update while Satchel is open" VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- learning -->
+            <Border Style="{StaticResource StocksCard}">
+                <StackPanel>
+                    <TextBlock Text="Learn the basics" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="A page of the words you'll meet, order types, costs and habits — and three free places that explain it well." />
+                    <Button Content="Stock market basics (cheat sheet)" b:Ui.Icon="{x:Static core:Glyphs.CheatSheet}" Command="{Binding OpenBasicsCommand}" HorizontalAlignment="Left" Margin="0,0,0,10" />
+                    <ItemsControl ItemsSource="{Binding Links}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:LearnLink}">
+                                <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="{Binding Url}"
+                                        Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.OpenExternal}" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                                   Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource AccentTextBrush}" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,24"
+                       Text="Satchel keeps track and explains; it doesn't tell you what to buy. Investing can lose money — only invest what you can leave alone for years." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

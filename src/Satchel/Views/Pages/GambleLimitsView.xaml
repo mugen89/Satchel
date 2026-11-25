@@ -1,0 +1,137 @@
+<UserControl x:Class="Satchel.Views.Pages.GambleLimitsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" MaxWidth="820" HorizontalAlignment="Left">
+            <StackPanel Margin="0,4,0,14">
+                <TextBlock Text="Limits and breaks" Style="{StaticResource Title}" FontSize="22" />
+                <TextBlock Text="Rules you set for yourself while your head is clear." Style="{StaticResource Caption}" />
+            </StackPanel>
+
+            <!-- where you are -->
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding MonthText}" Style="{StaticResource Subtitle}" />
+                    <TextBlock Text="{Binding TimeText}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                    <TextBlock Text="{Binding YearText}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                    <StackPanel Visibility="{Binding Owner.HasLimit, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
+                        <c:Meter Value="{Binding Owner.LimitUse}" Level="{Binding Owner.LimitLevel}" ColorKey="teal" Height="8" />
+                        <TextBlock Text="{Binding Owner.LimitText}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- the monthly loss limit -->
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Monthly loss limit" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="The most you're willing to lose in a calendar month, poker, bets and slots together. When a loss takes you past it, Satchel tells you — and the side panel shows how close you are." />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Text="{Binding LimitText, UpdateSourceTrigger=PropertyChanged}" Width="160" MinHeight="34" b:Ui.Placeholder="No limit" b:Ui.EnterCommand="{Binding SaveLimitCommand}" />
+                        <TextBlock Text="{Binding Owner.Currency}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,12,0" />
+                        <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveLimitCommand}" MinWidth="80" />
+                    </StackPanel>
+                    <TextBlock Text="Leave it empty for no limit." Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- the time check -->
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Time check" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="While a poker or slots session is running, a reminder now and then says how long you've been playing and how much has gone in." />
+                    <ItemsControl ItemsSource="{Binding RealityChecks}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ToggleButton Style="{StaticResource Chip}" Content="{Binding Label}" Margin="0,0,6,6" MinHeight="30"
+                                              Command="{Binding DataContext.SetRealityCheckCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <ToggleButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.RealityCheck" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </ToggleButton.IsChecked>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- a break -->
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Take a break" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="Closes Gamble for a while: nothing can be added and the numbers stay out of sight. Ending a break early asks for your master password, so it takes a moment's thought." />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Take the break" b:Ui.Icon="{x:Static core:Glyphs.Moon}" Command="{Binding TakeBreakCommand}" VerticalAlignment="Top" />
+                        <ItemsControl ItemsSource="{Binding Breaks}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton Style="{StaticResource Chip}" Content="{Binding Label}" Margin="0,0,6,6" MinHeight="30"
+                                                  Command="{Binding DataContext.SetBreakCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                        <ToggleButton.IsChecked>
+                                            <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                <Binding Path="Value" />
+                                                <Binding Path="DataContext.BreakChoice" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </ToggleButton.IsChecked>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- in Money -->
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="In Money" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="Every settled bet and session is in Money as one entry — its result: a win as money in, a loss as money out (nothing while it's open or running). Amounts and dates are changed here; Money only picks the account, for each site." />
+                    <TextBlock Text="{Binding MoneyText}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Visibility="{Binding MoneyText, Converter={StaticResource HasValueToVis}}" />
+                    <WrapPanel>
+                        <Button Content="Choose the accounts" b:Ui.Icon="{x:Static core:Glyphs.Bank}" Command="{Binding OpenMoneyLinksCommand}" Margin="0,0,8,0"
+                                ToolTip="Money → Setup → From other tabs" />
+                        <Button Style="{StaticResource GhostButton}" Content="See them in Money" b:Ui.Icon="{x:Static core:Glyphs.List}" Command="{Binding OpenMoneyEntriesCommand}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- the data, the tab -->
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Your records" Style="{StaticResource Subtitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="Everything here is encrypted with the rest of Satchel. Export it for a spreadsheet, or take the tab out of the sidebar when you don't need it." />
+                    <WrapPanel>
+                        <Button Content="Export CSV" b:Ui.Icon="{x:Static core:Glyphs.Export}" Command="{Binding ExportCsvCommand}" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource GhostButton}" Content="Turn Gamble off" b:Ui.Icon="{x:Static core:Glyphs.Hide}" Command="{Binding TurnOffCommand}"
+                                ToolTip="Out of the sidebar; Settings → Sidebar &amp; online brings it back. Your records are kept." />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,24"
+                       Text="If gambling stops being fun, talk to someone. Free, confidential help exists in most countries — search for “gambling helpline” and the name of your country." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

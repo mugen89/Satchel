@@ -6,6 +6,12 @@ public interface INavigator
 {
     void NavigateTo(string pageKey, object? parameter = null);
     void ShowPalette();
+
+    /// <summary>
+    /// A page that isn't on screen saves what it has pending and is let go, so it reads everything fresh when it opens next
+    /// (1.5.1: a dashboard widget changed something the page kept its own copy of).
+    /// </summary>
+    Task ForgetPageAsync(string pageKey) => Task.CompletedTask;
 }
 
 /// <summary>Base for top-level pages hosted by the shell.</summary>
@@ -33,6 +39,18 @@ public abstract partial class PageViewModel : ObservableObject
     /// <summary>Esc with no dialog or palette open. Return true when the page used it (e.g. to leave an editing mode).</summary>
     public virtual bool OnEscape() => false;
 
+    /// <summary>
+    /// When pages reload (private items shown or hidden), the fresh page is opened with this parameter, so it can come back
+    /// where you were — Settings at the same section, Videos with the same video.
+    /// </summary>
+    public virtual object? ReloadParameter => null;
+
+    /// <summary>
+    /// Something half-done that reading the page again would throw away (a mail being written, 1.5.0): F5 leaves this page
+    /// as it is. Showing or hiding private items still reloads it.
+    /// </summary>
+    public virtual bool KeepOnRefresh => false;
+
     public event Action? SearchFocusRequested;
 }
 
@@ -44,7 +62,8 @@ public sealed partial class NavItem : ObservableObject
         Title = title;
         Glyph = glyph;
         PageType = pageType;
-        Section = section;
+        DefaultSection = section;
+        _section = section;
         _shortcut = shortcut;
     }
 
@@ -52,7 +71,12 @@ public sealed partial class NavItem : ObservableObject
     public string Title { get; }
     public string Glyph { get; }
     public Type PageType { get; }
-    public string Section { get; }
+    /// <summary>The built-in sidebar group ("Organize", "Keep"…); "" = the top, above the groups.</summary>
+    public string DefaultSection { get; }
+    /// <summary>The group the tab is in now (yours, or the built-in one).</summary>
+    [ObservableProperty] private string _section;
+    /// <summary>"Move to group" menu entries (filled by the shell).</summary>
+    [ObservableProperty] private IReadOnlyList<GroupMove> _groupMoves = [];
     public string Tooltip
     {
         get
@@ -69,22 +93,39 @@ public sealed partial class NavItem : ObservableObject
     [ObservableProperty] private string? _customKeys;
     /// <summary>Hidden because its sidebar section is collapsed (the open page always stays visible).</summary>
     [ObservableProperty] private bool _isFoldedAway;
+    /// <summary>A private tab (it's only in the sidebar while private items are shown).</summary>
+    [ObservableProperty] private bool _isPrivate;
+
+    /// <summary>The dashboard is home and Settings is where privacy is switched, so neither can be private.</summary>
+    public bool CanBePrivate => Key is not ("Dashboard" or "Settings");
+    public bool CanHide => Key is not ("Dashboard" or "Settings");
+    public string PrivateMenuText => IsPrivate ? "Make this tab not private" : "Make this tab private";
 
     partial void OnShortcutChanged(string value) => OnPropertyChanged(nameof(Tooltip));
     partial void OnCustomKeysChanged(string? value) => OnPropertyChanged(nameof(Tooltip));
+    partial void OnIsPrivateChanged(bool value) => OnPropertyChanged(nameof(PrivateMenuText));
 }
+
+/// <summary>A "Move to group" menu entry for a sidebar tab.</summary>
+public sealed record GroupMove(NavItem Tab, string Group, string Title, bool IsCurrent, System.Windows.Input.ICommand Command);
 
 /// <summary>Section header row in the sidebar; click it to collapse or expand its tabs.</summary>
 public sealed partial class NavSection(string title) : ObservableObject
 {
     public string Title { get; } = title;
+    /// <summary>The group's own icon and colour (1.4.5), or empty.</summary>
+    public string Icon { get; init; } = "";
+    public string Color { get; init; } = "";
+    public bool HasIcon => Icon.Length > 0;
+    public bool HasColor => Color.Length > 0;
     [ObservableProperty] private bool _isCollapsed;
     /// <summary>Tabs hidden while collapsed.</summary>
     [ObservableProperty] private int _hiddenCount;
     /// <summary>A hidden tab has a badge (new videos, unread posts…).</summary>
     [ObservableProperty] private bool _hasHiddenBadge;
 
-    public string Tooltip => IsCollapsed ? $"{Title}: {HiddenCount} tab{(HiddenCount == 1 ? "" : "s")} hidden — click to show" : $"{Title} — click to collapse";
+    public string Tooltip => (IsCollapsed ? $"{Title}: {HiddenCount} tab{(HiddenCount == 1 ? "" : "s")} hidden — click to show" : $"{Title} — click to collapse")
+                             + " · right-click to rename, move or remove the group";
 
     partial void OnIsCollapsedChanged(bool value) => OnPropertyChanged(nameof(Tooltip));
     partial void OnHiddenCountChanged(int value) => OnPropertyChanged(nameof(Tooltip));

@@ -26,10 +26,12 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     private readonly VideoFeedService _videos;
     private readonly DashboardProfileService _dashboards;
     private readonly KeyBindingService _keys;
+    private readonly SidePaneService _panes;
 
     public ShellViewModel(IServiceProvider services, SessionService session, SettingsService settings, VideoFeedService videos, PrivacyService privacy,
-        MusicService music, TimerService timers, PodcastService podcast, DashboardProfileService dashboards, KeyBindingService keys)
+        MusicService music, TimerService timers, PodcastService podcast, DashboardProfileService dashboards, KeyBindingService keys, SidePaneService panes, MusicWindowService musicWindow)
     {
+        MusicWindow = musicWindow;
         _services = services;
         _session = session;
         _settings = settings;
@@ -38,6 +40,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         _dashboards = dashboards;
         _keys = keys;
         _keys.Changed += ApplyKeyBindings;
+        // 1.5.9: the open tab's own side panel — folded or not, and whether there's one on screen at all
+        _panes = panes;
+        _panes.Changed += OnSidePanesChanged;
+        _panes.ShownChanged += OnSidePanesChanged;
+        _keys.Changed += OnSidePanesChanged;
         Music = music;
         Podcast = podcast;
         Timers = timers;
@@ -52,24 +59,41 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Tasks", "Tasks", Glyphs.Tasks, typeof(TasksViewModel), "Organize"),
             new NavItem("Calendar", "Calendar", Glyphs.Calendar, typeof(CalendarViewModel), "Organize"),
             new NavItem("Projects", "Projects", Glyphs.Projects, typeof(ProjectsViewModel), "Organize"),
+            new NavItem("Mail", "Mail", Glyphs.Mail, typeof(MailViewModel), "Organize"),
+            new NavItem("Links", "Links", Glyphs.Link, typeof(LinksViewModel), "Organize"),
             new NavItem("Vault", "Vault", Glyphs.Shield, typeof(VaultViewModel), "Keep"),
+            new NavItem("Files", "File vault", Glyphs.ProtectedDocument, typeof(FilesViewModel), "Keep"),
             new NavItem("Contacts", "Contacts", Glyphs.People, typeof(ContactsViewModel), "Keep"),
             new NavItem("Money", "Money", Glyphs.Card, typeof(MoneyViewModel), "Keep"),
-            new NavItem("Gamble", "Gamble", Glyphs.Market, typeof(GambleViewModel), "Keep"),
+            new NavItem("Stocks", "Stocks", Glyphs.Market, typeof(StocksViewModel), "Keep"),
+            new NavItem("Gamble", "Gamble", Glyphs.Dice, typeof(GambleViewModel), "Keep"),
             new NavItem("Bookmarks", "Bookmarks", Glyphs.Bookmark, typeof(BookmarksViewModel), "Keep"),
+            new NavItem("Recipes", "Recipe book", Glyphs.Food, typeof(RecipesViewModel), "Keep"),
             new NavItem("Board", "Board", Glyphs.Tiles, typeof(BoardViewModel), "Create"),
+            new NavItem("Worlds", "Worlds", Glyphs.World, typeof(WorldsViewModel), "Create"),
             new NavItem("Sketch", "Sketch", Glyphs.Pen, typeof(SketchViewModel), "Create"),
+            new NavItem("Pixels", "Pixel studio", Glyphs.Grid, typeof(PixelStudioViewModel), "Create"),
             new NavItem("Library", "Library", Glyphs.Library, typeof(LibraryViewModel), "Create"),
             new NavItem("Sheets", "Sheets", Glyphs.Sheet, typeof(SheetsViewModel), "Create"),
             new NavItem("Photos", "Photos", Glyphs.Photo, typeof(PhotosViewModel), "Create"),
+            new NavItem("CV", "CV builder", Glyphs.ContactInfo, typeof(CvViewModel), "Create"),
+            new NavItem("Portfolio", "Portfolio", Glyphs.Work, typeof(PortfolioViewModel), "Create"),
             new NavItem("Reading", "Reading", Glyphs.Book, typeof(ReadingViewModel), "Track"),
+            new NavItem("Learning", "Learning", Glyphs.Learn, typeof(LearningViewModel), "Track"),
+            new NavItem("Skills", "Skills", Glyphs.Target, typeof(SkillsViewModel), "Track"),
             new NavItem("Games", "Games", Glyphs.Game, typeof(GamesViewModel), "Track"),
             new NavItem("Watching", "Watching", Glyphs.Monitor, typeof(WatchingViewModel), "Track"),
             new NavItem("Collections", "Collections", Glyphs.Grid9, typeof(CollectionsViewModel), "Track"),
+            new NavItem("Bucket", "Bucket list", Glyphs.FlagFilled, typeof(BucketViewModel), "Track"),
+            new NavItem("Health", "Health", Glyphs.Health, typeof(HealthViewModel), "Track"),
             new NavItem("Videos", "Videos", Glyphs.Video, typeof(VideosViewModel), "Media"),
             new NavItem("Music", "Music", Glyphs.Music, typeof(MusicViewModel), "Media"),
             new NavItem("Feeds", "Feeds", Glyphs.Feed, typeof(FeedsViewModel), "Media"),
             new NavItem("Flashcards", "Flashcards", Glyphs.Education, typeof(FlashcardsViewModel), "Tools"),
+            new NavItem("Snippets", "Snippets & prompts", Glyphs.Braces, typeof(SnippetsViewModel), "Tools"),
+            new NavItem("Cheats", "Cheat sheets", Glyphs.CheatSheet, typeof(CheatSheetsViewModel), "Tools"),
+            new NavItem("GitHub", "GitHub", Glyphs.Code, typeof(GitHubViewModel), "Tools"),
+            new NavItem("Software", "Software", Glyphs.Package, typeof(SoftwareViewModel), "Tools"),
             new NavItem("Clock", "Clock", Glyphs.Timer, typeof(ClockViewModel), "Tools"),
             new NavItem("Insights", "Insights", Glyphs.Pulse, typeof(InsightsViewModel), "Tools"),
         ];
@@ -81,7 +105,10 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         _settings.Changed += OnSettingChanged;
         _privacy.VisibilityChanged += OnPrivacyVisibilityChanged;
         _privacy.ItemChanged += OnPrivacyItemChanged;
-        DriveText = AppPaths.DriveLabel;
+        _privacy.TabsChanged += OnPrivateTabsChanged;
+        Immersive.Changed += OnImmersiveChanged;
+        // 1.5.13: another data folder than the usual one (a profile) says which
+        DriveText = DataFolders.IsDefault || DataFolders.IsFixed ? AppPaths.DriveLabel : $"{AppPaths.DriveLabel} · {DataFolders.CurrentName}";
         IsRemovable = AppPaths.IsRemovableDrive;
     }
 
@@ -96,6 +123,10 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
 
     public NavItem SettingsItem { get; }
     public MusicService Music { get; }
+    /// <summary>1.5.15: the music player in a window of its own (the top bar's is gone meanwhile).</summary>
+    public MusicWindowService MusicWindow { get; }
+    /// <summary>For the parts of the top bar that open outside the window's own scaling (the music panel).</summary>
+    public AppSettings Preferences => _settings.Current;
     public PodcastService Podcast { get; }
     public TimerService Timers { get; }
     public string AppName => AppInfo.Name;
@@ -114,16 +145,88 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     [ObservableProperty] private PageViewModel? _currentPage;
     [ObservableProperty] private NavItem? _selectedItem;
 
+    /// <summary>The window is too narrow for everything in the top bar: the search box shrinks and the music titles are left out.</summary>
+    [ObservableProperty] private bool _isTopBarCompact;
+
+    /// <summary>Narrower still (1.5.15): the music player's Previous and Own window step aside (they're in its panel) — the volume stays.</summary>
+    [ObservableProperty] private bool _isTopBarTight;
+
+    /// <summary>A video is full screen: the sidebar and the top bar step aside.</summary>
+    public bool IsImmersive => Immersive.IsOn;
+
+    private bool _narrow;
+    private bool? _narrowOverride;
+
+    /// <summary>
+    /// Icons-only sidebar: your choice in Settings, or automatically while the window is narrow (clicking Expand then wins
+    /// until the window is wide again).
+    /// </summary>
     public bool IsSidebarCollapsed
     {
-        get => _settings.Current.SidebarCollapsed;
+        get => IsAutoCompact ? _narrowOverride ?? true : _settings.Current.SidebarCollapsed;
         set
         {
+            if (IsAutoCompact)
+            {
+                _narrowOverride = value;
+                OnPropertyChanged();
+                return;
+            }
             if (_settings.Current.SidebarCollapsed == value) return;
             _settings.Current.SidebarCollapsed = value;
             OnPropertyChanged();
         }
     }
+
+    private bool IsAutoCompact => _narrow && _settings.Current.AutoCompactSidebar && !_settings.Current.SidebarCollapsed;
+
+    /// <summary>The shell's width (after the interface size): narrow windows get the compact sidebar and top bar.</summary>
+    public void SetWidth(double width)
+    {
+        bool narrow = width < 1180;
+        IsTopBarCompact = width < 1020;
+        IsTopBarTight = width < 800;
+        if (narrow == _narrow) return;
+        _narrow = narrow;
+        if (!narrow) _narrowOverride = null;
+        OnPropertyChanged(nameof(IsSidebarCollapsed));
+    }
+
+    private void OnImmersiveChanged() => OnPropertyChanged(nameof(IsImmersive));
+
+    // ----- the open tab's own side panel (1.5.9) -----
+
+    /// <summary>The open tab has a side panel on screen (the top bar's fold button shows only then).</summary>
+    public bool HasSidePane => _panes.HasPane(SelectedItem?.Key);
+
+    /// <summary>The open tab's side panel is folded to its rail.</summary>
+    public bool IsSidePaneFolded => _panes.IsFolded(SelectedItem?.Key);
+
+    public string SidePaneTip => Controls.SidePane.Tip(IsSidePaneFolded ? "Show the side panel" : "Fold the side panel away");
+
+    /// <summary>Ctrl+Q and the top bar's button: fold or unfold the open tab's panel (nothing on a tab without one).</summary>
+    [RelayCommand]
+    public void ToggleSidePane()
+    {
+        if (SelectedItem?.Key is { } key && _panes.HasPane(key)) _panes.Toggle(key);
+    }
+
+    private void OnSidePanesChanged()
+    {
+        OnPropertyChanged(nameof(HasSidePane));
+        OnPropertyChanged(nameof(IsSidePaneFolded));
+        OnPropertyChanged(nameof(SidePaneTip));
+    }
+
+    partial void OnSelectedItemChanged(NavItem? value) => OnSidePanesChanged();
+
+    /// <summary>False for a private tab while private items are hidden (it can't be opened by links, keys or search then).</summary>
+    public bool CanOpen(string key) => !PrivacyState.IsTabHidden(key);
+
+    // The top bar's pills belong to these tabs; they step aside while the tab is private and hidden.
+    public bool IsMusicHidden => PrivacyState.IsTabHidden("Music");
+    public bool IsFeedsHidden => PrivacyState.IsTabHidden("Feeds");
+    public bool IsClockHidden => PrivacyState.IsTabHidden("Clock");
 
     public event Action? PaletteRequested;
 
@@ -156,17 +259,35 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         return index;
     }
 
+    /// <summary>Your groups (names, order, which tab is where).</summary>
+    private SidebarLayout Layout => SidebarLayout.Parse(_settings.Current.SidebarGroups);
+
     private void RebuildNav()
     {
         var hidden = HiddenKeys(_settings.Current.HiddenTabs);
-        var ordered = Ordered(AllNavItems, _settings.Current.TabOrder).Where(i => i.Key == "Dashboard" || !hidden.Contains(i.Key)).ToList();
+        var layout = Layout;
+        foreach (var item in AllNavItems)
+        {
+            item.IsPrivate = PrivacyState.IsTabPrivate(item.Key);
+            // Dashboard always stays at the top.
+            item.Section = item.Key == "Dashboard" ? "" : layout.GroupOf(item.Key, item.DefaultSection);
+        }
+        // Private tabs leave the sidebar while private items are hidden (the dashboard can't be private).
+        var ordered = Ordered(AllNavItems, _settings.Current.TabOrder)
+            .Where(i => i.Key == "Dashboard" || (!hidden.Contains(i.Key) && !PrivacyState.IsTabHidden(i.Key))).ToList();
         bool headers = _settings.Current.ShowSectionHeaders;
         if (headers)
         {
-            // Group by section; sections appear in the order of their first page.
-            var sectionOrder = ordered.Select(i => i.Section).Distinct().ToList();
-            ordered = ordered.OrderBy(i => sectionOrder.IndexOf(i.Section)).ThenBy(i => ordered.IndexOf(i)).ToList();
+            // Group by section: the top first, then your groups in your order (built-in groups you haven't touched after them).
+            var firstSeen = ordered.Select(i => i.Section).Distinct().ToList();
+            ordered = ordered.OrderBy(i => i.Key == "Dashboard" ? -2 : layout.Rank(i.Section)).ThenBy(i => firstSeen.IndexOf(i.Section)).ThenBy(i => ordered.IndexOf(i)).ToList();
         }
+        // A private tab that's just been hidden: its music or podcast pauses, and its pill leaves the top bar.
+        if (PrivacyState.IsTabHidden("Music") && Music.IsPlaying) Music.PlayPause();
+        if (PrivacyState.IsTabHidden("Feeds") && Podcast.IsPlaying) Podcast.TogglePlay();
+        OnPropertyChanged(nameof(IsMusicHidden));
+        OnPropertyChanged(nameof(IsFeedsHidden));
+        OnPropertyChanged(nameof(IsClockHidden));
         NavItems.Clear();
         NavRows.Clear();
         string? section = null;
@@ -175,13 +296,33 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             if (headers && item.Section != section)
             {
                 section = item.Section;
-                if (section.Length > 0) NavRows.Add(new NavSection(section));
+                if (section.Length > 0)
+                {
+                    var look = layout.LookOf(section);
+                    NavRows.Add(new NavSection(section) { Icon = look?.Icon ?? "", Color = look?.Color ?? "" });
+                }
             }
             NavItems.Add(item);
             NavRows.Add(item);
         }
         ApplyFolding();
         ApplyKeyBindings();
+        BuildGroupMoves(layout);
+    }
+
+    /// <summary>The "Move to group" entries of every tab: the groups there are, plus the top of the sidebar.</summary>
+    private void BuildGroupMoves(SidebarLayout layout)
+    {
+        var groups = layout.Groups.ToList();
+        foreach (var g in AllNavItems.Select(i => i.Section).Where(s => s.Length > 0).Distinct())
+            if (!groups.Any(x => x.Equals(g, StringComparison.CurrentCultureIgnoreCase))) groups.Add(g);
+        foreach (var item in AllNavItems)
+        {
+            var moves = new List<GroupMove> { new(item, "", "Top of the sidebar (no group)", item.Section.Length == 0, MoveTabToGroupCommand) };
+            moves.AddRange(groups.Select(g => new GroupMove(item, g, g, item.Section.Equals(g, StringComparison.CurrentCultureIgnoreCase), MoveTabToGroupCommand)));
+            moves.Add(new GroupMove(item, "\u0001new", "New group…", false, MoveTabToGroupCommand));
+            item.GroupMoves = moves;
+        }
     }
 
     /// <summary>
@@ -196,7 +337,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         foreach (var item in AllNavItems.Append(SettingsItem)) item.CustomKeys = _keys.Text(KeyBindingService.PageAction(item.Key));
     }
 
-    /// <summary>Runs your own key binding for these keys (a tab, or showing / hiding private items). False when the keys aren't bound.</summary>
+    /// <summary>Runs your own key binding for these keys (a tab, showing / hiding private items, folding the side panel). False when the keys aren't bound.</summary>
     public bool TryRunKeyBinding(KeyChord chord)
     {
         if (_keys.ActionFor(chord) is not { } action) return false;
@@ -205,7 +346,14 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             _ = _privacy.ToggleVisibleAsync();
             return true;
         }
+        if (action == KeyBindingService.SidePaneAction)
+        {
+            ToggleSidePane();
+            return true;
+        }
         if (KeyBindingService.PageOf(action) is not { } page || (page != SettingsItem.Key && FindNav(page) == null)) return false;
+        // The keys of a private tab do nothing while private items are hidden (and give nothing away).
+        if (!CanOpen(page)) return true;
         NavigateTo(page);
         return true;
     }
@@ -232,14 +380,216 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (header == null) return;
         var collapsed = HiddenKeys(_settings.Current.CollapsedSections).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!collapsed.Remove(header.Title)) collapsed.Add(header.Title);
-        _settings.Current.CollapsedSections = string.Join(",", Sections.Where(collapsed.Contains));
+        // Your own group names count too (the built-in list only knows the built-in ones).
+        var known = NavRows.OfType<NavSection>().Select(h => h.Title).Concat(Sections).Distinct(StringComparer.OrdinalIgnoreCase);
+        _settings.Current.CollapsedSections = string.Join(",", known.Where(collapsed.Contains));
+    }
+
+    // ----- your own groups -----
+
+    private void SaveLayout(SidebarLayout layout)
+    {
+        _settings.Current.SidebarGroups = layout.Serialize();
+        // The setting may be unchanged text when the layout is the default again: rebuild anyway.
+        RebuildNav();
+        OnPropertyChanged(nameof(SelectedItem));
+    }
+
+    /// <summary>Right-click a tab → Move to group → a group (or a new one, or the top of the sidebar).</summary>
+    [RelayCommand]
+    private async Task MoveTabToGroup(GroupMove? move)
+    {
+        if (move == null || move.Tab.Key == "Dashboard") return;
+        var layout = Layout;
+        string group = move.Group;
+        if (group == "\u0001new")
+        {
+            var name = await App.Services.GetRequiredService<DialogService>().PromptAsync("New group", $"A group in the sidebar for {move.Tab.Title} (and any tab you move there later).", "", "e.g. Daily, Work, Fun", "Create");
+            if (string.IsNullOrWhiteSpace(name)) return;
+            group = name.Trim();
+            // Right after the tab's current group.
+            int at = layout.Groups.FindIndex(g => g.Equals(move.Tab.Section, StringComparison.CurrentCultureIgnoreCase));
+            if (!layout.Groups.Any(g => g.Equals(group, StringComparison.CurrentCultureIgnoreCase))) layout.Groups.Insert(at >= 0 ? at + 1 : layout.Groups.Count, group);
+        }
+        // Built-in groups that still have tabs keep their place in your list.
+        foreach (var g in AllNavItems.Select(i => i.Section).Where(x => x.Length > 0).Distinct()) layout.EnsureGroup(g);
+        layout.EnsureGroup(group);
+        if (group.Equals(move.Tab.DefaultSection, StringComparison.CurrentCultureIgnoreCase)) layout.Tabs.Remove(move.Tab.Key);
+        else layout.Tabs[move.Tab.Key] = group;
+        SaveLayout(layout);
+    }
+
+    [RelayCommand]
+    private async Task RenameGroup(NavSection? header)
+    {
+        if (header == null) return;
+        var name = await App.Services.GetRequiredService<DialogService>().PromptAsync("Rename group", null, header.Title, "Group name", "Rename");
+        if (string.IsNullOrWhiteSpace(name) || name.Trim() == header.Title) return;
+        name = name.Trim();
+        var layout = Layout;
+        foreach (var g in AllNavItems.Select(i => i.Section).Where(x => x.Length > 0).Distinct()) layout.EnsureGroup(g);
+        int i = layout.Groups.FindIndex(g => g.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase));
+        if (i >= 0) layout.Groups[i] = name;
+        // Its icon and colour go with it.
+        if (layout.Looks.Remove(header.Title, out var look)) layout.Looks[name] = look;
+        // Every tab of the group follows the new name (tabs left in their built-in group get it written down).
+        foreach (var item in AllNavItems.Where(t => t.Section.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase))) layout.Tabs[item.Key] = name;
+        var collapsed = HiddenKeys(_settings.Current.CollapsedSections).ToList();
+        if (collapsed.RemoveAll(c => c.Equals(header.Title, StringComparison.OrdinalIgnoreCase)) > 0) { collapsed.Add(name); _settings.Current.CollapsedSections = string.Join(",", collapsed); }
+        SaveLayout(layout);
+    }
+
+    [RelayCommand]
+    private void MoveGroupUp(NavSection? header) => MoveGroup(header, -1);
+
+    [RelayCommand]
+    private void MoveGroupDown(NavSection? header) => MoveGroup(header, +1);
+
+    private void MoveGroup(NavSection? header, int delta)
+    {
+        if (header == null) return;
+        var layout = Layout;
+        // The groups in the order they show now.
+        var shown = NavRows.OfType<NavSection>().Select(h => h.Title).ToList();
+        foreach (var g in layout.Groups.ToList()) if (!shown.Contains(g, StringComparer.CurrentCultureIgnoreCase)) shown.Add(g);
+        int i = shown.FindIndex(g => g.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase));
+        int j = i + delta;
+        if (i < 0 || j < 0 || j >= shown.Count) return;
+        (shown[i], shown[j]) = (shown[j], shown[i]);
+        layout.Groups = shown;
+        SaveLayout(layout);
+    }
+
+    /// <summary>A new, empty group (it shows once a tab is moved into it — right-click a tab).</summary>
+    [RelayCommand]
+    private async Task NewGroup(NavSection? after)
+    {
+        var name = await App.Services.GetRequiredService<DialogService>().PromptAsync("New group", "Then right-click tabs → Move to group to put them in it.", "", "e.g. Daily, Work, Fun", "Create");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var layout = Layout;
+        foreach (var g in NavRows.OfType<NavSection>().Select(h => h.Title)) layout.EnsureGroup(g);
+        int at = after == null ? -1 : layout.Groups.FindIndex(g => g.Equals(after.Title, StringComparison.CurrentCultureIgnoreCase));
+        if (!layout.Groups.Any(g => g.Equals(name.Trim(), StringComparison.CurrentCultureIgnoreCase))) layout.Groups.Insert(at >= 0 ? at + 1 : layout.Groups.Count, name.Trim());
+        SaveLayout(layout);
+        App.Services.GetService<ToastService>()?.Info($"“{name.Trim()}” is ready — right-click a tab → Move to group to fill it");
+    }
+
+    /// <summary>Removes a group: its tabs join the group above it (or the top of the sidebar).</summary>
+    [RelayCommand]
+    private void RemoveGroup(NavSection? header)
+    {
+        if (header == null) return;
+        _undoLayout = _settings.Current.SidebarGroups;
+        var layout = Layout;
+        var shown = NavRows.OfType<NavSection>().Select(h => h.Title).ToList();
+        int i = shown.FindIndex(g => g.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase));
+        string target = i > 0 ? shown[i - 1] : shown.Count > 1 ? shown[1] : "";
+        foreach (var g in shown) layout.EnsureGroup(g);
+        foreach (var item in AllNavItems.Where(t => t.Section.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase)))
+            layout.Tabs[item.Key] = target;
+        layout.Groups.RemoveAll(g => g.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase));
+        layout.Looks.Remove(header.Title);
+        SaveLayout(layout);
+        App.Services.GetService<ToastService>()?.Show($"“{header.Title}” removed — its tabs moved to {(target.Length > 0 ? "“" + target + "”" : "the top")}", ToastKind.Info, "Undo",
+            () => { _settings.Current.SidebarGroups = _undoLayout ?? ""; RebuildNav(); }, durationMs: 6000);
+    }
+
+    private string? _undoLayout;
+
+    /// <summary>A group's name, icon and colour (right-click its name → Name, icon and colour…).</summary>
+    [RelayCommand]
+    private async Task EditGroupLook(NavSection? header)
+    {
+        if (header == null) return;
+        var dialog = new Dialogs.CategoryDialogViewModel("Sidebar group", "Its name, and an icon and a colour that show next to it in the sidebar.", "Group name",
+            GroupIcons, header.Title, header.HasIcon ? header.Icon : Glyphs.Remove, header.HasColor ? header.Color : "teal",
+            validate: name => !name.Trim().Equals(header.Title, StringComparison.CurrentCultureIgnoreCase)
+                              && NavRows.OfType<NavSection>().Any(h => h.Title.Equals(name.Trim(), StringComparison.CurrentCultureIgnoreCase)) ? "There's a group with that name" : null)
+        ;
+        if (await App.Services.GetRequiredService<DialogService>().ShowAsync(dialog) is not true) return;
+        var layout = Layout;
+        foreach (var g in AllNavItems.Select(i => i.Section).Where(x => x.Length > 0).Distinct()) layout.EnsureGroup(g);
+        var name = dialog.Name.Trim();
+        if (name.Length > 0 && name != header.Title)
+        {
+            int i = layout.Groups.FindIndex(g => g.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase));
+            if (i >= 0) layout.Groups[i] = name;
+            layout.Looks.Remove(header.Title);
+            foreach (var item in AllNavItems.Where(t => t.Section.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase))) layout.Tabs[item.Key] = name;
+            var collapsed = HiddenKeys(_settings.Current.CollapsedSections).ToList();
+            if (collapsed.RemoveAll(c => c.Equals(header.Title, StringComparison.OrdinalIgnoreCase)) > 0) { collapsed.Add(name); _settings.Current.CollapsedSections = string.Join(",", collapsed); }
+        }
+        else name = header.Title;
+        // The first icon (a dash) is "no icon".
+        layout.Looks[name] = new GroupLook { Icon = dialog.Icon == Glyphs.Remove ? "" : dialog.Icon, Color = dialog.Color };
+        SaveLayout(layout);
+    }
+
+    /// <summary>Icons a sidebar group can have.</summary>
+    public static IReadOnlyList<string> GroupIcons { get; } =
+    [
+        Glyphs.Remove, Glyphs.Folder, Glyphs.Home, Glyphs.Work, Glyphs.Calendar, Glyphs.Tasks, Glyphs.Heart, Glyphs.Star, Glyphs.Lightning, Glyphs.Game, Glyphs.Music,
+        Glyphs.Video, Glyphs.Book, Glyphs.Learn, Glyphs.Health, Glyphs.Card, Glyphs.Shield, Glyphs.Pen, Glyphs.Lightbulb, Glyphs.Globe, Glyphs.Coffee,
+        Glyphs.Target, Glyphs.Flag, Glyphs.Tools, Glyphs.Sparkle
+    ];
+
+    // ----- dragging tabs (1.4.5) -----
+
+    /// <summary>A tab dropped on another tab: it joins that tab's group, just above it (or below, on its lower half).</summary>
+    [RelayCommand]
+    private void DropOnTab(Behaviors.DropEventArgs? args)
+    {
+        if (args?.Data is not NavItem moved || args.Target is not NavItem target || ReferenceEquals(moved, target) || moved.Key == "Dashboard") return;
+        bool after = args.Position.Y > 18; // the lower half of a 36 px row
+        MoveTab(moved, target.Key == "Dashboard" ? "" : target.Section, target.Key == "Dashboard" ? "Dashboard" : target.Key, after || target.Key == "Dashboard");
+    }
+
+    /// <summary>A tab dropped on a group's name: it goes to the end of that group.</summary>
+    [RelayCommand]
+    private void DropOnGroup(Behaviors.DropEventArgs? args)
+    {
+        if (args?.Data is not NavItem moved || args.Target is not NavSection header || moved.Key == "Dashboard") return;
+        var last = NavItems.LastOrDefault(n => n.Section.Equals(header.Title, StringComparison.CurrentCultureIgnoreCase) && !ReferenceEquals(n, moved));
+        MoveTab(moved, header.Title, last?.Key, after: true);
+    }
+
+    /// <summary>Puts a tab in a group (its place in the order: next to <paramref name="nextTo"/>), in one rebuild.</summary>
+    private void MoveTab(NavItem moved, string group, string? nextTo, bool after)
+    {
+        var layout = Layout;
+        foreach (var g in AllNavItems.Select(i => i.Section).Where(x => x.Length > 0).Distinct()) layout.EnsureGroup(g);
+        layout.EnsureGroup(group);
+        if (group.Equals(moved.DefaultSection, StringComparison.CurrentCultureIgnoreCase)) layout.Tabs.Remove(moved.Key);
+        else layout.Tabs[moved.Key] = group;
+        // The order of the tabs: the one moved goes next to the one it was dropped on.
+        if (nextTo != null)
+        {
+            var order = Ordered(AllNavItems, _settings.Current.TabOrder).Select(i => i.Key).ToList();
+            order.Remove(moved.Key);
+            int at = order.FindIndex(k => k.Equals(nextTo, StringComparison.OrdinalIgnoreCase));
+            order.Insert(at < 0 ? order.Count : at + (after ? 1 : 0), moved.Key);
+            _settings.Current.TabOrder = string.Join(",", order);
+        }
+        var before = moved.Section;
+        SaveLayout(layout);
+        if (!before.Equals(group, StringComparison.CurrentCultureIgnoreCase))
+            App.Services.GetService<ToastService>()?.Show($"{moved.Title} → {(group.Length > 0 ? "“" + group + "”" : "the top of the sidebar")}", ToastKind.Success, durationMs: 1800);
+    }
+
+    /// <summary>Back to the built-in groups.</summary>
+    [RelayCommand]
+    public void ResetGroups()
+    {
+        _settings.Current.SidebarGroups = "";
+        RebuildNav();
+        OnPropertyChanged(nameof(SelectedItem));
     }
 
     private void OnSettingChanged(string name)
     {
-        if (name == nameof(AppSettings.SidebarCollapsed)) OnPropertyChanged(nameof(IsSidebarCollapsed));
+        if (name is nameof(AppSettings.SidebarCollapsed) or nameof(AppSettings.AutoCompactSidebar)) OnPropertyChanged(nameof(IsSidebarCollapsed));
         if (name == nameof(AppSettings.UserName)) OnPropertyChanged(nameof(UserName));
-        if (name is nameof(AppSettings.HiddenTabs) or nameof(AppSettings.TabOrder) or nameof(AppSettings.ShowSectionHeaders))
+        if (name is nameof(AppSettings.HiddenTabs) or nameof(AppSettings.TabOrder) or nameof(AppSettings.ShowSectionHeaders) or nameof(AppSettings.SidebarGroups))
         {
             RebuildNav();
             OnPropertyChanged(nameof(SelectedItem));
@@ -280,6 +630,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         {
             var item = key == SettingsItem.Key ? SettingsItem : AllNavItems.FirstOrDefault(n => n.Key == key);
             if (item == null) return;
+            // A private tab can't be opened while private items are hidden — not from links, the palette or history either.
+            if (!CanOpen(key)) return;
 
             if (CurrentPage != null && !ReferenceEquals(SelectedItem, item))
             {
@@ -318,7 +670,12 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             return;
         }
         // Loading happens outside the lock, so a slow page never blocks the next click.
-        if (shown != null) await shown.OnNavigatedToAsync(parameter);
+        // (NavigateTo doesn't wait for this, so a failure is written to the log here instead of vanishing.)
+        if (shown != null)
+        {
+            try { await shown.OnNavigatedToAsync(parameter); }
+            catch (Exception ex) { App.Log($"Opening {key}", ex); }
+        }
     }
 
     [RelayCommand]
@@ -351,6 +708,17 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     }
 
     public T? GetPage<T>(string key) where T : PageViewModel => _pages.TryGetValue(key, out var p) ? p as T : null;
+
+    /// <inheritdoc />
+    public async Task ForgetPageAsync(string pageKey)
+    {
+        if (!_pages.TryGetValue(pageKey, out var page) || ReferenceEquals(page, CurrentPage) || page.KeepOnRefresh) return;
+        try { await page.FlushAsync(); } catch (Exception ex) { App.Log($"Saving {pageKey} before it reloads", ex); }
+        // It may have been opened again meanwhile.
+        if (ReferenceEquals(page, CurrentPage) || !_pages.TryGetValue(pageKey, out var still) || !ReferenceEquals(still, page)) return;
+        (page as IDisposable)?.Dispose();
+        _pages.Remove(pageKey);
+    }
 
     public NavItem? FindNav(string key) => AllNavItems.FirstOrDefault(n => n.Key == key);
 
@@ -399,7 +767,19 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
 
     // ----- privacy -----
 
-    private async void OnPrivacyVisibilityChanged() => await ReloadPagesAsync(all: true);
+    private async void OnPrivacyVisibilityChanged()
+    {
+        RebuildNav();
+        await ReloadPagesAsync(all: true);
+    }
+
+    /// <summary>A tab was marked private or not: the sidebar changes, and every page reloads (the tab's content may have left them).</summary>
+    private async void OnPrivateTabsChanged()
+    {
+        RebuildNav();
+        OnPropertyChanged(nameof(SelectedItem));
+        await ReloadPagesAsync(all: true);
+    }
 
     private async void OnPrivacyItemChanged(Entity item)
     {
@@ -407,20 +787,78 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (item.IsPrivate && !_privacy.ShowPrivate) await ReloadPagesAsync(all: false);
     }
 
-    /// <summary>Drops cached pages (all, or just the current one) and shows the current page again with fresh data.</summary>
-    public async Task ReloadPagesAsync(bool all)
+    /// <summary>
+    /// Drops cached pages (all, or just the current one) and shows the current page again with fresh data. When the current
+    /// page is a private tab that has just been hidden, the start page (or the dashboard) opens instead.
+    /// </summary>
+    public async Task ReloadPagesAsync(bool all) => await ReloadPagesAsync(all, refresh: false);
+
+    /// <param name="refresh">F5: a page with something half-done (<see cref="PageViewModel.KeepOnRefresh"/>) stays as it is.</param>
+    private async Task ReloadPagesAsync(bool all, bool refresh)
     {
         if (SelectedItem == null) return;
         var key = SelectedItem.Key;
+        object? parameter = null;
+        if (!CanOpen(key))
+        {
+            var start = _settings.Current.StartPage;
+            key = start != key && CanOpen(start) && (NavItems.Any(n => n.Key == start) || start == SettingsItem.Key) ? start : "Dashboard";
+        }
+        else if (CurrentPage is { } current)
+        {
+            try { parameter = current.ReloadParameter; } catch { /* reload without it */ }
+        }
+        // Back / forward never lead into a hidden tab.
+        _back.RemoveAll(k => !CanOpen(k));
+        _forward.RemoveAll(k => !CanOpen(k));
         foreach (var (k, page) in _pages.ToList())
         {
-            if (!all && k != key) continue;
+            if (!all && k != SelectedItem.Key) continue;
+            if (refresh && page.KeepOnRefresh) continue;
             try { await page.FlushAsync(); } catch { /* reload anyway */ }
             (page as IDisposable)?.Dispose();
             _pages.Remove(k);
         }
-        await NavigateCoreAsync(key, null, history: false);
+        if (key != SelectedItem.Key)
+        {
+            // Leaving a tab that was just hidden: nothing of it may stay on screen.
+            CurrentPage = null;
+            SelectedItem = null;
+        }
+        await NavigateCoreAsync(key, parameter, history: false);
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(CanGoForward));
     }
+
+    // ----- the sidebar's tab menu -----
+
+    [RelayCommand]
+    private void ToggleTabPrivate(NavItem? item)
+    {
+        if (item == null || !item.CanBePrivate) return;
+        _privacy.SetTabPrivate(item.Key, !item.IsPrivate, item.Title);
+    }
+
+    [RelayCommand]
+    private void HideTab(NavItem? item)
+    {
+        if (item == null || !item.CanHide) return;
+        var hidden = HiddenKeys(_settings.Current.HiddenTabs).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!hidden.Add(item.Key)) return;
+        _settings.Current.HiddenTabs = string.Join(",", hidden);
+        App.Services.GetService<ToastService>()?.Show($"{item.Title} is hidden from the sidebar — search (Ctrl+K) still opens it", ToastKind.Info, "Undo", () =>
+        {
+            var again = HiddenKeys(_settings.Current.HiddenTabs).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            again.Remove(item.Key);
+            _settings.Current.HiddenTabs = string.Join(",", again);
+        }, durationMs: 5000);
+    }
+
+    [RelayCommand]
+    private void OpenSidebarSettings() => NavigateTo("Settings", "Online");
+
+    [RelayCommand]
+    private void OpenPrivacySettings() => NavigateTo("Settings", "Privacy");
 
     public void ShowPalette() => PaletteRequested?.Invoke();
 
@@ -447,6 +885,83 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (index >= 0 && index < NavItems.Count) NavigateTo(NavItems[index].Key);
     }
 
+    // ----- F5: every tab, fresh -----
+
+    /// <summary>A refresh of every tab is running (the top bar's button turns).</summary>
+    [ObservableProperty] private bool _isRefreshingAll;
+
+    [RelayCommand]
+    private Task RefreshAll() => RefreshAllAsync();
+
+    /// <summary>
+    /// F5 (1.5.0): every tab is read again from the database (anything unsaved is saved first) and the online parts are checked
+    /// now — mail, videos, feeds and podcasts, stocks, GitHub — skipping tabs that are private and hidden. Mail and videos
+    /// are only checked like this, or when their tab opens: nothing checks them in the background any more.
+    /// </summary>
+    public async Task RefreshAllAsync()
+    {
+        if (IsRefreshingAll) return;
+        IsRefreshingAll = true;
+        var toasts = App.Services.GetService<ToastService>();
+        try
+        {
+            await ReloadPagesAsync(all: true, refresh: true);
+            var web = App.Services.GetService<WebService>();
+            if (web is not { IsAvailable: true })
+            {
+                toasts?.Info(web?.Enabled == false ? "Every tab reloaded (online features are off)" : "Every tab reloaded — you're offline, so nothing was checked online");
+                return;
+            }
+            toasts?.Show("Every tab reloaded — checking mail, videos and feeds…", ToastKind.Info, durationMs: 2500);
+            var found = new List<string>();
+            var jobs = new List<Task>();
+            async Task Run(string tab, Func<Task<string?>> job)
+            {
+                if (PrivacyState.IsTabHidden(tab) || !IsVisible(tab)) return;
+                try { if (await job() is { Length: > 0 } text) found.Add(text); }
+                catch (Exception ex) { App.Log($"Refreshing {tab}", ex); }
+            }
+            if (App.Services.GetService<MailService>() is { } mail)
+                jobs.Add(Run("Mail", async () =>
+                {
+                    int before = mail.UnreadTotal;
+                    await mail.SyncAllAsync(notify: false);
+                    int more = mail.UnreadTotal - before;
+                    return more > 0 ? (more == 1 ? "1 new email" : $"{more} new emails") : null;
+                }));
+            jobs.Add(Run("Videos", async () =>
+            {
+                int n = await _videos.RefreshAllAsync(notify: false);
+                return n > 0 ? (n == 1 ? "1 new video" : $"{n} new videos") : null;
+            }));
+            if (App.Services.GetService<FeedService>() is { } feeds)
+                jobs.Add(Run("Feeds", async () =>
+                {
+                    int n = await feeds.RefreshAllAsync(notify: false);
+                    return n > 0 ? (n == 1 ? "1 new post" : $"{n} new posts and episodes") : null;
+                }));
+            if (App.Services.GetService<StockService>() is { } stocks)
+                jobs.Add(Run("Stocks", async () => { await stocks.RefreshAsync(force: true); return null; }));
+            if (App.Services.GetService<GitHubService>() is { } github)
+                jobs.Add(Run("GitHub", async () =>
+                {
+                    var changes = await github.CheckAsync(quiet: true);
+                    return changes.Count > 0 ? (changes.Count == 1 ? "1 change on GitHub" : $"{changes.Count} changes on GitHub") : null;
+                }));
+            // 1.5.3: the projects you follow
+            if (App.Services.GetService<GitHubService>() is { } followed && followed.Following.Items.Count > 0)
+                jobs.Add(Run("GitHub", async () =>
+                {
+                    // not forced: without a token each project is read at most every two hours (60 requests an hour)
+                    var news = await followed.CheckFollowingAsync(quiet: true);
+                    return news.Count > 0 ? (news.Count == 1 ? news[0].Text : $"{news.Count} projects you follow have news") : null;
+                }));
+            await Task.WhenAll(jobs);
+            toasts?.Show(found.Count == 0 ? "Every tab is up to date" : string.Join(" · ", found), ToastKind.Success, durationMs: 4000, title: found.Count == 0 ? null : "Refreshed");
+        }
+        finally { IsRefreshingAll = false; }
+    }
+
     private async Task FlushAllAsync()
     {
         foreach (var page in _pages.Values)
@@ -464,8 +979,13 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         _videos.UnseenChanged -= OnUnseenVideos;
         _dashboards.Changed -= RebuildDashboardShortcuts;
         _keys.Changed -= ApplyKeyBindings;
+        _keys.Changed -= OnSidePanesChanged;
+        _panes.Changed -= OnSidePanesChanged;
+        _panes.ShownChanged -= OnSidePanesChanged;
         _privacy.VisibilityChanged -= OnPrivacyVisibilityChanged;
         _privacy.ItemChanged -= OnPrivacyItemChanged;
+        _privacy.TabsChanged -= OnPrivateTabsChanged;
+        Immersive.Changed -= OnImmersiveChanged;
         foreach (var page in _pages.Values) (page as IDisposable)?.Dispose();
         _pages.Clear();
         CurrentPage = null;

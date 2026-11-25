@@ -124,6 +124,24 @@ public static class Diary
         foreach (var p in db.Payments.Where(p => p.Date >= day && p.Date < next).ToList())
             Add(p.Date, Glyphs.Card, $"Paid {p.AmountDisplay} for {subscriptions.GetValueOrDefault(p.SubscriptionId, "a bill")}", "amber", "Money", p.SubscriptionId, hasTime: false);
 
+        // 1.4.5: Health and Skills
+        foreach (var e in db.HealthEntries.Where(e => e.Date >= day && e.Date < next).ToList())
+        {
+            switch (e.Kind)
+            {
+                case HealthKind.Workout: Add(e.Date, Glyphs.Pulse, $"{e.WorkoutTitle}: {e.Summary}", "rose", "Health", new HealthTarget("Workouts")); break;
+                case HealthKind.Weight: Add(e.Date, Glyphs.AreaChart, $"Weighed {e.Summary}", "rose", "Health", new HealthTarget("Weight"), hasTime: false); break;
+                case HealthKind.Sleep: Add(e.Date, Glyphs.Moon, $"Slept {e.Summary}", "rose", "Health", new HealthTarget("Sleep"), hasTime: false); break;
+            }
+        }
+        foreach (var v in db.HealthVisits.Where(v => v.IsDone && v.Date >= day && v.Date < next).ToList())
+            Add(v.Date, v.Glyph, $"{v.KindText}: {v.DisplayTitle}" + (v.Doctor.Length > 0 ? $" ({v.Doctor})" : ""), "rose", "Health", new HealthTarget("Visits", v.Id), v.HasTime);
+        var skills = db.Skills.Select(s => new { s.Id, s.Name }).ToList().ToDictionary(s => s.Id, s => s.Name);
+        foreach (var g in db.SkillPractices.Where(p => p.Date >= day && p.Date < next).Select(p => new { p.SkillId, p.Date, p.Minutes }).ToList().GroupBy(p => p.SkillId))
+            Add(g.Min(p => p.Date), Glyphs.Target, $"Practised {skills.GetValueOrDefault(g.Key, "a skill")} for {Format.Hours(g.Sum(p => p.Minutes))}", "lime", "Skills", g.Key);
+        foreach (var m in db.SkillMilestones.Where(m => m.DoneAt >= day && m.DoneAt < next).ToList())
+            Add(m.DoneAt!.Value, Glyphs.Flag, $"Reached “{m.Title}” ({skills.GetValueOrDefault(m.SkillId, "a skill")})", "lime", "Skills", m.SkillId);
+
         return list.OrderBy(e => e.HasTime ? 0 : 1).ThenBy(e => e.Time).ToList();
     }
 

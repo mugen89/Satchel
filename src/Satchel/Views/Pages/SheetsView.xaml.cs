@@ -23,12 +23,14 @@ public partial class SheetsView : UserControl
             if (_vm != null)
             {
                 _vm.FocusGridRequested -= FocusGrid;
+                _vm.FindFocusRequested -= FocusFind;
                 _vm.PropertyChanged -= OnVmChanged;
             }
             _vm = e.NewValue as SheetsViewModel;
             if (_vm != null)
             {
                 _vm.FocusGridRequested += FocusGrid;
+                _vm.FindFocusRequested += FocusFind;
                 _vm.PropertyChanged += OnVmChanged;
             }
             HookDocument();
@@ -41,6 +43,47 @@ public partial class SheetsView : UserControl
             _vm.FormulaText = text;
         };
         Loaded += (_, _) => FocusGrid();
+        // Ctrl+H: find and replace (Ctrl+F comes through the page's search shortcut).
+        PreviewKeyDown += (_, e) =>
+        {
+            if (_vm != null && e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                _vm.OpenFind(replace: true);
+                e.Handled = true;
+            }
+        };
+    }
+
+    private void FocusFind() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+    {
+        FindBox.Focus();
+        Keyboard.Focus(FindBox);
+        FindBox.SelectAll();
+    });
+
+    private void OnFindBarKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_vm == null) return;
+        switch (e.Key)
+        {
+            case Key.Escape:
+                _vm.CloseFind();
+                e.Handled = true;
+                break;
+            case Key.Enter when ReferenceEquals(Keyboard.FocusedElement, ReplaceBox):
+                _vm.ReplaceOneCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.Enter when ReferenceEquals(Keyboard.FocusedElement, FindBox):
+                // The find box waits a moment before searching: a search started by this Enter already shows the first match.
+                var before = _vm.FindText;
+                FindBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+                if (_vm.FindText != before) { e.Handled = true; break; }
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) _vm.FindPreviousCommand.Execute(null);
+                else _vm.FindNextCommand.Execute(null);
+                e.Handled = true;
+                break;
+        }
     }
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)

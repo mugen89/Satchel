@@ -18,12 +18,46 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly VideoFeedService _videos;
     private readonly PrivacyService _privacy;
     private readonly FeedService _feeds;
+    private readonly MailService _mail;
+    private readonly StockService _stocks;
+    private readonly LedgerLinks _links;
 
     public MainWindowViewModel(IServiceProvider services, SessionService session, SettingsService settings,
         DialogService dialogs, ToastService toasts, ReminderService reminders, BackupService backups, VideoFeedService videos,
-        PrivacyService privacy, MusicService music, TimerService timers, FeedService feeds)
+        PrivacyService privacy, MusicService music, TimerService timers, FeedService feeds, MiniPlayerService mini, MailService mail, StockService stocks, LedgerLinks links,
+        GitHubService github, LinkService linkService, ScriptRunner scripts, MusicWindowService musicWindow)
     {
+        // 1.5.15: the detached music player's "Open Music"
+        MusicWindow = musicWindow;
+        musicWindow.OpenRequested += () =>
+        {
+            (System.Windows.Application.Current?.MainWindow as MainWindow)?.BringToFront();
+            Shell?.NavigateTo("Music");
+        };
+        // 1.5.5: a link in a note (or a board note, a document, the graph) opens what it points at
+        linkService.OpenRequested += (page, id) => Shell?.NavigateTo(page, id);
+        // 1.5.11: a finished script's "Show" (from the dashboard too) opens it in Software, with its output
+        scripts.OpenRequested += id => Shell?.NavigateTo("Software", id);
+        // GitHub (1.4.9): a toast's Open goes to the repository
+        github.OpenRequested += repo => Shell?.NavigateTo("GitHub", repo);
+        // 1.5.3: the projects you follow with news since you last looked — a badge on GitHub
+        _github = github;
+        github.FollowingChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(BadgeGitHub);
+        _stocks = stocks;
+        _stocks.OpenRequested += target => Shell?.NavigateTo("Stocks", target);
+        _links = links;
+        _links.OpenRequested += (page, parameter) => Shell?.NavigateTo(page, parameter);
+        _mail = mail;
+        _mail.UnreadChanged += count => Shell?.SetBadge("Mail", count);
+        _mail.OpenRequested += target => Shell?.NavigateTo("Mail", target);
         _privacy = privacy;
+        Mini = mini;
+        // The mini player's "back to Satchel": the main window comes forward and the Videos page continues the video.
+        mini.ExpandRequested += (video, at) =>
+        {
+            (System.Windows.Application.Current?.MainWindow as MainWindow)?.BringToFront();
+            Shell?.NavigateTo("Videos", new VideoResume(video.Id, at));
+        };
         _feeds = feeds;
         _feeds.OpenRequested += () => Shell?.NavigateTo("Feeds");
         _feeds.UnreadChanged += count => Shell?.SetBadge("Feeds", count);
@@ -48,6 +82,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public AppSettings Settings => _settings.Current;
     public MusicService Music { get; }
+    public MusicWindowService MusicWindow { get; }
+    public MiniPlayerService Mini { get; }
     public TimerService Timers { get; }
     public ObservableCollection<DialogViewModel> Dialogs => _dialogs.Dialogs;
     public ObservableCollection<ToastViewModel> Toasts => _toasts.Toasts;
@@ -66,6 +102,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private LockViewModel CreateLock() => ActivatorUtilities.CreateInstance<LockViewModel>(_services);
 
+    private readonly GitHubService _github;
+
+    /// <summary>GitHub's badge: how many of the projects you follow have news (1.5.3).</summary>
+    private void BadgeGitHub() => Shell?.SetBadge("GitHub", _github.Following.Items.Count(GitHubUpdates.IsNew));
+
     private async void OnUnlocked()
     {
         _privacy.OnUnlocked();
@@ -76,14 +117,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _reminders.Start();
         _videos.Start();
         _feeds.Start();
+        _mail.Start();
+        _stocks.Start();
+        _links.Start();
+        BadgeGitHub();
         _ = _backups.AutoBackupIfDueAsync();
         _ = AfterUnlockUpdatesAsync();
     }
 
     private bool _updateNoticeShown;
     private string? _notifiedVersion;
+    /// <summary>Satchel asked GitHub during this run (the first unlock after opening it always does, 1.5.9).</summary>
+    private bool _checkedThisRun;
 
-    /// <summary>"Updated to …" once after an update; otherwise, once a day, a quiet check for a newer version.</summary>
+    /// <summary>
+    /// "Updated to …" once after an update; otherwise a quiet check for a newer version — each time Satchel is opened (1.5.9;
+    /// it was once a day), then once a day for as long as it stays open. A version found shows on the dashboard's greeting.
+    /// </summary>
     private async Task AfterUnlockUpdatesAsync()
     {
         try
@@ -93,6 +143,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (UpdateService.JustUpdated is { } done && !_updateNoticeShown)
             {
                 _updateNoticeShown = true;
+                _checkedThisRun = true; // this run is the new version
                 _toasts.Show($"Updated to {Core.AppInfo.Name} {done.To}. Everything you had is still here.", ToastKind.Success, "What's new",
                     () => Shell?.NavigateTo("Settings", "Updates"), durationMs: 10000);
                 return;
@@ -100,11 +151,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var s = _settings.Current;
             if (!s.CheckUpdatesOnStart || updates.CannotCheckReason != null) return;
             ReleaseInfo? found = updates.AvailableUpdate;
-            if (s.LastUpdateCheck is not { } last || DateTime.Now - last > TimeSpan.FromHours(20))
+            if (!_checkedThisRun || s.LastUpdateCheck is not { } last || DateTime.Now - last > TimeSpan.FromHours(20))
             {
-                await Task.Delay(TimeSpan.FromSeconds(8)); // let the start settle first
+                await Task.Delay(TimeSpan.FromSeconds(3)); // let the start settle first
                 if (Shell == null) return;
-                found = (await updates.CheckAsync()).Available;
+                _checkedThisRun = true;
+                var result = await updates.CheckAsync();
+                found = result.Ok ? result.Available : found;
             }
             if (found != null && Shell != null && _notifiedVersion != found.VersionText)
             {
@@ -124,10 +177,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _reminders.Stop();
         _videos.Stop();
         _feeds.Stop();
+        _mail.Stop();
+        _stocks.Stop();
+        _links.Stop();
         Palette = null;
         // Cancel every open dialog (removal is animated/async, so iterate over a snapshot).
         foreach (var dialog in _dialogs.Dialogs.ToList()) dialog.Cancel();
         _dialogs.Dialogs.Clear();
+        // Nor is what was just done (1.5.15): a song's or a note's name doesn't stay on the lock screen, and Undo couldn't work there.
+        foreach (var toast in _toasts.Toasts.ToList()) toast.Dismiss();
         if (CurrentView is ShellViewModel shell)
         {
             shell.PaletteRequested -= OpenPalette;
@@ -165,6 +223,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task FlushAsync()
     {
+        // The mini player saves your place before Satchel closes.
+        if (Mini.IsOpen) await Mini.CloseAsync();
+        MusicWindow.CloseForExit();
         if (Shell != null) await Shell.FlushAsync();
     }
 }

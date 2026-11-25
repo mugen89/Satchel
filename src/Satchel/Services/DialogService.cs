@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -73,9 +73,10 @@ public sealed class DialogService
         return result is true;
     }
 
-    public async Task<string?> PromptAsync(string title, string? message = null, string initial = "", string placeholder = "", string confirmText = "Save")
+    /// <summary>Asks for a line of text; null when cancelled. <paramref name="allowEmpty"/> lets an empty answer through (to clear something).</summary>
+    public async Task<string?> PromptAsync(string title, string? message = null, string initial = "", string placeholder = "", string confirmText = "Save", bool allowEmpty = false)
     {
-        var result = await ShowAsync(new ViewModels.Dialogs.PromptDialogViewModel(title, message, initial, placeholder, confirmText));
+        var result = await ShowAsync(new ViewModels.Dialogs.PromptDialogViewModel(title, message, initial, placeholder, confirmText, allowEmpty));
         return result as string;
     }
 }

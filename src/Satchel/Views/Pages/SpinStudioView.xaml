@@ -1,0 +1,219 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinStudioView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:poker="clr-namespace:Satchel.Services.Poker"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <!-- Spin & Go → Studio: make your own charts, save them, pin them to the Board. -->
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
+            <Setter Property="Margin" Value="0,12,0,4" />
+        </Style>
+        <Style x:Key="Pick" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="DisplayMemberPath" Value="Label" />
+            <Setter Property="SelectedValuePath" Value="Value" />
+            <Setter Property="MinHeight" Value="34" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="18" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== what and how ===== -->
+        <Border Style="{StaticResource GambleCard}" VerticalAlignment="Top">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="New chart" Command="{Binding NewCommand}" FontSize="12.5" VerticalAlignment="Center" />
+                    <TextBlock Text="Make a chart" Style="{StaticResource Subtitle}" FontSize="15" />
+                </DockPanel>
+                <TextBlock Text="Name" Style="{StaticResource Field}" />
+                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Named for what it shows" />
+
+                <TextBlock Text="Show" Style="{StaticResource Field}" />
+                <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding MetricChoices}" SelectedValue="{Binding Metric}" />
+                <TextBlock Text="Grouped by" Style="{StaticResource Field}" />
+                <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding DimensionChoices}" SelectedValue="{Binding GroupBy}" />
+                <StackPanel Visibility="{Binding IsHeat, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Rows of the grid" Style="{StaticResource Field}" />
+                    <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding SplitChoices}" SelectedValue="{Binding Split}" />
+                </StackPanel>
+
+                <TextBlock Text="Drawn as" Style="{StaticResource Field}" />
+                <ItemsControl ItemsSource="{Binding KindChoices}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" Margin="0,0,6,6" Padding="10,0"
+                                         Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                <RadioButton.IsChecked>
+                                    <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                        <Binding Path="Value" />
+                                        <Binding Path="DataContext.Kind" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                    </MultiBinding>
+                                </RadioButton.IsChecked>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="Colour" Style="{StaticResource Field}" />
+                <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:StudioColor}">
+                            <Button Width="28" Height="28" Margin="0,0,7,6" ToolTip="{Binding Name}" Cursor="Hand"
+                                    Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Grid>
+                                            <Ellipse Fill="{Binding Brush}" />
+                                            <Ellipse x:Name="ring" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Margin="-3" Opacity="0" />
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <DataTrigger Value="True">
+                                                <DataTrigger.Binding>
+                                                    <MultiBinding Converter="{StaticResource AllEqual}">
+                                                        <Binding Path="Slot" />
+                                                        <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                    </MultiBinding>
+                                                </DataTrigger.Binding>
+                                                <Setter TargetName="ring" Property="Opacity" Value="1" />
+                                            </DataTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ring" Property="Opacity" Value="0.5" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <CheckBox Content="Green and red by result" IsChecked="{Binding ToneBySign}" Margin="0,4,0,0" ToolTip="Instead of one colour: green above the line, red below" />
+
+                <TextBlock Text="Options" Style="{StaticResource Field}" />
+                <CheckBox Content="Values on the chart" IsChecked="{Binding Values}" Margin="0,2,0,0" />
+                <CheckBox Content="Grid lines" IsChecked="{Binding Grid}" Margin="0,6,0,0" />
+                <CheckBox Content="Rounded bars" IsChecked="{Binding Rounded}" Margin="0,6,0,0" />
+                <CheckBox Content="Biggest first (sort by value)" IsChecked="{Binding SortByValue}" Margin="0,6,0,0" />
+                <CheckBox Content="Running total (add each to the ones before)" IsChecked="{Binding Cumulative}" Margin="0,6,0,0" />
+                <CheckBox Content="Break-even or zero line" IsChecked="{Binding BreakEven}" Margin="0,6,0,0" />
+
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Smoothing" Style="{StaticResource Field}" />
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding Smooths}" SelectedValue="{Binding Smooth}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="At least" Style="{StaticResource Field}" ToolTip="Groups with fewer games are left out" />
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding MinGamesChoices}" SelectedValue="{Binding MinGames}" />
+                    </StackPanel>
+                </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="How many" Style="{StaticResource Field}" />
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding TopChoices}" SelectedValue="{Binding Top}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Height" Style="{StaticResource Field}" />
+                        <ComboBox Style="{StaticResource Pick}" ItemsSource="{Binding Heights}" SelectedValue="{Binding Height}" />
+                    </StackPanel>
+                </Grid>
+
+                <WrapPanel Margin="0,18,0,0">
+                    <Button Style="{StaticResource AccentButton}" Content="{Binding SaveText}" b:Ui.Icon="{x:Static core:Glyphs.Save}" Command="{Binding SaveCommand}" Margin="0,0,8,6" />
+                    <Button Content="Pin to the Board" b:Ui.Icon="{x:Static core:Glyphs.Pin}" Command="{Binding PinCommand}" CommandParameter="{Binding Editing}" Margin="0,0,8,6"
+                            ToolTip="Saves it and puts it on the Board as a tile" />
+                    <Button Style="{StaticResource GhostButton}" Content="Save as a new chart" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Command="{Binding SaveAsNewCommand}" Margin="0,0,8,6"
+                            Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}" Margin="0,0,8,6"
+                            Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== the chart, starters, saved charts ===== -->
+        <StackPanel Grid.Column="2">
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding PreviewTitle}" Style="{StaticResource Subtitle}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding Hint, Converter={StaticResource HasValueToVis}}" />
+                    <ContentControl Content="{Binding Preview}" Focusable="False" Margin="0,12,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Start from" Style="{StaticResource Subtitle}" FontSize="15" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Starters}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type poker:SpinChartSpec}">
+                                <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Name}" Margin="0,2,8,4" Padding="11,0" GroupName="studioStarters"
+                                             Command="{Binding DataContext.UseStarterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GambleCard}">
+                <StackPanel>
+                    <TextBlock Text="Your charts" Style="{StaticResource Subtitle}" FontSize="15" Margin="0,0,0,6" />
+                    <TextBlock Text="Charts you save are kept here; pin one to the Board to see it there with the rest." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Visibility="{Binding HasSaved, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <ItemsControl ItemsSource="{Binding Saved}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type poker:SpinChartSpec}">
+                                <Grid x:Name="row" Background="Transparent">
+                                    <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open it to change it"
+                                            Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Palette}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="2,0,10,0"
+                                                       Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-4,0">
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Pin}" ToolTip="Pin to the Board"
+                                                Command="{Binding DataContext.PinCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" ToolTip="Delete"
+                                                Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,204 @@
+<UserControl x:Class="Satchel.Views.Pages.MoneyOverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:svc="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <!-- the month, and moving between months -->
+            <c:HeaderBar Margin="0,4,0,4" MinTitleWidth="240">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronLeft}" Command="{Binding PrevMonthCommand}" ToolTip="The month before (←)" />
+                    <TextBlock Text="{Binding MonthTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
+                    <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronRight}" Command="{Binding NextMonthCommand}" ToolTip="The month after (→)"
+                            IsEnabled="{Binding CanGoNext}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource LinkButton}" Content="Back to this month" Command="{Binding ThisMonthCommand}" Margin="0,0,14,0" VerticalAlignment="Center"
+                            Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <Button Content="All entries" b:Ui.Icon="{x:Static core:Glyphs.List}" Command="{Binding OpenFlowCommand}" CommandParameter="all" />
+                </StackPanel>
+            </c:HeaderBar>
+            <TextBlock Text="{Binding WindowText}" Style="{StaticResource Caption}" Margin="2,0,0,10" Visibility="{Binding WindowText, Converter={StaticResource HasValueToVis}}" />
+
+            <!-- the four figures -->
+            <ItemsControl ItemsSource="{Binding Stats}" Focusable="False" Margin="0,6,0,6">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <c:AdaptiveWrapPanel MinItemWidth="150" Spacing="12" RowSpacing="0" MaxColumns="4" Balanced="True" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:MoneyStat}">
+                        <Button Style="{StaticResource CardButton}" Padding="16,12" HorizontalContentAlignment="Stretch" Margin="0,0,0,12"
+                                Command="{Binding DataContext.OpenStatCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Label}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" />
+                                <TextBlock Text="{Binding Value}" Style="{StaticResource MoneyFigure}" />
+                                <TextBlock x:Name="cap" Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Caption}" />
+                            </StackPanel>
+                        </Button>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsGood}" Value="True">
+                                <Setter TargetName="cap" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                <Setter TargetName="cap" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding PaceText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,-2,0,16" Visibility="{Binding HasEntries, Converter={StaticResource BoolToVis}}" />
+
+            <!-- an empty ledger -->
+            <Border Style="{StaticResource MoneyCard}" Padding="28,26" Visibility="{Binding HasEntries, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" b:Motion.Enter="True">
+                <StackPanel HorizontalAlignment="Center" MaxWidth="560">
+                    <Border Style="{StaticResource EmptyIcon}" HorizontalAlignment="Center">
+                        <TextBlock Text="{x:Static core:Glyphs.Card}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="Start your ledger" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Write down what you spend and earn — it takes a few seconds, and it learns as you go: a shop's usual category, what a coffee costs. Then this page shows where the money goes, month by month." />
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button Style="{StaticResource AccentButton}" Content="Money out" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding Owner.AddEntryCommand}" Margin="0,0,8,8" />
+                        <Button Content="A basket of things" b:Ui.Icon="{x:Static core:Glyphs.Cart}" Command="{Binding Owner.BasketCommand}" Margin="0,0,8,8" />
+                        <Button Content="Import a CSV" b:Ui.Icon="{x:Static core:Glyphs.Import}" Command="{Binding Owner.Setup.ImportCommand}" Margin="0,0,0,8"
+                                ToolTip="From the Finance Tracker, a bank or a spreadsheet: Date and Amount columns at least" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0">
+                        <Run Text="Tip: give each account what it holds today, so balances and net worth start right — " />
+                        <Hyperlink Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Accounts" Foreground="{DynamicResource AccentTextBrush}">Accounts</Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="2*" MinWidth="280" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding HasEntries, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="The last six months" Style="{StaticResource Subtitle}" />
+                            <TextBlock Text="Click a month to look at it." Style="{StaticResource Caption}" Margin="0,2,0,6" />
+                            <c:FlowChart Buckets="{Binding Trend}" Currency="{Binding Owner.Currency}" Highlight="{Binding WindowStart}" PickCommand="{Binding PickBucketCommand}" Height="200" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding HasCategories, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Reports" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Reports" />
+                                <TextBlock Text="Where it went" Style="{StaticResource Subtitle}" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding TopCategories}" ItemTemplate="{StaticResource CategoryBarTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All entries" Command="{Binding OpenFlowCommand}" CommandParameter="all" />
+                                <TextBlock Text="Latest" Style="{StaticResource Subtitle}" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource EntryRowTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding HasBudgets, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All budgets" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Budgets" />
+                                <TextBlock Text="Budgets" Style="{StaticResource Subtitle}" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding BudgetLines}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type svc:BudgetLine}">
+                                        <Button Style="{StaticResource RowButton}" Padding="8,2" Margin="-8,0" HorizontalContentAlignment="Stretch"
+                                                Command="{Binding DataContext.OpenBudgetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BudgetLineTemplate}" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MoneyCard}" Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Bills" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Bills" />
+                                <TextBlock Text="Coming up" Style="{StaticResource Subtitle}" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Due}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type svc:DueItem}">
+                                        <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch"
+                                                Command="{Binding DataContext.OpenDueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" Width="22" VerticalAlignment="Center"
+                                                           Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" Margin="0,0,8,0" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock x:Name="day" Text="{Binding DayText}" Style="{StaticResource Caption}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                                <Setter TargetName="day" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Nothing due in the next 30 days." Style="{StaticResource Muted}" Visibility="{Binding HasDue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MoneyCard}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Accounts" Command="{Binding Owner.SelectSectionCommand}" CommandParameter="Accounts" />
+                                <TextBlock Text="Balances" Style="{StaticResource Subtitle}" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding AccountTiles}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:AccountTile}">
+                                        <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Show its entries"
+                                                Command="{Binding DataContext.Owner.OpenAccountCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <DockPanel>
+                                                <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource MoneyBadge}" Margin="0,0,12,0" />
+                                                <TextBlock x:Name="balance" DockPanel.Dock="Right" Text="{Binding BalanceText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding TypeText}" Style="{StaticResource Caption}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsNegative}" Value="True">
+                                                <Setter TargetName="balance" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource LinkButton}" Content="Add an account" Command="{Binding Owner.Accounts.AddAccountCommand}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

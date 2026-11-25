@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -97,7 +97,12 @@ public sealed partial class BoardViewModel
                     d.Note = note;
                     d.Title = note?.DisplayTitle ?? "Note not found";
                     d.Items.Clear();
-                    if (note?.IsItemList == true) foreach (var i in note.Items) d.Items.Add(i);
+                    if (note?.IsItemList == true)
+                    {
+                        foreach (var i in note.Items) d.Items.Add(i);
+                        ChecklistTree.UpdateProgress(d.Items);
+                        ChecklistTree.UpdateFolding(d.Items); // folded in the note: folded on the board too
+                    }
                     d.Subtitle = note == null ? "It was deleted or is private" : note.IsItemList ? $"{note.CheckedCount} of {note.ItemCount} done" : note.UpdatedText;
                     s.Live = d;
                     break;
@@ -315,10 +320,26 @@ public sealed partial class BoardViewModel
         var data = Stickies.Select(s => s.Live).OfType<LiveNoteData>().FirstOrDefault(d => d.Items.Contains(item));
         if (data?.Note is not { } note) return;
         item.IsChecked = !item.IsChecked;
+        ChecklistTree.Cascade(data.Items, item); // sub-items follow, parents follow their sub-items
+        ChecklistTree.UpdateProgress(data.Items);
         note.Content = Note.SerializeItems(data.Items);
         note.Touch();
         await _store.UpdateAsync(note);
         data.Subtitle = $"{note.CheckedCount} of {note.ItemCount} done";
+    }
+
+    /// <summary>Folds or unfolds a checklist card's sub-items (saved in the note, so it's the same there).</summary>
+    [RelayCommand]
+    private async Task ToggleLiveFold(ChecklistItem? item)
+    {
+        if (item == null || !item.HasChildren) return;
+        var data = Stickies.Select(s => s.Live).OfType<LiveNoteData>().FirstOrDefault(d => d.Items.Contains(item));
+        if (data?.Note is not { } note) return;
+        item.IsCollapsed = !item.IsCollapsed;
+        ChecklistTree.UpdateFolding(data.Items);
+        note.Content = Note.SerializeItems(data.Items);
+        note.Touch();
+        await _store.UpdateAsync(note);
     }
 
     [RelayCommand]

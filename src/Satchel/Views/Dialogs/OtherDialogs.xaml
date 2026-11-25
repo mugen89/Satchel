@@ -164,4 +164,120 @@
             </StackPanel>
         </StackPanel>
     </DataTemplate>
+    <!-- ===== A bookmark card's own look (1.4.9) ===== -->
+    <DataTemplate DataType="{x:Type dvm:BookmarkCardDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBlock Text="The card" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="{Binding Domain}" Style="{StaticResource Caption}" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveCommand}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560" Margin="0,0,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="Title" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" />
+
+                    <TextBlock Text="Style" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding Styles}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource ChipRadio}" Content="{Binding Label}" Margin="0,0,6,6" Padding="11,0"
+                                             Command="{Binding DataContext.SetStyleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.Style" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Text="Full: picture, title, description. Compact: one line. Tile: a big icon — like a speed dial. Picture: the picture with the title on it." />
+
+                    <TextBlock Text="Accent colour" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource IconButtonSmall}" Width="32" Height="32" Margin="0,0,4,4" ToolTip="{Binding Name}"
+                                        Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                                    <Grid>
+                                        <Ellipse x:Name="ring" Width="26" Height="26" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                        <Ellipse Width="18" Height="18" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                                    </Grid>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                <Binding Path="Key" />
+                                                <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter TargetName="ring" Property="Opacity" Value="1" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Slate = no accent." Style="{StaticResource Caption}" />
+
+                    <TextBlock Text="Badge instead of the site's icon (optional)" Style="{StaticResource FieldLabel}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="None" Command="{Binding ClearBadgeCommand}" Margin="8,0,0,0" />
+                        <TextBox Text="{Binding Badge, UpdateSourceTrigger=PropertyChanged}" MaxLength="4" MinHeight="34" b:Ui.Placeholder="a symbol or up to 4 letters" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Badges}" Focusable="False" Margin="0,6,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource IconButtonSmall}" Width="32" Height="32" Margin="0,0,4,4" Content="{Binding}" FontFamily="Segoe UI Symbol" FontSize="14"
+                                        Command="{Binding DataContext.SetBadgeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Picture" Style="{StaticResource FieldLabel}" />
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="120" Height="68" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource SegmentBrush}" Margin="0,0,12,0">
+                            <Image Source="{Binding Image, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}" />
+                        </Border>
+                        <StackPanel>
+                            <TextBlock Text="{Binding PictureText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Content="Pick a picture…" b:Ui.Icon="{x:Static core:Glyphs.Picture}" Command="{Binding PickPictureCommand}" Margin="0,0,6,6" />
+                                <Button Content="The site's" Command="{Binding SitePictureCommand}" Margin="0,0,6,6" ToolTip="Fetched again from the page" />
+                                <Button Content="None" Command="{Binding NoPictureCommand}" Margin="0,0,6,6" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <CheckBox Content="Hide the description" IsChecked="{Binding HideDescription}" Margin="0,12,0,0" />
+                    <CheckBox Content="Show my notes on the card" IsChecked="{Binding ShowNotes}" Margin="0,8,0,0" />
+
+                    <TextBlock Text="Group" Style="{StaticResource FieldLabel}" />
+                    <ComboBox IsEditable="True" Text="{Binding Folder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding Groups}" MinHeight="32" />
+                    <TextBlock Text="Type a new name for a new group; empty = not in a group." Style="{StaticResource Caption}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
 </ResourceDictionary>

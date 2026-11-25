@@ -1,0 +1,76 @@
+<Window x:Class="Satchel.Views.MusicPlayerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Satchel.Controls"
+        xmlns:core="clr-namespace:Satchel.Core"
+        Title="{Binding WindowTitle}" Width="400" Height="200" MinWidth="310"
+        WindowStartupLocation="Manual" ShowActivated="False" ShowInTaskbar="False" Topmost="True" ResizeMode="CanResize"
+        Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="13.5"
+        UseLayoutRounding="True" Icon="/Assets/satchel.ico">
+    <!-- 1.5.15: the music player out of the top bar (its DataContext is the MusicWindowService). Volume, seek bar and buttons are always in sight; what's up next and the settings fold out. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="32" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="1"
+                      UseAeroCaptionButtons="False" NonClientFrameEdges="None" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style x:Key="BarToggle" TargetType="ToggleButton" BasedOn="{StaticResource ToolToggle}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar: drag to move, double-click to put the player back into Satchel. -->
+        <Border x:Name="Bar" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="12,0,4,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <ToggleButton x:Name="QueueToggle" Style="{StaticResource BarToggle}" Content="&#xE90B;" IsChecked="{Binding ShowQueue, Mode=OneWay}" Command="{Binding ToggleQueueCommand}"
+                                  ToolTip="Up next (Q)" Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <ToggleButton x:Name="OptionsToggle" Style="{StaticResource BarToggle}" Content="{x:Static core:Glyphs.Sliders}" IsChecked="{Binding ShowOptions, Mode=OneWay}" Command="{Binding ToggleOptionsCommand}"
+                                  ToolTip="Settings: speed, sleep timer, on top (O)" Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    <ToggleButton Style="{StaticResource BarToggle}" Content="{x:Static core:Glyphs.Pin}" IsChecked="{Binding OnTop, Mode=OneWay}" Command="{Binding ToggleOnTopCommand}"
+                                  ToolTip="Stay on top of other windows" />
+                    <Button x:Name="BarLookButton" Style="{StaticResource BarButton}" FontSize="14" Content="&#xE8F9;" Command="{Binding SetLookCommand}" CommandParameter="bar" ToolTip="A slim bar: only the main buttons and the volume (V changes the look)" />
+                    <Button x:Name="PocketLookButton" Style="{StaticResource BarButton}" FontSize="14" Content="&#xE7F5;" Command="{Binding SetLookCommand}" CommandParameter="pocket" ToolTip="A pocket player with a click wheel (V changes the look)" />
+                    <Button Style="{StaticResource BarButton}" Content="{x:Static core:Glyphs.Music}" Command="{Binding OpenMusicCommand}" ToolTip="Open Music in Satchel" />
+                    <Button x:Name="AttachButton" Style="{StaticResource BarButton}" Content="&#xEE47;" Command="{Binding AttachCommand}" ToolTip="Back into Satchel's top bar — the music goes on (double-click the title)" />
+                </StackPanel>
+                <TextBlock Text="{Binding BarText}" Style="{StaticResource Caption}" VerticalAlignment="Center" ToolTip="{Binding BarText}" />
+            </DockPanel>
+        </Border>
+
+        <c:MusicNow x:Name="PlayerPart" Grid.Row="1" Margin="14,12,14,12" DataContext="{Binding Player}" IsLocked="{Binding DataContext.IsLocked, RelativeSource={RelativeSource AncestorType=Window}}" />
+
+        <!-- Settings -->
+        <Border x:Name="OptionsPart" Grid.Row="2" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="14,10,14,12" Background="{DynamicResource SidebarBrush}"
+                Visibility="{Binding IsOptionsOpen, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <c:MusicOptions DataContext="{Binding Player}" />
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Left" Text="On top" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="78" />
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OnTop}" HorizontalAlignment="Left" Margin="-12,0,0,0" ToolTip="Stay above other windows" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Up next -->
+        <Border x:Name="QueuePart" Grid.Row="3" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="8,8,8,4"
+                Visibility="{Binding IsQueueOpen, Converter={StaticResource BoolToVis}}">
+            <c:MusicUpNext DataContext="{Binding Player}" />
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,81 @@
+<UserControl x:Class="Satchel.Views.Pages.SpinOpponentsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core">
+    <!-- Spin & Go → Opponents: everyone you met; open one for the details. -->
+    <StackPanel>
+        <Border Style="{StaticResource GambleCard}" Padding="24,20" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="No opponents yet. Tournament summaries (TS… files) list every player of a game with their country and place; hand histories (HH… files) add how they play." />
+        </Border>
+        <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,16" />
+
+            <!-- an opponent opened -->
+            <Border Style="{StaticResource GambleCard}" BorderThickness="1.5" BorderBrush="{DynamicResource AccentBrush}"
+                    Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}}">
+                <StackPanel DataContext="{Binding Selected}">
+                    <DockPanel Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" ToolTip="Close" VerticalAlignment="Top"
+                                Command="{Binding DataContext.CloseDetailCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Head to head" b:Ui.Icon="{x:Static core:Glyphs.Contact}" VerticalAlignment="Top" Margin="0,0,8,0"
+                                ToolTip="Everything between the two of you"
+                                Command="{Binding DataContext.HeadToHeadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <Border DockPanel.Dock="Left" MinWidth="40" Height="40" CornerRadius="20" Margin="0,0,12,0" Padding="8,0"
+                                Background="{DynamicResource AccentSubtleBrush}">
+                            <TextBlock Text="{Binding Code}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource Title}" FontSize="19" />
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,0,0,14" />
+                    <StackPanel Visibility="{Binding HasHands, Converter={StaticResource BoolToVis}}" Margin="0,0,0,14">
+                        <TextBlock Text="How they play (from the hand histories)" Style="{StaticResource Subtitle}" FontSize="14" Margin="0,0,0,8" />
+                        <ContentPresenter Content="{Binding HandTiles}" ContentTemplate="{StaticResource StatTiles}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding HasShown, Converter={StaticResource BoolToVis}}">
+                            <Run Text="Hands they showed: " FontWeight="SemiBold" /><Run Text="{Binding Shown, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                    <ContentPresenter Content="{Binding Games}" ContentTemplate="{StaticResource StatTablePlain}" />
+                </StackPanel>
+            </Border>
+
+            <!-- everyone -->
+            <WrapPanel Margin="0,0,0,12">
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="280" MinHeight="34" Margin="0,0,14,6"
+                         b:Ui.Placeholder="Find a player or a country" />
+                <Border Style="{StaticResource SegmentHost}" Margin="0,0,0,6" VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding MinChoices}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                             Command="{Binding DataContext.SetMinCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.MinGames" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </WrapPanel>
+            <ContentPresenter Content="{Binding Table}" />
+            <c:AdaptiveWrapPanel MinItemWidth="420" MaxColumns="2" Spacing="18" RowSpacing="0">
+                <ContentPresenter Content="{Binding Toughest}" />
+                <ContentPresenter Content="{Binding Easiest}" />
+            </c:AdaptiveWrapPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

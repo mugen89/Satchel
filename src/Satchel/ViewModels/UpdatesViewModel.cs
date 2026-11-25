@@ -75,10 +75,29 @@ public sealed partial class UpdatesViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(LastCheckedText));
         OnPropertyChanged(nameof(OnlineOff));
+        // 1.5.9: a check made since this page was opened (each start checks now) may have found a version — or the list changed
+        if (IsBusy) return;
+        if (!ReferenceEquals(_feedSource, _updates.Releases)) RebuildFeed();
+        if (_updates.AvailableUpdate is { } found && found != Available)
+        {
+            Available = found;
+            StatusIsError = false;
+            Status = $"{AppInfo.Name} {found.VersionText} is available.";
+        }
     }
+
+    /// <summary>The dashboard's "Update to …" (1.5.9): straight to installing — the usual question comes first.</summary>
+    public async Task InstallOfferedAsync()
+    {
+        Refresh();
+        if (CanInstall) await Install();
+    }
+
+    private IReadOnlyList<ReleaseInfo>? _feedSource;
 
     private void RebuildFeed()
     {
+        _feedSource = _updates.Releases;
         Feed.Clear();
         foreach (var r in _updates.Releases)
             Feed.Add(new ReleaseItem(r, r.Version == UpdateService.CurrentVersion, r.Version > UpdateService.CurrentVersion));

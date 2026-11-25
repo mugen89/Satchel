@@ -32,6 +32,7 @@
     <conv:IndentConverter x:Key="Indent" />
     <conv:ArrayConverter x:Key="ToArray" />
     <conv:AllEqualConverter x:Key="AllEqual" />
+    <conv:LevelDotBrushConverter x:Key="LevelDot" />
     <conv:SameObjectConverter x:Key="SameObject" />
     <conv:BoolToGridLengthConverter x:Key="BoolToGridLength" />
     <conv:RatingStarConverter x:Key="RatingStar" />

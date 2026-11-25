@@ -1,0 +1,74 @@
+<UserControl x:Class="Satchel.Views.Pages.StocksWatchlistView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core">
+    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="200">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Watchlist" Style="{StaticResource Title}" FontSize="22" />
+                <TextBlock Text="What you follow: today's move, the last month, and where it sits in its year." Style="{StaticResource Caption}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=150}" Width="180" MinHeight="32" Margin="0,0,8,0"
+                         b:Ui.Placeholder="Filter" />
+                <Border Style="{StaticResource SegmentHost}" Margin="0,0,8,0">
+                    <ItemsControl ItemsSource="{Binding Sorts}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" Padding="10,0"
+                                             Command="{Binding DataContext.SetSortCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                            <Binding Path="Value" />
+                                            <Binding Path="DataContext.Sort" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                <Button Style="{StaticResource AccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCommand}" ToolTip="Add a stock or a fund (Ctrl+N)" />
+            </StackPanel>
+        </c:HeaderBar>
+
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <StackPanel>
+                    <Border Style="{StaticResource StocksCard}" Padding="18,8">
+                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource StockRowTemplate}" Focusable="False"
+                                      b:DnD.IsReorderable="{Binding CanReorder}" b:DnD.Mode="Vertical" b:DnD.Group="stockWatchlist" b:DnD.ReorderCommand="{Binding ReorderCommand}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <c:AnimatedStackPanel Entrance="False" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="Drag rows into your own order (with “Your order” and no filter). A bell sets a price alert; an alert speaks once, then switches itself off."
+                               Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,-6,0,20" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Style="{StaticResource StocksCard}" Padding="28,26" HorizontalAlignment="Center" VerticalAlignment="Top" MaxWidth="600" Margin="0,30,0,0"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                <StackPanel>
+                    <Border Style="{StaticResource EmptyIcon}" HorizontalAlignment="Center">
+                        <TextBlock Text="{x:Static core:Glyphs.View}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="Follow before you buy" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Add the companies and funds you're curious about. Watch how they move for a while and read their news — it's the cheapest way to learn." />
+                    <Button Style="{StaticResource AccentButton}" Content="Add the first one" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCommand}" HorizontalAlignment="Center" Margin="0,16,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

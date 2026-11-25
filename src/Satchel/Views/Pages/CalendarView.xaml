@@ -88,11 +88,38 @@
                     <Setter TargetName="bar" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="text" Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                <DataTrigger Binding="{Binding IsStruck}" Value="True">
                     <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough" />
                     <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding IsHistory}" Value="True">
+                    <Setter TargetName="chip" Property="Opacity" Value="0.85" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
             </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <ContextMenu x:Key="LayerMenu" x:Shared="False">
+            <MenuItem Header="Show only this" Icon="{x:Static core:Glyphs.View}"
+                      Command="{Binding PlacementTarget.Tag.SoloLayerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Show all" Icon="{x:Static core:Glyphs.SelectAll}"
+                      Command="{Binding PlacementTarget.Tag.ShowAllLayersCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Hide all" Icon="{x:Static core:Glyphs.Hide}"
+                      Command="{Binding PlacementTarget.Tag.HideAllLayersCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+        </ContextMenu>
+
+        <!-- A layer from another tab: its colour, its icon, its name -->
+        <DataTemplate x:Key="LayerRow" DataType="{x:Type vm:LayerFilter}">
+            <CheckBox Style="{StaticResource ColorCheck}" IsChecked="{Binding IsVisible}" Margin="0,5" ToolTip="{Binding Description}"
+                      BorderBrush="{Binding ColorKey, Converter={StaticResource PaletteBrush}}"
+                      Command="{Binding DataContext.ToggleLayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                      Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource LayerMenu}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource TextFaintBrush}"
+                               VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </CheckBox>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -103,7 +130,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===== Side panel ===== -->
-        <Border Style="{StaticResource SidePanel}" Width="270">
+        <c:SidePane Key="Calendar" PaneWidth="270">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Calendar" Style="{StaticResource PageTitle}" Margin="10,4,0,16" />
                 <Button DockPanel.Dock="Top" Style="{StaticResource AccentButton}" Content="New event" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewEventCommand}"
@@ -131,6 +158,18 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,2,4">
+                                <Button Style="{StaticResource LinkButton}" Content="All" FontSize="11.5" Command="{Binding ShowAllLayersCommand}" ToolTip="Show every layer from your tabs" />
+                                <TextBlock Text="  ·  " Style="{StaticResource Caption}" />
+                                <Button Style="{StaticResource LinkButton}" Content="None" FontSize="11.5" Command="{Binding HideAllLayersCommand}" ToolTip="Only your own events" />
+                            </StackPanel>
+                            <TextBlock Text="From your tabs" Style="{StaticResource SectionLabel}" ToolTip="Dates from the other tabs. Right-click one to show only it." />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Layers}" ItemTemplate="{StaticResource LayerRow}" Focusable="False" Margin="10,0,6,0" />
+                        <TextBlock Text="What you did" Style="{StaticResource SectionLabel}" ToolTip="Your history on the calendar: turn on what you'd like to see"
+                                   Visibility="{Binding HistoryLayers.Count, Converter={StaticResource HasValueToVis}}" />
+                        <ItemsControl ItemsSource="{Binding HistoryLayers}" ItemTemplate="{StaticResource LayerRow}" Focusable="False" Margin="10,0,6,0" />
                         <TextBlock Text="Coming up" Style="{StaticResource SectionLabel}" Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVis}}" />
                         <ItemsControl ItemsSource="{Binding Upcoming}" Focusable="False">
                             <ItemsControl.ItemTemplate>
@@ -153,7 +192,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Border>
+        </c:SidePane>
 
         <!-- ===== Main ===== -->
         <Grid Grid.Column="1" Margin="24,0,24,20">
@@ -394,7 +433,7 @@
                                                             <DataTrigger Binding="{Binding IsShort}" Value="True">
                                                                 <Setter TargetName="range" Property="Visibility" Value="Collapsed" />
                                                             </DataTrigger>
-                                                            <DataTrigger Binding="{Binding Kind}" Value="Task">
+                                                            <DataTrigger Binding="{Binding IsResizable}" Value="False">
                                                                 <Setter TargetName="resize" Property="Visibility" Value="Collapsed" />
                                                             </DataTrigger>
                                                         </DataTemplate.Triggers>
@@ -448,7 +487,8 @@
                                                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                                     <DockPanel>
                                                         <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Background="{Binding ColorKey, Converter={StaticResource PaletteBrush}}" Margin="0,0,14,0" />
-                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding RangeText}" Width="130" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding RangeText}" Width="150" Margin="0,0,12,0" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding RangeText}" />
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" />
                                                         <StackPanel VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
