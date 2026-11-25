@@ -12,7 +12,7 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **The database stays open while Satchel is unlocked.** Satchel used to open and close its file for every single read
   and save: about fifty times for the Dashboard, nearly a hundred for a start. At times a computer's virus protection
   looks through the whole file at every closing (almost two seconds for 25 MB), and everything had to wait for that. Now
-  the file is closed once, when Satchel locks, when the computer goes to sleep or when you quit, and nothing waits for it.
+  the file is closed once, in the background: when Satchel locks, when the computer goes to sleep or when you quit.
 - Reading and saving are quicker at other times too: a small read takes a tenth of the time, a small save less than half.
 - **On a flash drive**, a USB disk or a network folder the file is closed three seconds after its last use. A drive is
   also written to far less: every read used to make two small files and delete them again.

@@ -6,6 +6,102 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-11-25, evening — version 1.5.18 (the database stays open)
+
+### Asked
+
+After the explanation of the slow closing (see *Later the same day* below): "OK. go ahead and build it".
+
+### Result
+
+- **One connection, kept.** Satchel opens the database once and keeps it open while it's unlocked. It's closed when Satchel
+  locks, when the computer goes to sleep and when you quit; on a disk that can be pulled out and in a network folder three
+  seconds after its last use. The closing runs in the background. (Something asked for in just that moment waits until
+  it's done — unlocking right after locking, while closing is slow.)
+- **Every save is in `satchel.db` itself before it counts as done**, as before: the file beside it (`-wal`) is empty
+  between two pieces of work, so a copy of the main file alone is whole.
+- **After an error** (or when the file isn't there any more) the connection is thrown away and the next piece of work opens
+  a new one. An unfinished transaction is undone.
+- **Backups** use the open file, and the new file is closed with the database free again. One that fails leaves no half
+  file behind (it used to, and it counted as one of the newest). Restoring and compacting close the database first, all the
+  way.
+- **The first start** makes a copy first (`…-before-upgrade.db`), unless there's a backup from the last hour; in-app updates
+  make one anyway. Nothing in the database changes (its version number goes to 3, to know that the copy was made).
+- **Settings → Data & backup** says how long the last closing took, and that something on the computer is slow if it took
+  over 0.1 s.
+
+Different from what was described before: the closing "after a minute without use" hardly ever happens on an ordinary disk,
+because the reminders look into the database every half minute. It stays open until Satchel locks. (On a flash drive it's
+the three seconds.)
+
+| one database (made up) | 1.5.17 | 1.5.18 |
+|---|---|---|
+| opened from the start to the first page | 95–99 times | once |
+| opened for the Dashboard / Today | 52 / 63 times | not at all |
+| a small read, usually | 2.9–3.9 ms | 0.3–0.4 ms |
+| a small save, usually | 7.3 ms | 3.1 ms |
+| a small read, slow state (1.2 MB) | 87–91 ms | 0.2–0.3 ms |
+| a small save, slow state (1.2 MB) | 186–187 ms | 2.3–2.8 ms |
+| the Dashboard's 52 questions, usually (25 MB) | 451 ms, 283 ms again | 44 ms, 184 ms again |
+| the Dashboard, slow state (1.3 MB) | 10.6 s | — |
+
+The slow state was on by itself while the new suite ran the first two times (18:13–18:19), so everything was checked in both
+states. A Python script was quick at that very moment, the test build wasn't: it isn't always all programs at once. What
+starts it is still not known.
+
+### Built
+
+- `Data/DataStore.File.cs` (the store's other half): `Work`, `Open`, `IntoMainFile` (checkpoint after every change), `Drop`
+  and `Close` in the background, the idle timer, `LetGoAsync`, `RunAloneAsync`, `Close(wait)`, `LastClosing`.
+- `Core/DriveKind` — whether a folder's disk can go: Windows' kind of drive, and how the disk is connected (a USB disk
+  calls itself fixed).
+- `AppDbContext(SqliteConnection)` and `OpenToKeep`: EF's functions are put on the connection once. Doing it for every
+  context is slower, and fails while a reader is still open ("unable to delete/modify user-function due to active
+  statements").
+- The first reading on a new connection has a busy time of its own: the provider would wait 150 ms when the last connection
+  is just being closed.
+- `DatabaseInitializer.Initialize(store)`, `BackupService` (`PutBackAsync`), `SessionService.LockAsync`, `App` (sleep, quit).
+
+### Checked
+
+On the hidden desktop, throwaway data, made-up names.
+
+- **`--debug-v1518-test`**, light and forest: all passed, no binding errors. Opened once; every kind of save found in a copy
+  of the main file alone; closed after a while, when locked, when asked; errors, unfinished transactions, a reader left
+  half-way, the connection closed by a piece of work; a drive gone and back; backups (also three during sixty saves),
+  putting one back, compacting; a closing that takes 1.5 s; Settings; speed.
+- **Data from 1.5.17** (`--debug-v1518-before` / `-upgrade`): a copy is made, or not when there's a fresh backup; nothing
+  in the database changes.
+- **Ended in the middle of saving, 300 times** (the process killed at a random moment; the file kept open, and closed all
+  the time): every save that had been reported as done was there (15,307 of them), the database was whole every time, and when
+  nothing was left beside the main file the main file alone was whole too. Ended while a save was on its way into the main
+  file, the two belong together until the next start — as in every version before.
+- **The open file going bad** (its handle closed under SQLite, as when a drive is pulled out and put back): an error at
+  once, nothing hangs, what was reported is what's there, the next action works.
+- **Eight threads at once**, with errors on purpose, while the file is closed and opened all the time: 8,000 pieces of
+  work, nothing lost, nothing left open.
+- **The older suites**, on a frozen copy: 27 runs, all passed but one check of 1.5.15's in the dark theme (after unlocking,
+  a picture within 0.9 seconds). The crash test was running beside it; by itself that part passed three times out of three,
+  and then the whole suite once more. Privacy, modules, key bindings, the lock cycle and the dashboard have no verdict of
+  their own; they log what they did before. Several suites took half the time they used to (1.5.12's 22 s instead of 68).
+- **The package**: `release\Satchel-1.5.18-win-x64.zip` (83,198,087 bytes, sha256 dbd606b7…434ce), made from the commit; 8
+  files, no data, no recovery key. It starts from a fresh folder (22 s, nothing in its log) and on made-up data from 1.5.17: a
+  copy in Backups, version 3, whole, nothing left beside the database.
+
+### Not checked
+
+- A real flash drive pulled out, a computer going to sleep and waking up, the other computer.
+- Your own database. The first start makes a copy of it.
+
+### Open items
+
+1. **The code**: committed on your computer (branch `satchel-1.5.18`); pushing it to GitHub wasn't answered. `main` and the
+   code on GitHub are still 1.3.0.
+2. Is it quicker on your computer? Settings → Data & backup shows how long closing the file took.
+3. From 1.5.17: how the import of `Cheat sheets/Claude Code.md` went, and which tab is next.
+
+---
+
 ## 2026-11-25 — version 1.5.17 (Cheat sheets: quick, importing, a Claude Code sheet to try it with)
 
 ### Asked

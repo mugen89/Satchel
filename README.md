@@ -63,7 +63,7 @@ Satchel\
 * **The database stays open while Satchel is unlocked** (1.5.18) and is closed when it locks, when the computer goes to
   sleep and when you quit. On a disk that can be pulled out (a flash drive, a USB disk, a card) and in a network folder
   it's closed three seconds after its last use. Every save is in `satchel.db` itself before it counts as done. *Settings →
-  Data & backup* says how long the last closing took: virus protection can make it slow, but nothing waits for it.
+  Data & backup* says how long the last closing took: virus protection can make it slow, but it happens in the background.
 * Close Satchel before unplugging the drive.
 
 ## Features
