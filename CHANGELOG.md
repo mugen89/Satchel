@@ -24,6 +24,32 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - The dashboard's GitHub widget lists every account's repositories and releases.
   - The projects you follow are read with the shown account's token, or with another account's if it has none.
   - Your account from 1.5.19 moves into the list by itself, with its token, pins, notes and what was fetched.
+- **Invoicing** — a new tab, under Keep, for making your own invoices. Start with **your details** (name, ЕИК and VAT
+  number, address, МОЛ, IBAN and bank, a logo), then add clients and invoices.
+  - **Clients** keep their own details, language, currency and days to pay. **From your contacts…** fills one in from
+    Contacts.
+  - **Invoices, proformas, credit and debit notes.** The next number is filled in for you: 10 digits, with invoices and
+    notes on one row and proformas on their own ("PF" in front). You can change the prefix, the digits and the first
+    number. A number that's already taken stops the invoice from going out, and missing numbers are pointed out.
+  - A proforma becomes an invoice in one click. A credit or debit note names the invoice it corrects.
+  - **Lines**: quantity, unit, price, discount and VAT per line. The sums and the VAT for each rate add up as you type.
+    A line at 0 % asks why there's no VAT (чл. 113, ал. 9 от ЗДДС, reverse charge and others) and prints the reason.
+  - **The amount in words** in Bulgarian (Словом), English or both. Euro, leva, dollars and pounds are written by name,
+    other currencies by their code; the cents in words or as 50/100.
+  - **The page** sits beside the editor and shows the invoice as it will print, as you type. Pick a look (**Classic**,
+    the usual Bulgarian layout, **Modern** or **Minimal**), a colour, the font and A4 or US Letter. Choose Bulgarian,
+    English or both languages, and Original, Copy or no mark. The logo, the amount in words, the signatures and the
+    bank details can each be left off.
+  - **Issue** keeps the PDF in the File vault, in "Issued invoices". A change after that is noticed: keep it again and
+    the vault adds a version.
+  - **Paid** (with Undo). Overdue invoices stand out. **Cancel it** stamps the page "Cancelled" and keeps that copy too.
+  - **Print** opens Windows' printer dialog. **PDF** saves a copy wherever you like.
+  - The side panel filters by status, client and issuer. Search (and Ctrl+K) finds invoices by number, client, lines
+    and notes. A private client hides their invoices too.
+  - A wrong ЕИК or ЕГН check digit, or a mistyped IBAN, gets a hint. More than one issuer is fine: your company and
+    yourself, say.
+  - Ctrl+N starts a new invoice and Esc goes back to the list. In a narrow window, a switch at the top shows the
+    editor or the page.
 
 ### Fixed
 

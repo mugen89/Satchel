@@ -1,0 +1,213 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- ===== Invoicing (2.0.0): an issuer (you) or a client ===== -->
+    <DataTemplate DataType="{x:Type dvm:InvoicePartyDialogViewModel}">
+        <DockPanel MaxHeight="660">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Content="From your contacts…" b:Ui.Icon="{x:Static core:Glyphs.Contact}" Command="{Binding FromContactCommand}" VerticalAlignment="Top"
+                        Visibility="{Binding CanPickContact, Converter={StaticResource BoolToVis}}" ToolTip="Copy a contact's name, email, phone and address" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Text="{Binding Intro}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="92" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,-14,0" Padding="0,0,14,0" Focusable="False">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- who they are -->
+                    <StackPanel>
+                        <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" FontSize="15" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="A company or a person" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Company ID (ЕИК / ЕГН)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding CompanyId, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Optional" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="VAT number (ИН по ДДС)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding VatId, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="BG… — if registered" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding CompanyIdHint}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding CompanyIdHint, Converter={StaticResource HasValueToVis}}" />
+                        <TextBlock Text="{Binding VatIdHint}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding VatIdHint, Converter={StaticResource HasValueToVis}}" />
+                        <TextBlock Text="Address" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="56" b:Ui.Placeholder="Street, town, postcode, country" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Responsible person (МОЛ)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Person, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Optional" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Phone" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Email" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+
+                        <!-- the logo, for issuers -->
+                        <StackPanel Visibility="{Binding IsIssuer, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Logo" Style="{StaticResource FieldLabel}" />
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="96" Height="52" CornerRadius="{DynamicResource RadiusSmall}" Margin="0,0,12,0" Background="White"
+                                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="4">
+                                    <Grid>
+                                        <TextBlock Text="No logo" FontSize="11" Foreground="#8A939E" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Visibility="{Binding HasLogo, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                        <Image Source="{Binding Logo, Converter={StaticResource BytesToImage}}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Grid>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource LinkButton}" Content="Choose…" Command="{Binding ChooseLogoCommand}" Margin="0,0,12,0" />
+                                        <Button Style="{StaticResource LinkButton}" Content="Remove" Command="{Binding RemoveLogoCommand}" Visibility="{Binding HasLogo, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                    <TextBlock Text="Shown at the top of your invoices (it can be turned off per invoice)." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- how they're invoiced -->
+                    <StackPanel Grid.Column="2">
+                        <StackPanel Visibility="{Binding IsIssuer, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="IBAN" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Iban, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontFamily="{StaticResource MonoFont}" b:Ui.Placeholder="Where you're paid" />
+                            <TextBlock Text="{Binding IbanHint}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding IbanHint, Converter={StaticResource HasValueToVis}}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.8*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="BIC" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding Bic, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontFamily="{StaticResource MonoFont}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Bank" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding Bank, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <TextBlock Text="Language of the invoice" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="Like the issuer" Padding="10,0" IsChecked="{Binding IsIssuerDefault, Mode=OneWay}"
+                                             Command="{Binding SetLanguageCommand}" CommandParameter="" Visibility="{Binding IsClient, Converter={StaticResource BoolToVis}}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Български" Padding="10,0" IsChecked="{Binding IsBulgarian, Mode=OneWay}" Command="{Binding SetLanguageCommand}" CommandParameter="bg" />
+                                <RadioButton Style="{StaticResource Segment}" Content="English" Padding="10,0" IsChecked="{Binding IsEnglish, Mode=OneWay}" Command="{Binding SetLanguageCommand}" CommandParameter="en" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Both" Padding="10,0" IsChecked="{Binding IsBoth, Mode=OneWay}" Command="{Binding SetLanguageCommand}" CommandParameter="both"
+                                             ToolTip="Bulgarian with the English underneath" />
+                            </StackPanel>
+                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Currency" Style="{StaticResource FieldLabel}" />
+                                <ComboBox IsEditable="True" Text="{Binding Currency, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{x:Static dvm:InvoicePartyDialogViewModel.CurrencyList}" MinHeight="34"
+                                          b:Ui.Placeholder="{Binding IsClient, Converter={StaticResource BoolToString}, ConverterParameter='Like the issuer|EUR'}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Days to pay" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding PaymentDaysText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="e.g. 14" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- numbering and VAT, for issuers -->
+                        <StackPanel Visibility="{Binding IsIssuer, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Numbers" Style="{StaticResource FieldLabel}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel ToolTip="Before the number (none in Bulgaria: 10 digits)">
+                                    <TextBlock Text="Prefix" Style="{StaticResource Caption}" FontSize="11.5" Margin="2,0,0,2" />
+                                    <TextBox Text="{Binding NumberPrefix, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="None" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" ToolTip="How many digits (zeros in front)">
+                                    <TextBlock Text="Digits" Style="{StaticResource Caption}" FontSize="11.5" Margin="2,0,0,2" />
+                                    <TextBox Text="{Binding NumberDigitsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4" ToolTip="The first number, if you've made invoices elsewhere before">
+                                    <TextBlock Text="Starts at" Style="{StaticResource Caption}" FontSize="11.5" Margin="2,0,0,2" />
+                                    <TextBox Text="{Binding NumberStartText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="6" ToolTip="Proformas are numbered on their own, with this in front">
+                                    <TextBlock Text="Proformas" Style="{StaticResource Caption}" FontSize="11.5" Margin="2,0,0,2" />
+                                    <TextBox Text="{Binding ProformaPrefix, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="None" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding NumberExample}" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.6*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="VAT %" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox IsEditable="True" Text="{Binding VatText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34">
+                                        <ComboBoxItem Content="20" />
+                                        <ComboBoxItem Content="9" />
+                                        <ComboBoxItem Content="0" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Place of issue" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding Place, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Town" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="Why no VAT (on lines at 0 %)" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding VatNote, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{x:Static dvm:InvoicePartyDialogViewModel.VatNotes}" MinHeight="34"
+                                      b:Ui.Placeholder="Optional — the law it's based on" />
+                        </StackPanel>
+
+                        <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="56" b:Ui.Placeholder="Only for you" />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

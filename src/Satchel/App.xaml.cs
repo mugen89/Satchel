@@ -101,6 +101,8 @@ public partial class App : Application
         // 1.5.19: holidays, for the calendars and the Today page
         services.AddSingleton<HolidayService>();
         services.AddSingleton<CalendarMoves>();
+        // 2.0.0: Invoicing (issuers, clients, invoices; their PDFs go to the File vault)
+        services.AddSingleton<InvoiceService>();
         services.AddSingleton<LinkService>();
         services.AddSingleton<WorldService>();
         services.AddSingleton<HealthService>();

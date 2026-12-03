@@ -133,6 +133,9 @@ public sealed class AppDbContext : DbContext
     public DbSet<SoftwareList> SoftwareLists => Set<SoftwareList>();
     // 1.5.12: Software's own categories
     public DbSet<SoftwareCategory> SoftwareCategories => Set<SoftwareCategory>();
+    // 2.0.0: Invoicing — issuers and clients, and the invoices you make
+    public DbSet<InvoiceParty> InvoiceParties => Set<InvoiceParty>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -494,6 +497,10 @@ public sealed class AppDbContext : DbContext
         Filter<SoftwarePlace>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<SoftwareList>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<SoftwareCategory>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: Invoicing. A private client or issuer hides its invoices (a deleted one leaves them: their ids go to 0).
+        Filter<InvoiceParty>(x => (HiddenTabs & TabBits.Invoices) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<Invoice>(x => (HiddenTabs & TabBits.Invoices) == 0 && (ShowPrivate || (!x.IsPrivate
+            && (x.ClientId == 0 || InvoiceParties.Any(p => p.Id == x.ClientId)) && (x.IssuerId == 0 || InvoiceParties.Any(p => p.Id == x.IssuerId)))));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

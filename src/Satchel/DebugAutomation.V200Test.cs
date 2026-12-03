@@ -25,7 +25,8 @@ namespace Satchel;
 /// Version 2.0.0 checks, a part per feature: <c>--debug-v200-test &lt;dir&gt;</c> (<c>--debug-v200-only Move,Accounts,Page,Widget,Look</c>).
 /// Several GitHub accounts: 1.5.19's one account moved into the list; two accounts, each read with its own token from a made-up
 /// GitHub; one or all of them shown; pins, notes, checks, news, hourly limits and disconnecting, each per account; the
-/// dashboard's widget. Made-up names; nothing goes online and no link opens.
+/// dashboard's widget. Invoicing (DebugAutomation.V200Invoices.cs): Words, Ids, Sums, Invoices, InvoiceLook. Made-up names;
+/// nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
 {
@@ -57,6 +58,12 @@ internal static partial class DebugAutomation
                          ("Page", () => Page200Async(vm, log)),
                          ("Widget", () => Widget200Async(vm, log)),
                          ("Look", () => Look200Async(window, vm, dir, log)),
+                         // Invoicing
+                         ("Words", () => { Words200(log); return Task.CompletedTask; }),
+                         ("Ids", () => { Ids200(log); return Task.CompletedTask; }),
+                         ("Sums", () => { Sums200(log); return Task.CompletedTask; }),
+                         ("Invoices", () => Invoices200Async(window, vm, dir, log)),
+                         ("InvoiceLook", () => InvoiceLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

@@ -415,6 +415,8 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private int _cvLastId;
     /// <summary>CV builder on a narrow window: "edit" or "preview".</summary>
     [ObservableProperty] private string _cvPane = "edit";
+    /// <summary>2.0.0 Invoicing on a narrow window: "edit" or "preview".</summary>
+    [ObservableProperty] private string _invoicesPane = "edit";
     /// <summary>1.5.2: what the dashboard's Upcoming bills covers — the next "week" (7 days) or "month".</summary>
     [ObservableProperty] private string _dashboardBillsPeriod = "week";
     /// <summary>1.5.3: the part of the GitHub tab shown last — your own repositories ("mine") or the projects you follow ("following").</summary>

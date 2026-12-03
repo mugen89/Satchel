@@ -241,4 +241,6 @@ public static class Glyphs
     public const string Package = "\uE7B8";
     /// <summary>An app's window (1.5.10): a program in Software.</summary>
     public const string AppIcon = "\uECAA";
+    /// <summary>A page with lines of text (2.0.0): the Invoicing tab.</summary>
+    public const string Invoice = "\uF000";
 }

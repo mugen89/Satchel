@@ -17,8 +17,28 @@ public static class HtmlPdf
     /// <summary>Paper sizes in inches (what the engine expects).</summary>
     public static (double Width, double Height) Paper(string paper) => paper == "Letter" ? (8.5, 11) : (8.27, 11.69);
 
-    public static async Task<bool> SaveAsync(string html, string path, string paper = "A4", IReadOnlyDictionary<string, (byte[] Data, string Mime)>? assets = null,
-        bool landscape = false)
+    public static Task<bool> SaveAsync(string html, string path, string paper = "A4", IReadOnlyDictionary<string, (byte[] Data, string Mime)>? assets = null,
+        bool landscape = false) =>
+        PrintAsync(html, paper, assets, landscape, false, async (core, settings) =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            return await core.PrintToPdfAsync(path, settings);
+        });
+
+    /// <summary>The PDF in memory (2.0.0: an invoice kept in the File vault): nothing touches the disk. Null when it couldn't be made.</summary>
+    public static Task<byte[]?> BytesAsync(string html, string paper = "A4", IReadOnlyDictionary<string, (byte[] Data, string Mime)>? assets = null,
+        bool landscape = false) =>
+        PrintAsync<byte[]?>(html, paper, assets, landscape, null, async (core, settings) =>
+        {
+            using var stream = await core.PrintToPdfStreamAsync(settings);
+            if (stream == null) return null;
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy);
+            return copy.Length > 0 ? copy.ToArray() : null;
+        });
+
+    private static async Task<T> PrintAsync<T>(string html, string paper, IReadOnlyDictionary<string, (byte[] Data, string Mime)>? assets, bool landscape,
+        T failed, Func<CoreWebView2, CoreWebView2PrintSettings, Task<T>> print)
     {
         var window = Application.Current?.MainWindow ?? throw new InvalidOperationException("No window to print from.");
         var env = await WebViewEnv.GetAsync();
@@ -49,7 +69,7 @@ public static class HtmlPdf
             var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             core.NavigationCompleted += (_, e) => loaded.TrySetResult(e.IsSuccess);
             core.Navigate(Origin + "/index.html");
-            if (await Task.WhenAny(loaded.Task, Task.Delay(15000)) != loaded.Task || !loaded.Task.Result) return false;
+            if (await Task.WhenAny(loaded.Task, Task.Delay(15000)) != loaded.Task || !loaded.Task.Result) return failed;
             // Pictures and fonts settle before printing.
             await core.ExecuteScriptAsync("document.fonts && document.fonts.ready");
             await Task.Delay(250);
@@ -62,8 +82,7 @@ public static class HtmlPdf
             settings.ShouldPrintHeaderAndFooter = false;
             settings.ScaleFactor = 1;
             settings.Orientation = landscape ? CoreWebView2PrintOrientation.Landscape : CoreWebView2PrintOrientation.Portrait;
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            return await core.PrintToPdfAsync(path, settings);
+            return await print(core, settings);
         }
         finally
         {

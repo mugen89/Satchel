@@ -191,6 +191,12 @@ public static class Shortcuts
             new("Enter", "Save, in the entry boxes"),
             new("Esc", "Clear the Entries filters, close a detail panel"),
         ]),
+        new("Invoicing", Glyphs.Invoice,
+        [
+            new("Ctrl+N", "A new invoice: the next number, today's date and your details already in"),
+            new("Ctrl+F", "Search the invoices (in the list)"),
+            new("Esc", "Back to the list from the invoice that's open"),
+        ]),
         new("Mini player", Glyphs.Video,
         [
             new("Space or K", "Play / pause"),

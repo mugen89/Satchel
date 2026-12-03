@@ -262,6 +262,23 @@ public sealed class SearchService
             list.Add(new SearchResult("CV", string.IsNullOrWhiteSpace(r.Name) ? "Untitled CV" : r.Name, content.Person.Headline, Glyphs.ContactInfo, "CV", r.Id,
                 $"{r.Name} {content.Person.FullName} {content.Person.Headline} {string.Join(' ', content.Sections.SelectMany(s => s.Entries).Select(e => e.Title + " " + e.Org))}"));
         }
+        // 2.0.0: Invoicing — invoices by number, client, lines and notes; clients and issuers by name and ids.
+        foreach (var i in db.Invoices.Select(i => new { i.Id, i.Kind, i.Number, i.ClientName, i.IssuedOn, i.Currency, i.TotalText, i.ContentJson }).ToList())
+        {
+            var content = InvoiceContent.Parse(i.ContentJson);
+            var kind = InvoiceKinds.Title(i.Kind);
+            var total = Amounts.ReadOptional(i.TotalText) is { } t ? " · " + Amounts.Exact(i.Kind == InvoiceKind.CreditNote ? -t : t, i.Currency) : "";
+            list.Add(new SearchResult(kind, string.IsNullOrWhiteSpace(i.Number) ? kind + " (no number)" : $"{kind} {i.Number.Trim()}",
+                $"{(string.IsNullOrWhiteSpace(i.ClientName) ? "No client" : i.ClientName)} · {Format.Date(i.IssuedOn)}{total}", Glyphs.Invoice, "Invoices", i.Id,
+                $"{i.Number} {i.ClientName} {string.Join(' ', content.Lines.Select(l => l.Description))} {Snip(content.Notes, 300)}"));
+        }
+        foreach (var p in db.InvoiceParties.Select(p => new { p.Id, p.Role, p.Name, p.CompanyId, p.VatId, p.Person, p.Email, p.Color }).ToList())
+        {
+            bool issuer = p.Role == InvoicePartyRole.Issuer;
+            list.Add(new SearchResult(issuer ? "Issuer" : "Client", string.IsNullOrWhiteSpace(p.Name) ? "Unnamed" : p.Name,
+                string.Join(" · ", new[] { p.CompanyId, p.Person }.Where(s => !string.IsNullOrWhiteSpace(s))), issuer ? Glyphs.Work : Glyphs.Contact, "Invoices",
+                (issuer ? "issuer:" : "client:") + p.Id, $"{p.Name} {p.CompanyId} {p.VatId} {p.Person} {p.Email}", p.Color));
+        }
         foreach (var p in db.PortfolioItems.Select(p => new { p.Id, p.Title, p.Subtitle, p.Client, p.Category, p.Skills, p.Description, p.Color }).ToList())
             list.Add(new SearchResult("Work", string.IsNullOrWhiteSpace(p.Title) ? "Untitled work" : p.Title, string.Join(" · ", new[] { p.Category, p.Client }.Where(s => !string.IsNullOrWhiteSpace(s))),
                 Glyphs.Work, "Portfolio", p.Id, $"{p.Title} {p.Subtitle} {p.Client} {p.Category} {p.Skills} {Snip(p.Description, 400)}", p.Color));
