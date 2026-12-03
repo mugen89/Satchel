@@ -82,7 +82,7 @@ internal static partial class DebugAutomation
             if (Arg("--debug-v1513-lock") is { } lock1513 && vm.CurrentView is LockViewModel lock1513Vm)
             {
                 // it ends by opening Satchel again on a new profile (this one closes); else it's over here
-                if (!await V1513LockAsync(window, vm, lock1513Vm, lock1513)) window.Close();
+                if (!await V1513LockAsync(window, vm, lock1513Vm, lock1513)) App.Quit();
                 return;
             }
 
@@ -376,7 +376,8 @@ internal static partial class DebugAutomation
             File.WriteAllText(Path.Combine(Core.AppPaths.DataDirectory, "debug-error.txt"), ex.ToString());
         }
 
-        if (Has("--debug-exit")) window.Close();
+        // (a real quit, even if a test left Satchel kept in the tray)
+        if (Has("--debug-exit")) App.Quit();
     }
 
     // ----- dashboard: customize-mode smoothness, profiles, resizing, drag placement -----

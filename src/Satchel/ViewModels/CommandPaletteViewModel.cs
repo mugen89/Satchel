@@ -261,6 +261,11 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Go("Insights", Glyphs.Pulse, "charts stats statistics activity"),
             Go("Settings", Glyphs.Settings, "preferences options"),
             new() { Title = "Lock now", Glyph = Glyphs.Lock, Kind = "Security", Keywords = "lock sign out", Run = () => _session.LockAsync() },
+            // 2.0.0: quick capture (its keys work in any app), and quitting even with Satchel kept in the tray
+            new() { Title = "Quick capture", Glyph = Glyphs.Lightning, Kind = "Tool", Keywords = "quick note task capture jot inbox idea hotkey any app",
+                    Subtitle = _keys.Text(KeyBindingService.CaptureAction) ?? "", Run = () => { ((CaptureService)App.Services.GetService(typeof(CaptureService))!).Open(); return Task.CompletedTask; } },
+            new() { Title = "Quit Satchel", Glyph = Glyphs.Power, Kind = "App", Keywords = "quit exit close shut down tray",
+                    Run = () => { App.Quit(); return Task.CompletedTask; } },
             new() { Title = "Refresh every tab", Subtitle = "F5", Glyph = Glyphs.Refresh, Kind = "Tool", Keywords = "reload refresh check mail videos feeds sync update",
                     Run = () => _shell.RefreshAllAsync() },
             new() { Title = "Back up now", Glyph = Glyphs.Save, Kind = "Data", Keywords = "backup save copy",

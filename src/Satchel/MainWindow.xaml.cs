@@ -50,6 +50,14 @@ public partial class MainWindow : Window
             DataChanges.Input(Vm.Shell?.CurrentPage);
         };
         Closing += OnClosing;
+        // 2.0.0: back from the tray — the tabs' windows come back too, and the toasts by the clock go
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is not true || !WindowPlaces.MainHidden) return;
+            WindowPlaces.MainHidden = false;
+            App.Services.GetRequiredService<TabWindowService>().ShowHidden();
+            App.Services.GetRequiredService<ToastService>().DismissIn(WindowPlaces.Corner);
+        };
         Loaded += (_, _) =>
         {
             var music = App.Services.GetRequiredService<MusicService>();
@@ -326,6 +334,12 @@ public partial class MainWindow : Window
     {
         if (_closeConfirmed) return;
         e.Cancel = true;
+        // 2.0.0: Keep Satchel in the tray — closing the window hides it, and Satchel keeps running (Quit Satchel closes it)
+        if (!App.Quitting && Settings.KeepInTray && App.Services.GetRequiredService<TrayService>().IconShown)
+        {
+            await HideToTrayAsync();
+            return;
+        }
         try
         {
             await Vm.FlushAsync();
@@ -338,6 +352,31 @@ public partial class MainWindow : Window
         _closeConfirmed = true;
         // Close again outside of this Closing event (re-entrant Close() isn't allowed).
         _ = Dispatcher.BeginInvoke(new Action(Close));
+    }
+
+    private bool _hiding;
+
+    /// <summary>2.0.0: the window goes to the tray, with the tabs in their own windows; Satchel keeps running (reminders, timers, music, checks).</summary>
+    private async Task HideToTrayAsync()
+    {
+        if (_hiding || !IsVisible) return;
+        _hiding = true;
+        try
+        {
+            try { await Vm.SaveForTrayAsync(); }
+            catch { /* hiding must not be blocked by a failed save */ }
+            if (App.Quitting) return;
+            if (_immersive) Immersive.Set(false);
+            SavePlacement();
+            App.Services.GetRequiredService<TabWindowService>().HideAll();
+            WindowPlaces.MainHidden = true;
+            Hide();
+            await Vm.OnHiddenAsync();
+        }
+        finally
+        {
+            _hiding = false;
+        }
     }
 
     /// <summary>The size and place from last time (it's kept on screen once the window exists, see <see cref="WindowFit"/>).</summary>

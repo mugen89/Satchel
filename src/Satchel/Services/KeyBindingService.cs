@@ -18,12 +18,16 @@ public sealed class KeyBindingService
     /// <summary>1.5.9: fold or unfold the open tab's own side panel (its filters, folders or list).</summary>
     public const string SidePaneAction = "sidepane";
     public static readonly KeyChord SidePaneDefault = new(ModifierKeys.Control, Key.Q);
+    /// <summary>2.0.0: quick capture — these keys work in any app while Satchel runs (<see cref="TrayService"/>).</summary>
+    public const string CaptureAction = "capture";
+    public static readonly KeyChord CaptureDefault = new(ModifierKeys.Control | ModifierKeys.Alt, Key.Space);
 
     /// <summary>Actions that have keys until you change them ("" stored = no keys at all).</summary>
     private static readonly Dictionary<string, KeyChord> Defaults = new(StringComparer.Ordinal)
     {
         [PrivacyAction] = PrivacyDefault,
         [SidePaneAction] = SidePaneDefault,
+        [CaptureAction] = CaptureDefault,
     };
 
     private readonly SettingsService _settings;
@@ -35,6 +39,7 @@ public sealed class KeyBindingService
         // The cheat sheet and Settings → Keyboard shortcuts show the keys you picked.
         Shortcuts.PrivacyKeys = () => Text(PrivacyAction);
         Shortcuts.SidePaneKeys = () => Text(SidePaneAction);
+        Shortcuts.CaptureKeys = () => Text(CaptureAction);
         Shortcuts.CustomPages = () => Bindings()
             .Where(b => PageOf(b.Action) != null)
             .OrderBy(b => b.Chord.ToString(), StringComparer.Ordinal)
@@ -90,6 +95,9 @@ public sealed class KeyBindingService
                 return new(false, c.Modifiers.HasFlag(ModifierKeys.Control) || c.Modifiers.HasFlag(ModifierKeys.Alt)
                     ? $"{KeyChord.KeyName(c.Key)} can't be used — try a letter, a digit or F2–F12."
                     : "Add Ctrl or Alt — plain keys are for typing (F2–F12 work on their own).", null);
+            // 2.0.0: quick capture's keys work in every app — they mustn't take an app's own (Ctrl+N, Alt+F…)
+            if (action == CaptureAction && !WorksEverywhere(c))
+                return new(false, "These keys work in every app: use two of Ctrl, Alt and Shift with a key (like Ctrl+Alt+Space), or Ctrl or Alt with F2–F12.", null);
             if (TakenBy(c) is { } what) return new(false, $"{c} is already taken: {what}.", null);
         }
         if (chord == Get(action)) return new(true, null, null);
@@ -114,7 +122,14 @@ public sealed class KeyBindingService
         return new(true, notes.Count > 0 ? string.Join(" ", notes) : null, movedFrom);
     }
 
-    /// <summary>Back to the defaults: no keys of your own for tabs, Ctrl+Shift+H for private items, Ctrl+Q for side panels.</summary>
+    /// <summary>Keys that can work in every app without taking one's own: two of Ctrl, Alt and Shift, or Ctrl or Alt with an F key.</summary>
+    public static bool WorksEverywhere(KeyChord c)
+    {
+        int mods = (c.Modifiers.HasFlag(ModifierKeys.Control) ? 1 : 0) + (c.Modifiers.HasFlag(ModifierKeys.Alt) ? 1 : 0) + (c.Modifiers.HasFlag(ModifierKeys.Shift) ? 1 : 0);
+        return mods >= 2 || (mods == 1 && !c.Modifiers.HasFlag(ModifierKeys.Shift) && c.Key is >= Key.F2 and <= Key.F24);
+    }
+
+    /// <summary>Back to the defaults: no keys of your own for tabs, Ctrl+Shift+H for private items, Ctrl+Q for side panels, Ctrl+Alt+Space for quick capture.</summary>
     public void ResetAll()
     {
         Stored.Clear();
@@ -132,6 +147,7 @@ public sealed class KeyBindingService
     {
         PrivacyAction => "showing private items",
         SidePaneAction => "folding the side panel",
+        CaptureAction => "quick capture",
         _ => PageOf(action) ?? action
     };
 

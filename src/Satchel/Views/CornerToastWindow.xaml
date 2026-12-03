@@ -1,0 +1,24 @@
+<Window x:Class="Satchel.Views.CornerToastWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Satchel.Controls"
+        Title="Satchel" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight" ShowInTaskbar="False" ShowActivated="False" Topmost="True" WindowStartupLocation="Manual"
+        Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UiFont}" FontSize="14" UseLayoutRounding="True">
+    <!-- 2.0.0: toasts by the tray's clock while Satchel is in the tray (its windows hidden). Its DataContext is the toasts shown here. -->
+    <!-- (an empty, see-through edge around the toasts: room for their shadows; clicks go through it) -->
+    <Grid Background="Transparent">
+    <ItemsControl x:Name="List" ItemsSource="{Binding}" Margin="30,10,18,18" Focusable="False" MinWidth="300">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <c:AnimatedStackPanel Entrance="False" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <c:ToastView />
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    </Grid>
+</Window>

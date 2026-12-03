@@ -265,6 +265,28 @@ public sealed partial class ShellViewModel
         }
     }
 
+    /// <summary>
+    /// 2.0.0: something was saved from outside the tabs (quick capture) into these tables: the pages that read them catch up —
+    /// on screen now (in place if they can, else a fresh one where you were; not while you're typing in their window), kept
+    /// for later as they're shown again. With or without tabs in their own windows.
+    /// </summary>
+    public void OutsideChange(params string[] tables)
+    {
+        if (_disposed) return;
+        var shown = ShownPages().ToList();
+        foreach (var (key, page) in _pages)
+        {
+            if (key == SettingsItem.Key) continue;
+            var reads = DataChanges.ReadsOf(page);
+            var hit = tables.Where(reads.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (hit.Count == 0) continue;
+            var into = shown.Any(s => ReferenceEquals(s.Page, page)) ? _stale : _behind;
+            if (into.TryGetValue(page, out var before)) before.UnionWith(hit);
+            else into[page] = hit;
+        }
+        ReloadStale();
+    }
+
     private static bool IsTypingIn(Window window) =>
         Keyboard.FocusedElement is DependencyObject focus and (TextBoxBase or PasswordBox or Controls.SheetGrid) && ReferenceEquals(Window.GetWindow(focus), window);
 

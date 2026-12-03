@@ -274,6 +274,7 @@ public static class DataFolders
         start.ArgumentList.Add("--wait-for");
         start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Process.Start(start);
+        App.Quitting = true;
         System.Windows.Application.Current?.Shutdown();
     }
 }

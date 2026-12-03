@@ -402,11 +402,19 @@
                                 <TextBlock Text="On the calendar, the Today page and the date pickers. Add them in Calendar → Holidays." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
+                        <!-- 2.0.0: Satchel in the tray -->
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox x:Name="TraySwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.KeepInTray}" />
+                            <StackPanel>
+                                <TextBlock Text="Keep Satchel in the tray" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{Binding TrayText}" Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.ReminderSound}" />
                             <StackPanel>
                                 <TextBlock Text="Reminder sound" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="Reminders appear while Satchel is open and unlocked." Style="{StaticResource RowDesc}" />
+                                <TextBlock Text="Reminders appear while Satchel runs — in the tray too. While it's locked a reminder says when it's due, not what it is, until you unlock." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
                         <!-- 2.0.0: quiet hours — reminders and news wait in the bell -->
@@ -466,6 +474,8 @@
                                 <ContentControl Content="{Binding PrivacyKey}" ContentTemplate="{StaticResource KeyRowTemplate}" Focusable="False" />
                                 <!-- 1.5.9 -->
                                 <ContentControl Content="{Binding SidePaneKey}" ContentTemplate="{StaticResource KeyRowTemplate}" Focusable="False" />
+                                <!-- 2.0.0: these work in every app -->
+                                <ContentControl x:Name="CaptureKeyRow" Content="{Binding CaptureKey}" ContentTemplate="{StaticResource KeyRowTemplate}" Focusable="False" />
                             </StackPanel>
                         </Border>
                         <Grid>
@@ -732,7 +742,10 @@
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.LockOnMinimize}" />
-                            <TextBlock Text="Lock when minimized" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Lock when minimized" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Or closed to the tray (with Keep Satchel in the tray on)." Style="{StaticResource RowDesc}" />
+                            </StackPanel>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

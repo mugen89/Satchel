@@ -30,8 +30,9 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     private readonly KeyBindingService _keys;
 
     public SettingsViewModel(INavigator nav, SettingsService settings, ThemeService theme, SessionService session, DialogService dialogs,
-        ToastService toasts, BackupService backups, DataStore store, PrivacyService privacy, KeyBindingService keys, UpdateService updates)
+        ToastService toasts, BackupService backups, DataStore store, PrivacyService privacy, KeyBindingService keys, UpdateService updates, TrayService tray)
     {
+        _tray = tray;
         Updates = new UpdatesViewModel(updates, settings, dialogs, backups);
         _keys = keys;
         _privacy = privacy;
@@ -54,7 +55,30 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         BuildKeyRows();
         _keys.Changed += RefreshKeyRows;
         _settings.Changed += OnSidebarSettingChanged;
+        _tray.Changed += OnTrayChanged;
     }
+
+    private readonly TrayService _tray;
+
+    /// <summary>2.0.0: the quick-capture keys work in any app — or another app has them.</summary>
+    private void OnTrayChanged()
+    {
+        if (_tray.KeysProblem is { } problem)
+        {
+            CaptureKey.Message = problem;
+            CaptureKey.IsError = true;
+        }
+        else if (CaptureKey.IsError && !CaptureKey.IsRecording)
+        {
+            CaptureKey.Message = null;
+            CaptureKey.IsError = false;
+        }
+        OnPropertyChanged(nameof(TrayText));
+    }
+
+    /// <summary>Settings → General: what keeping Satchel in the tray does (and the keys of quick capture, kept on one line).</summary>
+    public string TrayText => "Closing the window leaves Satchel running by the clock: reminders, timers, music and the checks go on, and a click on its icon opens it again. "
+        + (_keys.Text(KeyBindingService.CaptureAction) is { } k ? $"{k.Replace("+", "\u2060+\u2060")} opens quick capture from any app (Key bindings) — with or without the tray." : "Quick capture opens from its icon's menu.");
 
     // ----- key bindings (your own keys for tabs and for private items) -----
 
@@ -65,6 +89,8 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     public KeyBindingRow PrivacyKey { get; private set; } = new(KeyBindingService.PrivacyAction, "Show or hide private items", Glyphs.Hide);
     /// <summary>1.5.9: fold or unfold a tab's side panel (Ctrl+Q unless you pick other keys).</summary>
     public KeyBindingRow SidePaneKey { get; private set; } = new(KeyBindingService.SidePaneAction, "Fold or unfold a tab's side panel", Glyphs.ClosePane);
+    /// <summary>2.0.0: quick capture, from any app (Ctrl+Alt+Space unless you pick other keys).</summary>
+    public KeyBindingRow CaptureKey { get; private set; } = new(KeyBindingService.CaptureAction, "Quick capture, from any app", Glyphs.Lightning);
 
     public string PrivacyKeyText => _keys.Text(KeyBindingService.PrivacyAction) is { } k
         ? $"Or press {k} anywhere in Satchel (change it under Key bindings)."
@@ -74,7 +100,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
 
     private List<KeyBindingRow> _tabRows = [];
 
-    private IEnumerable<KeyBindingRow> AllKeyRows => _tabRows.Prepend(SidePaneKey).Prepend(PrivacyKey);
+    private IEnumerable<KeyBindingRow> AllKeyRows => _tabRows.Prepend(CaptureKey).Prepend(SidePaneKey).Prepend(PrivacyKey);
 
     private void BuildKeyRows()
     {
@@ -86,6 +112,11 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
             Tooltip = "Ctrl+Q unless you pick other keys — the filters, folders or list at the left of a tab"
         };
         OnPropertyChanged(nameof(SidePaneKey));
+        CaptureKey = new KeyBindingRow(KeyBindingService.CaptureAction, "Quick capture, from any app", Glyphs.Lightning)
+        {
+            Tooltip = "Ctrl+Alt+Space unless you pick other keys — a note or a task from any app, while Satchel runs"
+        };
+        OnPropertyChanged(nameof(CaptureKey));
         var groups = new List<KeyBindingGroup>();
         _tabRows = [];
         if (_nav is ShellViewModel shell)
@@ -136,6 +167,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         }
         OnPropertyChanged(nameof(PrivacyKeyText));
         OnPropertyChanged(nameof(HasOwnKeys));
+        OnPropertyChanged(nameof(TrayText));
         RefreshShortcuts();
     }
 
@@ -171,6 +203,8 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         row.IsRecording = false;
         KeyBindingService.Recorder = null;
         RefreshKeyRows();
+        // 2.0.0: keys another app has can't open quick capture: that's said instead
+        if (ReferenceEquals(row, CaptureKey)) OnTrayChanged();
         if (result.MovedFrom != null && AllKeyRows.FirstOrDefault(r => r.Action == result.MovedFrom) is { } from)
         {
             from.Message = $"Its keys went to {row.Title}.";
@@ -206,6 +240,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         foreach (var r in AllKeyRows) r.Message = null;
         if (row.Action == KeyBindingService.PrivacyAction) row.Message = "No keys now — switch it in Settings → Privacy or from search (Ctrl+K).";
         if (row.Action == KeyBindingService.SidePaneAction) row.Message = "No keys now — the panel button at the left of the top bar still folds it.";
+        if (row.Action == KeyBindingService.CaptureAction) row.Message = "No keys now — quick capture still opens from search (Ctrl+K) and from the tray's icon.";
         row.IsError = false;
         RefreshKeyRows();
     }
@@ -214,7 +249,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
     private async Task ResetKeys()
     {
         CancelKeyRecording();
-        if (!await _dialogs.ConfirmAsync("Reset key bindings?", "The keys you gave tabs are removed, private items go back to Ctrl+Shift+H and side panels to Ctrl+Q.", "Reset")) return;
+        if (!await _dialogs.ConfirmAsync("Reset key bindings?", "The keys you gave tabs are removed, private items go back to Ctrl+Shift+H, side panels to Ctrl+Q and quick capture to Ctrl+Alt+Space.", "Reset")) return;
         _keys.ResetAll();
         foreach (var r in AllKeyRows) r.Message = null;
         RefreshKeyRows();
@@ -728,6 +763,7 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         _privacy.TabsChanged -= BuildPrivateTabs;
         _keys.Changed -= RefreshKeyRows;
         _settings.Changed -= OnSidebarSettingChanged;
+        _tray.Changed -= OnTrayChanged;
     }
 
     /// <summary>The sidebar's order, hidden tabs or sections changed: the Ctrl+numbers and groups in Key bindings follow.</summary>

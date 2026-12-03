@@ -409,4 +409,135 @@ public sealed class ReminderService
     private void Raise(ReminderInfo info, string? actionText = null, Func<Task>? action = null) =>
         _notifications.Notify(NotificationSort.Reminder, info.Message, (info.Title.StartsWith("💊") ? "" : "🔔 ") + info.Title,
             page: info.Page, parameter: info.Parameter, actionText: actionText, action: action != null ? () => _ = action() : null, durationMs: 15000);
+
+    // ----- 2.0.0: while Satchel is locked -----
+
+    private readonly DispatcherTimer _lockedTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private List<DateTime> _lockedDue = [];
+    private readonly HashSet<DateTime> _lockedSaid = [];
+    private DateTime _lockedSince, _lockedReadAt = DateTime.MinValue;
+    private bool _lockedChecking, _lockedReadFailed, _lockedTimerHooked;
+
+    /// <summary>"Unlock" on a reminder that came while Satchel was locked.</summary>
+    public event Action? UnlockRequested;
+
+    /// <summary>
+    /// 2.0.0: Satchel is locked (or not unlocked since it started). When a timed reminder falls due — an event, a task, a
+    /// medicine dose, a doctor visit — a toast says one is due and when, not what: only the times are read (what they're about
+    /// is encrypted, and private). After unlocking the reminder itself shows as always.
+    /// </summary>
+    public void StartLocked()
+    {
+        if (!_lockedTimerHooked)
+        {
+            _lockedTimerHooked = true;
+            _lockedTimer.Tick += async (_, _) => await CheckLockedAsync(DateTime.Now);
+        }
+        _lockedSince = DateTime.Now;
+        _lockedSaid.Clear();
+        _lockedDue = [];
+        _lockedReadAt = DateTime.MinValue;
+        _lockedReadFailed = false;
+        _lockedTimer.Start();
+    }
+
+    public void StopLocked()
+    {
+        _lockedTimer.Stop();
+        _lockedDue = [];
+        _lockedSaid.Clear();
+    }
+
+    /// <summary>The half-minute check while locked is on (tests turn it off and say themselves when "now" is).</summary>
+    internal bool LockedTimerOn
+    {
+        get => _lockedTimer.IsEnabled;
+        set => _lockedTimer.IsEnabled = value;
+    }
+
+    /// <summary>How many fell due now and were said (the times are read again every half hour). Tests give their own "now".</summary>
+    internal async Task<int> CheckLockedAsync(DateTime now)
+    {
+        if (_lockedChecking) return 0;
+        _lockedChecking = true;
+        try
+        {
+            if (now - _lockedReadAt > TimeSpan.FromMinutes(30))
+            {
+                _lockedReadAt = now;
+                try
+                {
+                    _lockedDue = await DueTimesAsync(now.AddHours(-1), now.AddHours(26));
+                    _lockedReadFailed = false;
+                }
+                catch (Exception ex)
+                {
+                    // the drive may be gone while Satchel is locked: noted once (and tried again in half an hour)
+                    if (!_lockedReadFailed) App.Log("Reminders while locked", ex);
+                    _lockedReadFailed = true;
+                }
+            }
+            var due = _lockedDue.Where(t => t <= now && t > _lockedSince && now - t < TimeSpan.FromMinutes(45) && !_lockedSaid.Contains(t)).ToList();
+            if (due.Count == 0) return 0;
+            _lockedSaid.UnionWith(due);
+            // quiet hours: nothing pops up (they show after unlocking, as always)
+            if (NotificationService.IsQuietAt(_settings.Current, now)) return 0;
+            var message = due.Count == 1
+                ? $"A reminder is due at {Format.Time(due[0])} — unlock Satchel to see it."
+                : $"{due.Count} reminders are due — unlock Satchel to see them.";
+            _toasts.ShowFor(null, message, ToastKind.Info, "Unlock", 15000, "🔔 Reminder", () => UnlockRequested?.Invoke());
+            if (_settings.Current.ReminderSound) System.Media.SystemSounds.Asterisk.Play();
+            WindowFlash.Flash();
+            return due.Count;
+        }
+        finally
+        {
+            _lockedChecking = false;
+        }
+    }
+
+    /// <summary>
+    /// 2.0.0: when the timed reminders between <paramref name="from"/> and <paramref name="to"/> fall due — events, tasks,
+    /// medicine doses and doctor visits. Times only (no titles), so it works while Satchel is locked.
+    /// </summary>
+    internal async Task<List<DateTime>> DueTimesAsync(DateTime from, DateTime to)
+    {
+        var (events, tasks, meds, doses, visits) = await _store.RunAsync(db => (
+            db.Events.Where(e => e.ReminderMinutes != null).Select(e => new
+            {
+                e.Start, e.End, e.IsAllDay, e.Recurrence, e.RecurrenceInterval, e.RecurrenceDays, e.RecurrenceUntil, e.RecurrenceCount, e.RecurrenceExceptions, e.ReminderMinutes
+            }).ToList(),
+            db.Tasks.Where(t => t.ReminderAt != null && t.ReminderAt >= from && t.ReminderAt <= to && t.State != TaskState.Done).Select(t => t.ReminderAt!.Value).ToList(),
+            db.Medications.Where(m => m.IsActive && m.Remind && !m.AsNeeded).Select(m => new { m.Id, m.Times, m.Days, m.StartDate, m.EndDate }).ToList(),
+            db.MedicationDoses.Where(d => d.ScheduledAt >= from.Date && d.ScheduledAt < to.Date.AddDays(1)).Select(d => new { d.MedicationId, d.ScheduledAt, d.TakenAt, d.Skipped }).ToList(),
+            db.HealthVisits.Where(v => !v.IsDone && v.RemindMinutes != null && v.Date >= from.AddDays(-1) && v.Date <= to.AddDays(3)).Select(v => new { v.Date, v.HasTime, v.RemindMinutes }).ToList()));
+        var times = new List<DateTime>();
+        foreach (var x in events)
+        {
+            var e = new CalendarEvent
+            {
+                Start = x.Start, End = x.End, IsAllDay = x.IsAllDay, Recurrence = x.Recurrence, RecurrenceInterval = x.RecurrenceInterval, RecurrenceDays = x.RecurrenceDays,
+                RecurrenceUntil = x.RecurrenceUntil, RecurrenceCount = x.RecurrenceCount, RecurrenceExceptions = x.RecurrenceExceptions
+            };
+            int lead = x.ReminderMinutes ?? 0;
+            foreach (var (start, _) in Recurrence.Occurrences(e, from, to.AddMinutes(Math.Max(0, lead))))
+            {
+                var trigger = start.AddMinutes(-lead);
+                if (trigger >= from && trigger <= to) times.Add(trigger);
+            }
+        }
+        times.AddRange(tasks);
+        var medications = meds.Select(m => new Medication { Id = m.Id, Times = m.Times, Days = m.Days, StartDate = m.StartDate, EndDate = m.EndDate, IsActive = true, Remind = true }).ToList();
+        var logs = doses.Select(d => new MedicationDose { MedicationId = d.MedicationId, ScheduledAt = d.ScheduledAt, TakenAt = d.TakenAt, Skipped = d.Skipped }).ToList();
+        for (var day = from.Date; day <= to.Date; day = day.AddDays(1))
+            times.AddRange(HealthService.Plan(medications, logs, day).Where(d => d.IsOpen && d.At >= from && d.At <= to).Select(d => d.At));
+        foreach (var v in visits)
+        {
+            var start = v.HasTime ? v.Date : v.Date.Date.AddHours(9);
+            var trigger = start.AddMinutes(-(v.RemindMinutes ?? 0));
+            if (trigger >= from && trigger <= to) times.Add(trigger);
+        }
+        times.Sort();
+        return times;
+    }
 }

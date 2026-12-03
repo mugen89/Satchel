@@ -15,6 +15,9 @@ public static class Shortcuts
     /// <summary>The keys picked for folding a tab's side panel (1.5.9; null = none). Set by the key-binding service.</summary>
     public static Func<string?>? SidePaneKeys { get; set; }
 
+    /// <summary>2.0.0: the keys picked for quick capture, which work in any app (null = none). Set by the key-binding service.</summary>
+    public static Func<string?>? CaptureKeys { get; set; }
+
     /// <summary>Your own tab shortcuts (Settings → Key bindings). Set by the key-binding service.</summary>
     public static Func<IReadOnlyList<ShortcutEntry>>? CustomPages { get; set; }
 
@@ -25,11 +28,13 @@ public static class Shortcuts
         {
             var privacy = PrivacyKeys?.Invoke();
             var sidePane = SidePaneKeys?.Invoke();
+            var capture = CaptureKeys?.Invoke();
             var groups = Fixed.Select(g => g.Title != "Everywhere" ? g : new ShortcutGroup(g.Title, g.Glyph,
                 g.Items.Select(i => i.Action switch
                 {
                     PrivacyActionText => new ShortcutEntry(privacy ?? "Not set", i.Action),
                     SidePaneActionText => new ShortcutEntry(sidePane ?? "Not set", i.Action),
+                    CaptureActionText => new ShortcutEntry(capture ?? "Not set", i.Action),
                     _ => i
                 }).ToList())).ToList();
             var mine = CustomPages?.Invoke() ?? [];
@@ -43,8 +48,10 @@ public static class Shortcuts
     private const string PrivacyActionText = "Show or hide private items (change it in Settings → Key bindings)";
     private const string SidePaneActionText = "Fold or unfold the tab's own side panel — its filters, folders or list (the panel button at the left of the top bar too; change the keys in Settings → Key bindings)";
 
+    private const string CaptureActionText = "Quick capture: a note or a task, from any app while Satchel runs — Enter saves it, even while Satchel is locked (change the keys in Settings → Key bindings)";
+
     /// <summary>Lines whose keys you can change: they don't reserve their default keys.</summary>
-    private static bool IsRebindable(ShortcutEntry e) => e.Action is PrivacyActionText or SidePaneActionText;
+    private static bool IsRebindable(ShortcutEntry e) => e.Action is PrivacyActionText or SidePaneActionText or CaptureActionText;
 
     private static Dictionary<KeyChord, string>? _used;
 
@@ -106,6 +113,7 @@ public static class Shortcuts
             new("Ctrl+= / Ctrl+− / Ctrl+0", "Interface size bigger / smaller / reset"),
             new("Ctrl+,", "Settings"),
             new("Ctrl+L", "Lock"),
+            new("Ctrl+Alt+Space", CaptureActionText),
             new("F5", "Refresh every tab: read them all again and check mail, videos, feeds, stocks and GitHub now (also the ↻ button in the top bar)"),
             new("F1 or Ctrl+/", "Keyboard cheat sheet"),
             new("Esc", "Close a dialog, the palette or a preview"),

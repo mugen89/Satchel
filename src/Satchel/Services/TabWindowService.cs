@@ -129,6 +129,32 @@ public sealed class TabWindowService
     public bool AllMinimized() =>
         Application.Current?.MainWindow is not { WindowState: not WindowState.Minimized } && _open.Values.All(w => w.WindowState == WindowState.Minimized);
 
-    /// <summary>The main window comes forward (something opens there from a tab's window).</summary>
+    /// <summary>The main window comes forward (something opens there from a tab's window — or Satchel comes back from the tray).</summary>
     public static void ShowMain() => (Application.Current?.MainWindow as MainWindow)?.BringToFront();
+
+    private readonly List<Views.TabWindow> _hidden = [];
+
+    /// <summary>2.0.0: Satchel goes to the tray — the tabs' windows go with the main window (they stay open, out of sight).</summary>
+    public void HideAll()
+    {
+        foreach (var w in _open.Values.Where(w => w.IsVisible))
+        {
+            _hidden.Add(w);
+            w.Hide();
+        }
+    }
+
+    /// <summary>2.0.0: Satchel is back from the tray — so are the tabs' windows (without taking the keyboard from the main window).</summary>
+    public void ShowHidden()
+    {
+        foreach (var w in _hidden.Where(w => _open.Values.Contains(w)))
+        {
+            w.ShowActivated = false;
+            w.Show();
+        }
+        _hidden.Clear();
+    }
+
+    /// <summary>The tabs' windows out of sight with Satchel in the tray.</summary>
+    public int HiddenCount => _hidden.Count(w => _open.Values.Contains(w));
 }

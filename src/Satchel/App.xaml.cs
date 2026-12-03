@@ -110,6 +110,9 @@ public partial class App : Application
         services.AddSingleton<HomeService>();
         // 2.0.0: Meals (the week's meals from the Recipe book, its shopping list, what the basket cost)
         services.AddSingleton<MealService>();
+        // 2.0.0: Satchel in the tray, and quick capture (a note or a task from any app)
+        services.AddSingleton<TrayService>();
+        services.AddSingleton<CaptureService>();
         services.AddSingleton<LinkService>();
         services.AddSingleton<WorldService>();
         services.AddSingleton<HealthService>();
@@ -154,12 +157,27 @@ public partial class App : Application
         var window = new MainWindow { DataContext = Services.GetRequiredService<MainWindowViewModel>() };
         MainWindow = window;
         window.Show();
+        // 2.0.0: the tray's icon (if you keep Satchel there) and the quick-capture keys; toasts by the clock while it's there
+        Views.CornerToastWindow.Attach(Services.GetRequiredService<ToastService>());
+        Services.GetRequiredService<TrayService>().Start();
+        SessionEnding += (_, _) => Quitting = true;
 
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
     }
 
     public static CultureInfo SystemCulture { get; } = CultureInfo.CurrentCulture;
+
+    /// <summary>2.0.0: Satchel is closing for real (with Keep Satchel in the tray on, closing its window only hides it).</summary>
+    public static bool Quitting { get; set; }
+
+    /// <summary>2.0.0: Quit Satchel — from the tray's menu, search, an update starting the new version, or Windows signing out.</summary>
+    public static void Quit()
+    {
+        Quitting = true;
+        if (Current?.MainWindow is { } window) window.Close();
+        else Current?.Shutdown();
+    }
 
     /// <summary>Day/month names and date order follow this culture (English by default to match the UI).</summary>
     private static void ApplyCulture(string name, bool initial)
@@ -261,6 +279,8 @@ public partial class App : Application
     {
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        // 2.0.0: the tray's icon goes and the quick-capture keys are given back
+        try { Services?.GetService<TrayService>()?.Dispose(); } catch { }
         try { Services?.GetService<SettingsService>()?.SaveNow(); } catch { }
         // 1.5.11: scripts still running inside Satchel end with it (what they started too)
         try { Services?.GetService<ScriptRunner>()?.StopAll(); } catch { }

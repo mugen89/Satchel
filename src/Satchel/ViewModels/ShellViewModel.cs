@@ -379,6 +379,12 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             else if (_panes.HasPane(paneOf)) _panes.Toggle(paneOf);
             return true;
         }
+        // 2.0.0: quick capture's keys (they reach Satchel's windows only when Windows didn't give them to Satchel for every app)
+        if (action == KeyBindingService.CaptureAction)
+        {
+            App.Services.GetRequiredService<CaptureService>().Open();
+            return true;
+        }
         if (KeyBindingService.PageOf(action) is not { } page || (page != SettingsItem.Key && FindNav(page) == null)) return false;
         // The keys of a private tab do nothing while private items are hidden (and give nothing away).
         if (!CanOpen(page)) return true;

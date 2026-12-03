@@ -26,6 +26,15 @@ public static class WindowPlaces
 
     public static bool IsMain(Window? window) => window == null || ReferenceEquals(window, Application.Current?.MainWindow);
 
+    /// <summary>2.0.0: Satchel is in the tray — its window was closed and is hidden (and the tabs in their own windows with it).</summary>
+    public static bool MainHidden { get; set; }
+
+    /// <summary>2.0.0: toasts shown by the tray's clock while Satchel's windows are hidden (<see cref="Satchel.Views.CornerToastWindow"/>).</summary>
+    public static readonly object Corner = new();
+
+    /// <summary>Where a toast shows: by the clock while Satchel is in the tray, else the window you used last (null = the main window).</summary>
+    public static object? ToastPlace => MainHidden ? Corner : Current;
+
     /// <summary>A window as the place of a dialog or a toast: null for the main window.</summary>
     public static object? PlaceOf(Window? window) => IsMain(window) ? null : window;
 }

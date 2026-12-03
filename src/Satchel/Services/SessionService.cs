@@ -148,9 +148,43 @@ public sealed class SessionService
         return true;
     }
 
+    /// <summary>
+    /// 2.0.0, quick capture while Satchel is locked: the password opens the data for one thing (saving the note or task), and
+    /// Satchel is locked again straight after — the tabs, reminders and checks don't start. False: a wrong password.
+    /// (Unlocked meanwhile from the sign-in window: it stays unlocked.)
+    /// </summary>
+    public async Task<bool> WhileLockedAsync(string password, Func<Task> work)
+    {
+        var m = LoadMaterial();
+        if (m == null) return false;
+        var key = await Task.Run(() => KeyManager.TryUnwrapWithPassword(m, password));
+        if (key == null) return false;
+        bool opened = !Crypto.IsUnlocked;
+        if (opened) Crypto.SetKey(key);
+        CryptographicOperations.ZeroMemory(key);
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            if (opened && !IsSessionActive)
+            {
+                await _store.WaitIdleAsync();
+                Crypto.Clear();
+                await _store.LetGoAsync();
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Satchel is unlocked and its tabs are there (between <see cref="BeginSession"/> and a lock).</summary>
+    public bool IsSessionActive { get; private set; }
+
     /// <summary>Called once the UI is ready after a successful unlock/setup.</summary>
     public void BeginSession()
     {
+        IsSessionActive = true;
         _lastActivity = Environment.TickCount64;
         InputManager.Current.PreProcessInput -= OnPreProcessInput;
         InputManager.Current.PreProcessInput += OnPreProcessInput;
@@ -176,6 +210,7 @@ public sealed class SessionService
             await _store.WaitIdleAsync();
             SecureClipboard.ClearIfOurs();
             Crypto.Clear();
+            IsSessionActive = false;
             Locked?.Invoke();
             // 1.5.18: the database stays open between two uses — not while Satchel is locked
             await _store.LetGoAsync();

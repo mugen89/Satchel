@@ -207,6 +207,38 @@ public static class WindowFit
         SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, SwpNoZOrder | SwpNoActivate | noSize);
     }
 
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT point, uint flags);
+
+    private static RECT? WorkAreaAt(POINT point, uint flags)
+    {
+        var monitor = MonitorFromPoint(point, flags);
+        if (monitor == IntPtr.Zero) return null;
+        var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+        return GetMonitorInfo(monitor, ref info) ? info.Work : null;
+    }
+
+    /// <summary>2.0.0: a small window centred across the monitor the mouse is on, part of the way down (quick capture).</summary>
+    public static void PlaceNearCursor(Window window, double fromTop = 0.24)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r)) return;
+        if (!GetCursorPos(out var p)) p = default;
+        if (WorkAreaAt(p, MonitorDefaultToNearest) is not { } work) return;
+        int x = work.Left + (work.Width - r.Width) / 2;
+        int y = work.Top + Math.Max(0, (int)((work.Height - r.Height) * fromTop));
+        SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, SwpNoZOrder | SwpNoActivate | 0x0001 /* no size */);
+    }
+
+    /// <summary>2.0.0: a window in the bottom-right corner of the main monitor (by the tray's clock), so it grows upwards.</summary>
+    public static void PlaceByTray(Window window, int margin = 12)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r)) return;
+        if (WorkAreaAt(default, 1 /* MONITOR_DEFAULTTOPRIMARY */) is not { } work) return;
+        SetWindowPos(hwnd, IntPtr.Zero, work.Right - r.Width - margin, work.Bottom - r.Height - margin, 0, 0, SwpNoZOrder | SwpNoActivate | 0x0001);
+    }
+
     /// <summary>The window's bounds in pixels.</summary>
     public static RECT? Bounds(Window window)
     {

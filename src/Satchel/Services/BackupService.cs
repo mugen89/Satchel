@@ -139,6 +139,7 @@ public sealed class BackupService
             start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Process.Start(start);
         }
+        App.Quitting = true;
         Application.Current.Shutdown();
     }
 

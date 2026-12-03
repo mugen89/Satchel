@@ -28,12 +28,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(IServiceProvider services, SessionService session, SettingsService settings,
         DialogService dialogs, ToastService toasts, ReminderService reminders, BackupService backups, VideoFeedService videos,
         PrivacyService privacy, MusicService music, TimerService timers, FeedService feeds, MiniPlayerService mini, MailService mail, StockService stocks, LedgerLinks links,
-        GitHubService github, LinkService linkService, ScriptRunner scripts, MusicWindowService musicWindow, NotificationService notifications)
+        GitHubService github, LinkService linkService, ScriptRunner scripts, MusicWindowService musicWindow, NotificationService notifications,
+        TrayService tray, CaptureService capture)
     {
         // 2.0.0: Open on news, a reminder or a timer — in its toast or later in the bell
         _notifications = notifications;
-        notifications.OpenRequested += (page, parameter) => Shell?.NavigateTo(page, parameter);
+        notifications.OpenRequested += OpenPage;
         notifications.BellRequested += OpenBell;
+        // 2.0.0: Satchel in the tray, and quick capture from any app
+        Tray = tray;
+        Capture = capture;
+        tray.OpenRequested += TabWindowService.ShowMain;
+        tray.CaptureRequested += (kind, from) => capture.Open(kind, from);
+        tray.LockRequested += () => _ = LockAsync();
+        tray.QuitRequested += App.Quit;
+        // what quick capture saved shows in the tabs that are open (Notes, Tasks, the dashboard, Today…)
+        capture.Saved += saved => Shell?.OutsideChange(saved.IsTask ? "Tasks" : "Notes");
+        reminders.UnlockRequested += TabWindowService.ShowMain;
         // 1.5.15: the detached music player's "Open Music"
         MusicWindow = musicWindow;
         musicWindow.OpenRequested += () =>
@@ -44,16 +55,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // 1.5.5: a link in a note (or a board note, a document, the graph) opens what it points at
         linkService.OpenRequested += (page, id) => Shell?.NavigateTo(page, id);
         // 1.5.11: a finished script's "Show" (from the dashboard too) opens it in Software, with its output
-        scripts.OpenRequested += id => Shell?.NavigateTo("Software", id);
+        scripts.OpenRequested += id => OpenPage("Software", id);
         // 1.5.3: the projects you follow with news since you last looked — a badge on GitHub
         _github = github;
         github.FollowingChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(BadgeGitHub);
         _stocks = stocks;
         _links = links;
-        _links.OpenRequested += (page, parameter) => Shell?.NavigateTo(page, parameter);
+        _links.OpenRequested += OpenPage;
         _mail = mail;
         _mail.UnreadChanged += count => Shell?.SetBadge("Mail", count);
-        _mail.OpenRequested += target => Shell?.NavigateTo("Mail", target);
+        _mail.OpenRequested += target => OpenPage("Mail", target);
         _privacy = privacy;
         Mini = mini;
         // The mini player's "back to Satchel": the main window comes forward and the Videos page continues the video.
@@ -81,6 +92,38 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _session.Locked += OnLocked;
         SecureClipboard.Copied += message => _toasts.Show(message, ToastKind.Success, durationMs: 1800);
         _currentView = CreateLock();
+        // 2.0.0: locked from the start — a reminder falling due is still said (when, not what)
+        if (session.IsSetUp) _reminders.StartLocked();
+    }
+
+    /// <summary>2.0.0: the tray's icon and the quick-capture keys.</summary>
+    public TrayService Tray { get; }
+    public CaptureService Capture { get; }
+
+    /// <summary>A toast's Open (a link, a finished script…) asks for a tab: with Satchel in the tray its window comes back first.</summary>
+    private void OpenPage(string page, object? parameter)
+    {
+        if (Core.WindowPlaces.MainHidden) TabWindowService.ShowMain();
+        Shell?.NavigateTo(page, parameter);
+    }
+
+    /// <summary>2.0.0: Satchel goes to the tray — what's half-typed is saved (its windows, players and tabs stay as they are).</summary>
+    public async Task SaveForTrayAsync()
+    {
+        if (Shell != null) await Shell.FlushAsync();
+        await _notifications.FlushAsync();
+        _settings.SaveNow();
+    }
+
+    /// <summary>2.0.0: the window went to the tray: locked if you lock Satchel as it's minimized, and said once where Satchel is now.</summary>
+    public async Task OnHiddenAsync()
+    {
+        if (_settings.Current.LockOnMinimize && IsUnlocked) await LockAsync();
+        if (_settings.Current.TrayNoticeShown) return;
+        _settings.Current.TrayNoticeShown = true;
+        _settings.ScheduleSave();
+        _toasts.ShowFor(null, "Satchel is still running — its icon is by the clock (or under the ^ beside it). Click it to open Satchel again, or right-click it to quit.",
+            ToastKind.Info, null, 12000, "In the tray");
     }
 
     public AppSettings Settings => _settings.Current;
@@ -121,6 +164,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         shell.PaletteRequested += OpenPalette;
         CurrentView = shell;
         await shell.StartAsync();
+        _reminders.StopLocked();
         _reminders.Start();
         _videos.Start();
         _feeds.Start();
@@ -190,6 +234,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void OnLocked()
     {
         _reminders.Stop();
+        _reminders.StartLocked();
         _services.GetRequiredService<HolidayService>().Clear();
         _videos.Stop();
         _feeds.Stop();

@@ -27,7 +27,7 @@ public sealed partial class ToastViewModel : ObservableObject
     /// <summary>2.0.0: its line in the bell's history — the button and the × go through it.</summary>
     internal NotificationEntry? Entry { get; set; }
     internal Action? Action => _action;
-    /// <summary>The window it shows in: null = the main window, or a tab in its own window (2.0.0).</summary>
+    /// <summary>The window it shows in: null = the main window, or a tab in its own window, or by the tray's clock (2.0.0).</summary>
     internal object? Place { get; init; }
     public ToastKind Kind { get; }
     public string? ActionText { get; }
@@ -87,7 +87,7 @@ public sealed class ToastService
 
     private ToastViewModel Add(string message, ToastKind kind, string? actionText, Action? action, int durationMs, string? title, NotificationEntry? entry)
     {
-        var toast = new ToastViewModel(this, message, kind, actionText, action, title) { Place = WindowPlaces.Current, Entry = entry };
+        var toast = new ToastViewModel(this, message, kind, actionText, action, title) { Place = WindowPlaces.ToastPlace, Entry = entry };
         Toasts.Add(toast);
         while (Toasts.Count(t => !t.IsClosing) > 4)
             Remove(Toasts.First(t => !t.IsClosing));

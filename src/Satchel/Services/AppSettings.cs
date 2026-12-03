@@ -106,6 +106,12 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private string _quietTo = "07:00";
     /// <summary>Remind me this many days before a file, card or token expires (also a week before and on the day); 0 = never.</summary>
     [ObservableProperty] private int _expiryRemindDays = 30;
+    /// <summary>2.0.0: closing the window leaves Satchel running in the tray (reminders, timers and checks go on).</summary>
+    [ObservableProperty] private bool _keepInTray;
+    /// <summary>2.0.0: the tray's "still running" note was shown (once).</summary>
+    [ObservableProperty] private bool _trayNoticeShown;
+    /// <summary>2.0.0: what the quick-capture keys open: "note" or "task" (the kind used last).</summary>
+    [ObservableProperty] private string _captureKind = "note";
 
     // Security
     [ObservableProperty] private int _autoLockMinutes = 10;

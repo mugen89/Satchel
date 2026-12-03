@@ -29,7 +29,8 @@ namespace Satchel;
 /// window (DebugAutomation.V200TabWindows.cs): TabWindows, TabLock, TabMusic. Notification history and quiet hours
 /// (DebugAutomation.V200Notifications.cs): Bell, Quiet, BellKeep, BellLook. Home &amp; car (DebugAutomation.V200Home.cs):
 /// HomeSums, HomeStore, HomePrivacy, HomeReminders, HomeCalendar, HomeSearch, HomePage, HomeLook. Meals
-/// (DebugAutomation.V200Meals.cs): MealMath, MealStore, MealPrivacy, MealCalendar, MealPage, MealBasket, MealLook. Made-up names;
+/// (DebugAutomation.V200Meals.cs): MealMath, MealStore, MealPrivacy, MealCalendar, MealPage, MealBasket, MealLook. Tray and quick
+/// capture (DebugAutomation.V200Tray.cs): TrayKeys, Capture, CaptureLocked, TrayHide, TrayLocked, TrayLook. Made-up names;
 /// nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -94,6 +95,12 @@ internal static partial class DebugAutomation
                          ("MealPage", () => MealPage200Async(window, vm, dir, log)),
                          ("MealBasket", () => MealBasket200Async(window, vm, dir, log)),
                          ("MealLook", () => MealLook200Async(window, vm, dir, log)),
+                         ("TrayKeys", () => TrayKeys200Async(vm, log)),
+                         ("Capture", () => Capture200Async(window, vm, log)),
+                         ("CaptureLocked", () => CaptureLocked200Async(vm, log)),
+                         ("TrayHide", () => TrayHide200Async(window, vm, dir, log)),
+                         ("TrayLocked", () => TrayLocked200Async(vm, log)),
+                         ("TrayLook", () => TrayLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

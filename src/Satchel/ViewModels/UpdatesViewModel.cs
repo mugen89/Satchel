@@ -189,7 +189,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
             UpdateService.StartNewVersion();
             // The new version waits until this window has closed (and saved).
             await Task.Delay(300);
-            Application.Current.MainWindow?.Close();
+            // (a real quit, even with Satchel kept in the tray)
+            App.Quit();
         }
         catch (OperationCanceledException)
         {

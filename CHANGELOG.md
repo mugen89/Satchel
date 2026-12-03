@@ -142,6 +142,34 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Ctrl+K has *Plan a meal*, *Shopping list for the week's meals* and *What the basket cost*. Ctrl+N plans a meal (or
     adds a line on the shopping list), and Esc goes back to the week.
   - Recipes written in Bulgarian are read too (кг, г, мл, ч.л., скилидки, глава лук).
+- **Satchel in the tray** — turn on **Keep Satchel in the tray** (Settings → General), and closing the window leaves
+  Satchel running by the clock: reminders, timers, music and the checks for mail and news go on.
+  - Click its icon to open Satchel again. Right-click it for **Quick note…**, **Quick task…**, pausing or playing the
+    music, **Lock** and **Quit Satchel** (Quit is in Ctrl+K too). Windows may tuck a new icon under the **^** beside
+    the clock: drag it next to the clock to keep it in sight.
+  - Tabs in their own windows hide with Satchel and come back with it.
+  - Meanwhile its messages (a reminder, a timer, new mail) show in the bottom-right corner, above the clock, without
+    taking the keyboard from the app you're in. **Open** on a reminder brings Satchel back on its tab.
+  - With **Lock when minimized** on (Settings → Security), closing to the tray locks Satchel too. The icon's tooltip
+    says when it's locked.
+- **Quick capture** — press **Ctrl+Alt+Space** in any app while Satchel runs, type a note or a task, and press Enter.
+  - A note's first line is its title. It goes into Notes, tagged "quick".
+  - A task is read as in Tasks: "Call the garage fri 9:00 !high #home" gets its day, time, priority and list, and
+    "every monday" repeats. The line under the box shows what was understood. Without a list it goes into the Inbox.
+  - Shift+Enter starts a new line: more of the note, or notes under the task. Ctrl+1 and Ctrl+2 switch between a note
+    and a task, and the one you used last comes up next time.
+  - **From "…"** adds the name of the window you were in (a mail, a web page, a document) to the note or the task.
+  - **While Satchel is locked**, quick capture asks for your password, saves, and Satchel stays locked. The line under
+    the box can't name your lists then (their names are encrypted), but the task still goes into its list.
+  - Esc, or a click elsewhere, closes it. What you typed is still there if you open it again within 10 minutes; locking
+    Satchel clears it.
+  - An open Notes or Tasks page shows the new note or task at once.
+  - Pick other keys in Settings → Key bindings → **Quick capture, from any app**. Since they work in every app, they
+    need two of Ctrl, Alt and Shift with a key, or Ctrl or Alt with an F key. If another app already uses them,
+    Settings says so. Quick capture is also in Ctrl+K and in the tray icon's menu.
+- **Reminders while Satchel is locked** — a locked Satchel still says when a reminder is due (a task's, an event's, a
+  medicine's or a visit's): "A reminder is due at 14:30 — unlock Satchel to see it". It doesn't say what it is, and
+  **Unlock** opens Satchel. In quiet hours these stay silent.
 
 ### Fixed
 
