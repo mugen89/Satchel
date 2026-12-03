@@ -103,6 +103,9 @@ public sealed class ThemeService
         SetSemantic(r, "Warning", dark ? "#F5B941" : "#B86E00", surface, dark);
         SetSemantic(r, "Danger", dark ? "#FF6B6B" : "#D33A3A", surface, dark);
         SetSemantic(r, "Info", dark ? "#5AA9FF" : "#2B75D0", surface, dark);
+        // 1.5.19: weekends on the calendars — a light band (see-through: the week's hour lines show), their names and numbers in a soft red
+        Set(r, "WeekendBrush", ColorUtil.WithAlpha(text, dark ? 0.06 : 0.045));
+        Set(r, "WeekendTextBrush", ReadableOn(ColorUtil.Blend(muted, ColorUtil.Parse(dark ? "#FF6B6B" : "#D33A3A"), 0.6), surface, dark));
 
         Set(r, "OverlayBrush", dark ? ColorUtil.WithAlpha(Colors.Black, 0.58) : ColorUtil.WithAlpha(ColorUtil.Parse("#0B1218"), 0.36));
         Set(r, "ScrollThumbBrush", ColorUtil.Blend(surface, text, dark ? 0.24 : 0.2));

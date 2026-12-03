@@ -110,6 +110,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private async void OnUnlocked()
     {
         _privacy.OnUnlocked();
+        _ = _services.GetRequiredService<HolidayService>().LoadAsync();
         var shell = ActivatorUtilities.CreateInstance<ShellViewModel>(_services);
         shell.PaletteRequested += OpenPalette;
         CurrentView = shell;
@@ -175,6 +176,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void OnLocked()
     {
         _reminders.Stop();
+        _services.GetRequiredService<HolidayService>().Clear();
         _videos.Stop();
         _feeds.Stop();
         _mail.Stop();

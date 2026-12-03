@@ -24,6 +24,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<CalendarCategory> CalendarCategories => Set<CalendarCategory>();
     public DbSet<CalendarEvent> Events => Set<CalendarEvent>();
+    /// <summary>1.5.19: holidays that come back every year (or once).</summary>
+    public DbSet<CalendarHoliday> Holidays => Set<CalendarHoliday>();
     public DbSet<VaultProfile> Profiles => Set<VaultProfile>();
     public DbSet<VaultAccount> Accounts => Set<VaultAccount>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
@@ -365,6 +367,7 @@ public sealed class AppDbContext : DbContext
         // Calendar
         Filter<CalendarCategory>(x => (HiddenTabs & TabBits.Calendar) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<CalendarEvent>(e => (HiddenTabs & TabBits.Calendar) == 0 && (ShowPrivate || (!e.IsPrivate && (e.CategoryId == null || CalendarCategories.Any(x => x.Id == e.CategoryId)))));
+        Filter<CalendarHoliday>(x => (HiddenTabs & TabBits.Calendar) == 0 && (ShowPrivate || !x.IsPrivate));
         // Projects
         Filter<Project>(x => (HiddenTabs & TabBits.Projects) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<Milestone>(m => (HiddenTabs & TabBits.Projects) == 0 && (ShowPrivate || (!m.IsPrivate && Projects.Any(x => x.Id == m.ProjectId))));

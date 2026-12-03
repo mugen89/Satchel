@@ -126,9 +126,49 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- a group to move a project to (1.5.19), in its menu -->
+        <Style x:Key="GroupOptionItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Setter Property="Command" Value="{Binding Pick}" />
+            <Setter Property="HeaderTemplate">
+                <Setter.Value>
+                    <DataTemplate DataType="{x:Type vm:GitHubGroupOption}">
+                        <DockPanel MinWidth="150">
+                            <TextBlock x:Name="check" DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="14,0,0,0"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" Visibility="Hidden" />
+                            <Ellipse x:Name="dot" Width="10" Height="10" Fill="{Binding Color, Converter={StaticResource PaletteBrush}}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                <Setter TargetName="check" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsGroup}" Value="False">
+                                <Setter TargetName="dot" Property="Visibility" Value="Hidden" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- a project you follow -->
         <DataTemplate x:Key="FollowRow" DataType="{x:Type vm:GitHubFollowRow}">
-            <Grid x:Name="row" Background="Transparent" Margin="0,0,0,2">
+            <Grid x:Name="row" Background="Transparent" Margin="0,0,0,2" b:DnD.DragData="{Binding}" b:DnD.Group="ghfollow"
+                  Tag="{Binding DataContext.Following, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Grid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Move to group" Icon="{x:Static core:Glyphs.Folder}" ItemsSource="{Binding GroupOptions}" ItemContainerStyle="{StaticResource GroupOptionItem}" />
+                        <MenuItem Header="Tags…" Icon="{x:Static core:Glyphs.Tag}"
+                                  Command="{Binding PlacementTarget.Tag.EditTagsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Note…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditNoteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Open on GitHub" Icon="{x:Static core:Glyphs.OpenExternal}"
+                                  Command="{Binding PlacementTarget.Tag.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Follow.HtmlUrl}" />
+                        <Separator />
+                        <MenuItem Header="Stop following" Icon="{x:Static core:Glyphs.Close}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.UnfollowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Grid.ContextMenu>
                 <Button x:Name="button" Style="{StaticResource RowButton}" Padding="10,8" Margin="-10,0" HorizontalContentAlignment="Stretch"
                         Command="{Binding DataContext.Following.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                     <DockPanel>
@@ -166,13 +206,33 @@
                                 <TextBlock Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" ToolTip="Stars" Visibility="{Binding HasStars, Converter={StaticResource BoolToVis}}"><Run Text="★ " /><Run Text="{Binding StarsText, Mode=OneWay}" /></TextBlock>
                                 <TextBlock Text="archived" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding IsArchived, Converter={StaticResource BoolToVis}}" />
                             </WrapPanel>
+                            <!-- 1.5.19: your tags and the first line of your note -->
+                            <ItemsControl ItemsSource="{Binding Labels}" Focusable="False" Margin="0,3,0,0" Visibility="{Binding HasLabels, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="9" Padding="7,0,7,1" Margin="0,0,5,2" Background="{DynamicResource HoverOverlayBrush}">
+                                            <TextBlock Text="{Binding StringFormat=#{0}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <DockPanel Margin="0,4,0,0" Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}" ToolTip="{Binding NoteTip}">
+                                <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Edit}" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="0,2,6,0" VerticalAlignment="Top"
+                                           Foreground="{DynamicResource TextFaintBrush}" />
+                                <TextBlock Text="{Binding NotePreview}" FontSize="12" FontStyle="Italic" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
                             <TextBlock Text="{Binding Error}" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
                         </StackPanel>
                     </DockPanel>
                 </Button>
                 <Button x:Name="remove" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="10" ToolTip="Stop following it" Opacity="0"
-                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,-6,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,-6,0" b:DnD.NoDrag="True"
                         Command="{Binding DataContext.Following.UnfollowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
             </Grid>
             <DataTemplate.Triggers>
@@ -602,12 +662,135 @@
                         <Border Style="{StaticResource Card}" Padding="16,14" VerticalAlignment="Top">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
-                                    <TextBlock Text="Projects you follow" Style="{StaticResource Subtitle}" FontSize="15" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.NewFolder}" FontSize="11" Command="{Binding NewGroupCommand}"
+                                                ToolTip="New group — then drag projects onto it, or pick it in a project's menu (right-click)" />
+                                    </StackPanel>
+                                    <TextBlock Text="Projects you follow" Style="{StaticResource Subtitle}" FontSize="15" VerticalAlignment="Center" />
                                 </DockPanel>
-                                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Filter by name, description, language, your notes"
+                                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}"
+                                         b:Ui.Placeholder="Filter by name, description, language, group, your notes — #cli for a tag"
                                          b:Ui.EscapeCommand="{Binding ClearFilterCommand}" MinHeight="34" Margin="0,0,0,8" />
-                                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource FollowRow}" Focusable="False" />
+
+                                <!-- 1.5.19: a chip per group and per tag — a click shows only those -->
+                                <ItemsControl ItemsSource="{Binding Chips}" Focusable="False" Margin="0,0,0,6" Visibility="{Binding HasChips, Converter={StaticResource BoolToVis}}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:GitHubFollowChip}">
+                                            <ToggleButton x:Name="chip" Style="{StaticResource Chip}" Margin="0,0,6,6" Padding="9,0" MinHeight="26" FontSize="12" IsChecked="{Binding IsOn, Mode=OneWay}"
+                                                          ToolTip="{Binding Tip}" Tag="{Binding DataContext.Following, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          Command="{Binding DataContext.Following.ToggleChipCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse x:Name="dot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                                    <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Count}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center" Opacity="0.6" />
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="none">
+                                                    <Setter TargetName="dot" Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsTag}" Value="True">
+                                                    <Setter TargetName="dot" Property="Visibility" Value="Collapsed" />
+                                                    <Setter TargetName="chip" Property="ContextMenu">
+                                                        <Setter.Value>
+                                                            <ContextMenu>
+                                                                <MenuItem Header="Rename the tag…" Icon="{x:Static core:Glyphs.Edit}"
+                                                                          Command="{Binding PlacementTarget.Tag.RenameTagCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                                <MenuItem Header="Take it off every project" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                                                          Command="{Binding PlacementTarget.Tag.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                                            </ContextMenu>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- the projects, in their groups (1.5.19); drag one onto a group to put it there -->
+                                <ItemsControl ItemsSource="{Binding Sections}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:GitHubFollowGroupView}">
+                                            <Border x:Name="zone" CornerRadius="{DynamicResource RadiusSmall}" BorderThickness="1.5" BorderBrush="Transparent" Background="Transparent"
+                                                    Margin="-8,0,-8,2" Padding="8,0,8,0" b:DnD.Group="ghfollow"
+                                                    b:DnD.DropCommand="{Binding DataContext.Following.DropOnGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,6,0,4" Visibility="{Binding ShowHeader, Converter={StaticResource BoolToVis}}">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="6,0" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding HasNew, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{Binding NewText}" FontSize="10.5" FontWeight="SemiBold" Foreground="White" />
+                                                            </Border>
+                                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" FontSize="11" b:Ui.MenuOnClick="True" ToolTip="The group"
+                                                                    Visibility="{Binding IsGroup, Converter={StaticResource BoolToVis}}">
+                                                                <Button.ContextMenu>
+                                                                    <ContextMenu>
+                                                                        <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding Rename}" />
+                                                                        <MenuItem Header="Colour" Icon="{x:Static core:Glyphs.Palette}" ItemsSource="{Binding Colors}">
+                                                                            <MenuItem.ItemContainerStyle>
+                                                                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                                                    <Setter Property="Command" Value="{Binding Pick}" />
+                                                                                    <Setter Property="HeaderTemplate">
+                                                                                        <Setter.Value>
+                                                                                            <DataTemplate DataType="{x:Type vm:GitHubColorOption}">
+                                                                                                <StackPanel Orientation="Horizontal">
+                                                                                                    <Ellipse Width="12" Height="12" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" Margin="0,0,10,0" />
+                                                                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                                                                                </StackPanel>
+                                                                                            </DataTemplate>
+                                                                                        </Setter.Value>
+                                                                                    </Setter>
+                                                                                </Style>
+                                                                            </MenuItem.ItemContainerStyle>
+                                                                        </MenuItem>
+                                                                        <MenuItem Header="Move up" Icon="{x:Static core:Glyphs.ChevronUp}" Command="{Binding MoveUp}" />
+                                                                        <MenuItem Header="Move down" Icon="{x:Static core:Glyphs.ChevronDown}" Command="{Binding MoveDown}" />
+                                                                        <Separator />
+                                                                        <MenuItem Header="Delete the group (its projects stay)" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                                                                  Command="{Binding Delete}" />
+                                                                    </ContextMenu>
+                                                                </Button.ContextMenu>
+                                                            </Button>
+                                                        </StackPanel>
+                                                        <Button DockPanel.Dock="Left" Style="{StaticResource IconButtonSmall}" Width="22" Height="22" FontSize="8" Content="{Binding FoldGlyph}"
+                                                                ToolTip="Fold / unfold" Command="{Binding Fold}" Visibility="{Binding IsGroup, Converter={StaticResource BoolToVis}}" />
+                                                        <Border DockPanel.Dock="Left" Width="10" Height="10" CornerRadius="3" Margin="4,0,8,0" VerticalAlignment="Center"
+                                                                Background="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" FontSize="13.5" /><Run Text="   " /><Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" />
+                                                        </TextBlock>
+                                                    </DockPanel>
+                                                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource FollowRow}" Focusable="False" Visibility="{Binding ShowRows, Converter={StaticResource BoolToVis}}" />
+                                                    <TextBlock x:Name="empty" Text="{Binding EmptyText}" Style="{StaticResource Caption}" Margin="30,0,0,8" TextWrapping="Wrap" Visibility="Collapsed" />
+                                                </StackPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsEmpty}" Value="True" />
+                                                        <Condition Binding="{Binding ShowHeader}" Value="True" />
+                                                        <Condition Binding="{Binding IsCollapsed}" Value="False" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter TargetName="empty" Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                                <Trigger SourceName="zone" Property="b:DnD.IsDragOver" Value="True">
+                                                    <Setter TargetName="zone" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                    <Setter TargetName="zone" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Margin="0,6,0,4" Visibility="{Binding NoMatches, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="No project matches." Style="{StaticResource Muted}" />
+                                    <Button Style="{StaticResource LinkButton}" Content="Show them all" FontSize="12" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding ShowAllCommand}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
@@ -658,9 +841,65 @@
                                         </Border>
                                     </DockPanel>
                                     <TextBlock Text="{Binding WatchNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                                    <!-- 1.5.19: its group and your tags -->
+                                    <TextBlock Text="Group" Style="{StaticResource FieldLabel}" />
+                                    <ItemsControl ItemsSource="{Binding GroupOptions}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:GitHubGroupOption}">
+                                                <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" Padding="9,0" MinHeight="26" FontSize="12" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Pick}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse x:Name="dot" Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                                        <TextBlock x:Name="plus" Text="{x:Static core:Glyphs.Add}" FontFamily="{StaticResource IconFont}" FontSize="9.5" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                                   Visibility="Collapsed" />
+                                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </ToggleButton>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsGroup}" Value="False">
+                                                        <Setter TargetName="dot" Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsNew}" Value="True">
+                                                        <Setter TargetName="plus" Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
+                                    <WrapPanel>
+                                        <ItemsControl ItemsSource="{Binding Labels}" Focusable="False" Visibility="{Binding HasLabels, Converter={StaticResource BoolToVis}}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="13" Padding="10,0,3,0" Margin="0,0,6,6" MinHeight="26" Background="{DynamicResource AccentSubtleBrush}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding StringFormat=#{0}}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                                                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="7.5" Width="20" Height="20" Margin="3,0,0,0"
+                                                                    ToolTip="Take this tag off" VerticalAlignment="Center"
+                                                                    Command="{Binding DataContext.RemoveLabelCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBox Text="{Binding NewLabel, UpdateSourceTrigger=PropertyChanged}" MinWidth="160" MinHeight="28" Margin="0,0,8,6" VerticalContentAlignment="Center"
+                                                 b:Ui.Placeholder="Add a tag (Enter)" b:Ui.EnterCommand="{Binding AddLabelCommand}" />
+                                        <Button Style="{StaticResource LinkButton}" Content="Pick from your tags…" FontSize="12" Command="{Binding EditTagsCommand}" VerticalAlignment="Center" Margin="2,0,0,6" />
+                                    </WrapPanel>
+
                                     <TextBlock Text="Your note" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="48"
-                                             b:Ui.Placeholder="Why you follow it, what you're waiting for — kept in Satchel only" />
+                                    <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="48" b:Ui.FocusOnChange="{Binding NoteFocusTick}"
+                                             b:Ui.Placeholder="Why you follow it, what you're waiting for — kept in Satchel only. Its first line shows in the list." />
 
                                     <!-- every commit -->
                                     <StackPanel Margin="0,16,0,0" Visibility="{Binding HasCommits, Converter={StaticResource BoolToVis}}">
@@ -721,7 +960,7 @@
                             </Border>
                             <Border Style="{StaticResource Card}" Padding="18,14" Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                 <StackPanel>
-                                    <TextBlock Text="Lately" Style="{StaticResource Subtitle}" FontSize="15" />
+                                    <TextBlock Text="{Binding LatelyTitle}" Style="{StaticResource Subtitle}" FontSize="15" />
                                     <TextBlock Text="What the projects you follow put out lately — click one to open it on GitHub. Click a project for its releases, notes and downloads."
                                                Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,10" />
                                     <TextBlock Text="Nothing yet." Style="{StaticResource Muted}" Visibility="{Binding HasUpdates, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />

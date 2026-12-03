@@ -293,7 +293,9 @@ internal static partial class DebugAutomation
         await Until(() => AgendaText().Contains("Power bill"));
         Check(log, AgendaText().Contains("Power bill") && AgendaText().Contains("Car loan"), "All: everything back");
         var chip = cal.Agenda.SelectMany(g => g.Items).First(o => o.Title.Contains("Car loan"));
-        Check(log, chip.Kind == OccurrenceKind.Item && !chip.IsDraggable && chip.Glyph == Glyphs.Bank, "a loan instalment can't be dragged and has the loan's icon");
+        // 1.5.19: an instalment can be dragged — it moves the day the loan is paid each month (before, it couldn't)
+        Check(log, chip.Kind == OccurrenceKind.Item && chip.IsDraggable && chip.Item?.Move is { Kind: "loan" } && chip.Glyph == Glyphs.Bank,
+            "a loan instalment can be dragged (its payment day, since 1.5.19) and has the loan's icon");
         // On screen too, not only in the list: the agenda's days are laid out with their rows.
         System.Windows.Controls.ItemsControl? agendaList = null;
         await Until(() =>

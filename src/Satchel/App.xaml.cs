@@ -98,6 +98,9 @@ public partial class App : Application
         services.AddSingleton<VideoDownloadService>();
         services.AddSingleton<MailService>();
         services.AddSingleton<GitHubService>();
+        // 1.5.19: holidays, for the calendars and the Today page
+        services.AddSingleton<HolidayService>();
+        services.AddSingleton<CalendarMoves>();
         services.AddSingleton<LinkService>();
         services.AddSingleton<WorldService>();
         services.AddSingleton<HealthService>();

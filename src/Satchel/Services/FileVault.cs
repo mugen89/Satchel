@@ -55,6 +55,9 @@ public sealed class FileVault
     /// <summary>Something in the vault changed (added, replaced, deleted…).</summary>
     public event Action? Changed;
 
+    /// <summary>Something else changed a file's details (1.5.19: the calendar moved an expiry or due date).</summary>
+    public void NotifyChanged() => Changed?.Invoke();
+
     public static string TempRoot => Path.Combine(AppPaths.DataDirectory, "Temp");
 
     // ----- reading -----

@@ -105,8 +105,8 @@ box when it's built.
   and one click to put something there.
 - [ ] **Notes for an event** (S) — a meeting or a visit gets its own note (the agenda before, notes after), linked both
   ways.
-- [ ] **Holidays by country, offline** (S) — a built-in public-holiday layer for your country, no link needed
-  (*Calendar subscriptions* needs one).
+- [x] **Holidays by country, offline** (S) — a built-in public-holiday layer for your country, no link needed
+  (*Calendar subscriptions* needs one). *(1.5.19: six countries, and holidays of your own)*
 - Already listed: Google Calendar sync, Calendar subscriptions, Move a bill on the calendar, Calendar layers in the .ics
   export.
 

@@ -166,8 +166,8 @@ toast when one comes out, the release notes and download links in Satchel, a das
   version of an .exe you point at) and it says "you have 1.21, 1.22.3 is out" instead of only "something new".
 - [ ] **Download the new version** (M) — a Download button on a release that picks the right file for Windows
   (…win-x64.zip / .msi / .exe), saves it to Downloads and checks its .sha256 when the release has one.
-- [ ] **Groups and tags** (S) — sort what you follow into groups (tools, libraries, games) with a filter, like
-  Bookmark groups.
+- [x] **Groups and tags** (S) — sort what you follow into groups (tools, libraries, games) with a filter, like
+  Bookmark groups. *(1.5.19: groups with a colour, tags, chips to filter, and a note on each project)*
 - [ ] **Follow the projects you star, by themselves** (S) — with a connected profile, an option to follow every project
   you star on GitHub (and stop when you unstar it).
 - [ ] **A digest instead of toasts** (S) — one note a day (or a week) listing what came out, for when a lot is followed.
@@ -448,7 +448,8 @@ cards, new episodes, medicine and visits, and built Health and Skills plus a rou
 - [ ] **Skills: resources** (S) — links, Library documents and decks on a skill (as courses have them).
 - [ ] **Reminders in one place** (S–M) — Settings → Reminders: every kind with its own switch and how long before, and
   *Snooze* on a reminder.
-- [ ] **Move a bill on the calendar** (S) — drag a bill or a payment day to another date to change it.
+- [x] **Move a bill on the calendar** (S) — drag a bill or a payment day to another date to change it. *(1.5.19: and the
+  dates of 13 other kinds of item, each with an Undo)*
 - [ ] **Calendar layers in the .ics export** (S) — export the dates from the other tabs too (bills, visits, milestones).
 - [ ] **Sheets: find with wildcards** (S) — * and ? (or a regular expression) in the find box.
 

@@ -5,7 +5,7 @@ using Satchel.Models;
 
 namespace Satchel.ViewModels;
 
-public enum OccurrenceKind { Event, Task, Birthday, Item }
+public enum OccurrenceKind { Event, Task, Birthday, Item, Holiday }
 
 /// <summary>A concrete appearance of an event / task / birthday — or a date from another tab — on the calendar.</summary>
 public sealed partial class Occurrence : ObservableObject
@@ -16,6 +16,8 @@ public sealed partial class Occurrence : ObservableObject
     public Contact? Contact { get; init; }
     /// <summary>A bill, a loan payment, an episode, an expiring file… (<see cref="Services.CalendarFeed"/>).</summary>
     public Services.DatedItem? Item { get; init; }
+    /// <summary>A holiday, in the agenda and "Coming up" (1.5.19).</summary>
+    public Services.HolidayDay? Holiday { get; init; }
     public DateTime Start { get; init; }
     public DateTime End { get; init; }
     public bool IsAllDay { get; init; }
@@ -35,11 +37,14 @@ public sealed partial class Occurrence : ObservableObject
     public bool IsHistory => Item != null && Services.CalendarFeed.Layer(Item.Layer)?.IsHistory == true;
     /// <summary>Crossed out: a task done, a bill paid, a milestone reached (not history, which is never "done with").</summary>
     public bool IsStruck => IsDone && !IsHistory;
-    public bool IsDraggable => Kind is OccurrenceKind.Event or OccurrenceKind.Task;
+    /// <summary>Your events and tasks — and since 1.5.19 the dates from the other tabs that can change (not what's done or past history).</summary>
+    public bool IsDraggable => Kind is OccurrenceKind.Event or OccurrenceKind.Task || (Kind == OccurrenceKind.Item && Item?.Move != null);
     public bool IsResizable => Kind == OccurrenceKind.Event;
     public object? DragPayload => IsDraggable ? this : null;
     public bool IsSolid => IsAllDay && Kind == OccurrenceKind.Event;
-    public string Tooltip => $"{Title}\n{(Item is { Detail.Length: > 0 } i ? i.Detail + "\n" : "")}{RangeText}{(HasLocation ? "\n" + Location : "")}";
+    public string Tooltip => Holiday is { } h ? h.Tip
+        : $"{Title}\n{(Item is { Detail.Length: > 0 } i ? i.Detail + "\n" : "")}{RangeText}{(HasLocation ? "\n" + Location : "")}"
+          + (Kind == OccurrenceKind.Item && IsDraggable ? "\nDrag it to another day to change its date" : "");
     public bool HasLocation => !string.IsNullOrWhiteSpace(Location);
 
     public string TimeText => IsAllDay ? "All day" : Format.Time(Start);
@@ -51,6 +56,7 @@ public sealed partial class Occurrence : ObservableObject
     {
         OccurrenceKind.Task => IsDone ? Glyphs.CheckboxChecked : Glyphs.Checkbox,
         OccurrenceKind.Birthday => Glyphs.Heart,
+        OccurrenceKind.Holiday => Glyphs.Star,
         OccurrenceKind.Item => IsStruck ? Glyphs.Check : Item!.Glyph,
         _ => IsRecurring ? Glyphs.Repeat : ""
     };
@@ -66,6 +72,13 @@ public sealed partial class MonthDay : ObservableObject
     public bool IsCurrentMonth { get; init; }
     public bool IsToday { get; init; }
     public bool IsWeekend { get; init; }
+    /// <summary>The day's holiday (1.5.19): a day off is coloured, the others only named.</summary>
+    public Services.HolidayMark? Holiday { get; init; }
+    public bool HasHoliday => Holiday != null;
+    public bool IsHoliday => Holiday?.IsDayOff == true;
+    public string HolidayName => Holiday?.Name ?? "";
+    public string HolidayColor => Holiday?.Color ?? "red";
+    public string? DayTip => Holiday?.Tip;
     public string DayText => Date.Day == 1 ? Date.ToString("d MMM") : Date.Day.ToString();
     public ObservableCollection<Occurrence> Items { get; } = [];
     [ObservableProperty] private int _more;
@@ -78,6 +91,12 @@ public sealed class WeekColumn
     public DateTime Date { get; init; }
     public bool IsToday { get; init; }
     public bool IsWeekend { get; init; }
+    public Services.HolidayMark? Holiday { get; init; }
+    public bool HasHoliday => Holiday != null;
+    public bool IsHoliday => Holiday?.IsDayOff == true;
+    public string HolidayName => Holiday?.Name ?? "";
+    public string HolidayColor => Holiday?.Color ?? "red";
+    public string? DayTip => Holiday?.Tip;
     public string DayName => Date.ToString("ddd");
     public string DayNumber => Date.Day.ToString();
     public List<Occurrence> AllDay { get; } = [];
@@ -87,11 +106,21 @@ public sealed class WeekColumn
 public sealed class AgendaGroup
 {
     public DateTime Date { get; init; }
-    public string Title => Format.FriendlyDay(Date);
+    /// <summary>"Today", "Friday" in the week to come, else "Fri, 1 Jan" — next year's days too (the year is in the line below).</summary>
+    public string Title => (Date - DateTime.Today).Days is >= -1 and < 7 ? Format.FriendlyDay(Date) : Date.ToString("ddd, d MMM");
     public string Subtitle => Date.ToString("dddd, d MMMM yyyy");
     public bool IsToday => Date == DateTime.Today;
+    public bool IsWeekend => Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    public Services.HolidayMark? Holiday { get; init; }
+    public bool HasHoliday => Holiday != null;
+    public bool IsHoliday => Holiday?.IsDayOff == true;
+    public string HolidayName => Holiday?.Name ?? "";
+    public string HolidayColor => Holiday?.Color ?? "red";
     public List<Occurrence> Items { get; } = [];
 }
+
+/// <summary>A day's name above the month's columns; the weekend's stand out (1.5.19).</summary>
+public sealed record WeekdayHeader(string Name, bool IsWeekend);
 
 /// <summary>A layer from another tab in the calendar's side panel (bills, loans, episodes…), shown or hidden.</summary>
 public sealed partial class LayerFilter(Services.CalendarLayer layer, bool visible) : ObservableObject

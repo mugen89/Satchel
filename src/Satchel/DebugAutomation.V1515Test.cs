@@ -1455,6 +1455,9 @@ internal static partial class DebugAutomation
         var first = page.Playlists[0];
         page.OpenPlaylistCommand.Execute(first);
         await Task.Delay(500);
+        // (1.5.19) opening a list scrolls it to the top once it's laid out, at Loaded priority — which can come after 500 ms
+        // and undo a scroll made before it (seen on 2026-12-03, on old builds too): let the page finish opening first
+        await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
         scroll.ScrollToVerticalOffset(58 * 150);
         await Task.Delay(400);
         var shown = page.Songs.ToList();
@@ -1463,7 +1466,10 @@ internal static partial class DebugAutomation
         await SimMouse.DragAsync(window, () => Spot1515(window, moved), () => { var e = Element1515(window, shown[from + 3]); return SimMouse.At(window, e, 260, e.ActualHeight * 0.9); });
         await Task.Delay(700);
         int now = page.Songs.ToList().IndexOf(moved);
-        Check(log, from > 130 && now == from + 3, $"dragged in the middle of a long list: from place {from} to {now}");
+        // (when it isn't in the middle: where the list and the panel were, and whether the panel held is the one in sight)
+        string seen = from > 130 ? "" : $" — scroll {scroll.VerticalOffset:0} of {scroll.ExtentHeight:0} in {scroll.ViewportHeight:0} (in sight {scroll.IsVisible}),"
+            + $" panel {panel.VerticalOffset:0} of {panel.ExtentHeight:0} (in sight {panel.IsVisible}, the one shown {ReferenceEquals(panel, FindVisuals<TilePanel>(window).FirstOrDefault(x => x.IsVisible))}), {shown.Count} songs";
+        Check(log, from > 130 && now == from + 3, $"dragged in the middle of a long list: from place {from} to {now}{seen}");
         // everything at once
         page.SelectAll();
         Check(log, page.SelectedCount == 300, "300 selected");

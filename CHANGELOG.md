@@ -5,6 +5,51 @@ What changed in each version of Satchel, newest first. The section of a version 
 
 Write each version as `## <version> — <date>`, with plain lists under `###` headings.
 
+## 1.5.19 — 2026-12-03
+
+### New
+
+- **GitHub → Following: groups** — sort the projects you follow into groups of your own. Click **New group** above the
+  list, then drag projects onto it, or pick a group in a project's menu (right-click) or in its pane. A group has a
+  colour, folds away and moves up or down. Renaming it to another group's name puts the two together. Deleting a group
+  keeps its projects (in no group), and has an Undo.
+- **Tags** — as many as you like on each project: **Tags…** in its menu (click a tag you already use, or type new ones)
+  or in its pane. Right-click a tag's chip to rename the tag everywhere, or to take it off every project (with an Undo).
+- **Chips above the list** — show one group, one tag, or both. Click a chip again (or press Esc) for every project. The
+  filter box understands "#tag" too.
+- **Notes** — a note of your own on each project, in its pane. Its first line shows in the list, the filter finds it,
+  and **Note…** in a project's menu takes you straight there.
+- **Calendar: holidays** — open **Holidays** in the calendar's side panel.
+  - **A country's public holidays**, worked out for every year without going online: Bulgaria, Germany, the United
+    Kingdom, the United States, France and Italy. Easter is in there (Western or Orthodox). Where a day off that falls on
+    a weekend is given on another day, the calendar shows that day too: the next working day in Bulgaria and the UK, the
+    nearest weekday in the US.
+  - **Or your own**: a date every year, a weekday of a month (the last Monday of May), a day around Easter, or one year
+    only.
+  - A day off colours its day; the others (a name day, an observance) only show their name. Each one can last several
+    days, have its own colour, be switched off or be private. Saving has an Undo.
+  - They show on the month, the week and the agenda, in Coming up, in the little calendars (the side panel's and the date
+    pickers') and on the Today page. **Settings → General → Show holidays** hides them all at once.
+- **Drag dates from other tabs** — drag an item on the calendar onto another day, and its date changes in its own tab:
+  - a bill's or subscription's next payment, and the ones after it;
+  - the day a loan is paid each month;
+  - a saving goal, a project or a milestone;
+  - a countdown (a yearly one stays yearly);
+  - a bucket-list date, a course's target, a skill's step or a stock's event;
+  - the date a file, a card or an account expires, or an invoice's due date;
+  - a health visit. Drop it on the week's hours and it gets that time too.
+
+  Every move has an Undo. Holidays and things already done stay where they are.
+
+### Changed
+
+- **Today, weekends and holidays stand out on the calendars.** Today has a coloured frame in the month, and the accent
+  colour in the week, the agenda and the little calendars. Weekends have a light band, with their names and numbers in a
+  soft red. Holidays are tinted in their colour, with their name on the day.
+- Moving an event or a task on the calendar has an Undo now.
+- The agenda names next year's days the way it names this year's ("Fri, 1 Jan"); the year is in the line below.
+- The projects you followed in 1.5.18 stay as they were: in no group, with no tags.
+
 ## 1.5.18 — 2026-11-25
 
 ### Changed

@@ -220,7 +220,7 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
         _web = web;
         _dialogs = dialogs;
         _settings = settings;
-        Following = new GitHubFollowingSection(github, toasts, web);
+        Following = new GitHubFollowingSection(github, toasts, web, dialogs);
         _section = settings.Current.GitHubSection == "following" ? "following" : "mine";
         _github.Changed += OnChanged;
         _github.FollowingChanged += OnFollowingChanged;

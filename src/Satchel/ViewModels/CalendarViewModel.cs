@@ -21,6 +21,8 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly SettingsService _settings;
+    private readonly HolidayService _holidays;
+    private readonly CalendarMoves _moves;
     private readonly DispatcherTimer _clock;
     private List<CalendarEvent> _events = [];
     private List<TaskItem> _tasks = [];
@@ -35,20 +37,36 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     private static readonly CalendarLayer TasksLayer = new("tasks", "Tasks", Glyphs.Checkbox, "slate", "Tasks", false, "Tasks with a due date (drag them to another day)");
     private static readonly CalendarLayer BirthdaysLayer = new("birthdays", "Birthdays", Glyphs.Heart, "rose", "Contacts", false, "Birthdays from Contacts");
 
-    public CalendarViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings)
+    public CalendarViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, HolidayService holidays,
+        CalendarMoves moves)
     {
         _nav = nav;
         _store = store;
         _dialogs = dialogs;
         _toasts = toasts;
         _settings = settings;
+        _holidays = holidays;
+        _moves = moves;
         _viewMode = settings.Current.CalendarView is "Week" or "Agenda" ? settings.Current.CalendarView : "Month";
         _clock = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _clock.Tick += (_, _) => OnPropertyChanged(nameof(NowTop));
         _clock.Start();
-        WeekdayNames = Format.WeekdayShortNames().ToList();
+        WeekdayNames = Headers();
         Hours = Enumerable.Range(0, 24).Select(h => Format.Time(DateTime.Today.AddHours(h))).ToList();
+        _holidays.Changed += OnHolidaysChanged;
     }
+
+    /// <summary>The days' names above the month, the weekend's marked (1.5.19).</summary>
+    private static List<WeekdayHeader> Headers() => Format.WeekdayShortNames()
+        .Select((name, i) => new WeekdayHeader(name, (DayOfWeek)(((int)Format.FirstDayOfWeek + i) % 7) is DayOfWeek.Saturday or DayOfWeek.Sunday))
+        .ToList();
+
+    /// <summary>Holidays added, changed or switched off: the views and the side panel again.</summary>
+    private void OnHolidaysChanged() => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+    {
+        Rebuild();
+        RaiseHolidays();
+    });
 
     public override string Title => "Calendar";
 
@@ -62,7 +80,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     public ObservableCollection<LayerFilter> HistoryLayers { get; } = [];
     public ObservableCollection<Occurrence> Upcoming { get; } = [];
     public ObservableCollection<DateTime> MarkedDates { get; } = [];
-    public List<string> WeekdayNames { get; private set; }
+    public List<WeekdayHeader> WeekdayNames { get; private set; }
     public List<string> Hours { get; }
     public List<CalendarCategory> CategoryChoices { get; private set; } = [];
 
@@ -153,7 +171,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
-        WeekdayNames = Format.WeekdayShortNames().ToList();
+        WeekdayNames = Headers();
         OnPropertyChanged(nameof(WeekdayNames));
         await LoadAsync();
         if (parameter is DateTime date) Anchor = date.Date;
@@ -161,6 +179,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         else if (parameter is "new") await NewEvent(null);
         else if (parameter is "import") await ImportIcs();
         else if (parameter is "export") await ExportIcs();
+        else if (parameter is "holidays") await ManageHolidays(null);
     }
 
     public async Task LoadAsync()
@@ -168,6 +187,8 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         IsLoading = true;
         try
         {
+            if (!_holidays.IsLoaded) await _holidays.LoadAsync();
+            RaiseHolidays();
             var categories = await _store.ListAsync<CalendarCategory>(q => q.OrderBy(c => c.SortOrder));
             _events = await _store.ListAsync<CalendarEvent>();
             _tasks = _settings.Current.ShowTasksInCalendar ? await _store.ListAsync<TaskItem>(q => q.Where(t => t.DueDate != null)) : [];
@@ -314,6 +335,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         var first = new DateTime(Anchor.Year, Anchor.Month, 1);
         var start = Format.StartOfWeek(first);
         var occurrences = Collect(start, start.AddDays(42));
+        var holidays = _holidays.Marks(start, start.AddDays(42));
         Days.Clear();
         for (int i = 0; i < 42; i++)
         {
@@ -323,7 +345,8 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
                 Date = date,
                 IsCurrentMonth = date.Month == first.Month,
                 IsToday = date == DateTime.Today,
-                IsWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
+                IsWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday,
+                Holiday = holidays.GetValueOrDefault(date)
             };
             var items = occurrences.Where(o => CoversDay(o, date)).ToList();
             foreach (var o in items.Take(3)) day.Items.Add(o);
@@ -340,11 +363,16 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     {
         var start = Format.StartOfWeek(Anchor);
         var occurrences = Collect(start, start.AddDays(7));
+        var holidays = _holidays.Marks(start, start.AddDays(7));
         WeekColumns.Clear();
         for (int i = 0; i < 7; i++)
         {
             var date = start.AddDays(i);
-            var col = new WeekColumn { Date = date, IsToday = date == DateTime.Today, IsWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday };
+            var col = new WeekColumn
+            {
+                Date = date, IsToday = date == DateTime.Today, IsWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday,
+                Holiday = holidays.GetValueOrDefault(date)
+            };
             foreach (var o in occurrences.Where(o => CoversDay(o, date)))
             {
                 if (o.IsAllDay) col.AllDay.Add(o);
@@ -393,14 +421,23 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         foreach (var o in sorted) o.Left *= o.Width;
     }
 
+    /// <summary>The holidays of [from, to) as rows for the agenda and "Coming up" (1.5.19).</summary>
+    private List<Occurrence> HolidayRows(DateTime from, DateTime to) => HolidayCalendar.Between(_holidays.Active, from, to)
+        .Select(h => new Occurrence
+        {
+            Kind = OccurrenceKind.Holiday, Holiday = h, Start = h.Date, End = h.Date, IsAllDay = true, Title = h.Label,
+            ColorKey = h.IsDayOff ? h.Color : "slate"
+        }).ToList();
+
     private void BuildAgenda()
     {
         var from = Anchor.Date;
-        var occurrences = Collect(from, from.AddDays(60));
+        var occurrences = HolidayRows(from, from.AddDays(60)).Concat(Collect(from, from.AddDays(60)));
+        var holidays = _holidays.Marks(from, from.AddDays(60));
         Agenda.Clear();
         foreach (var g in occurrences.GroupBy(o => o.Start.Date < from ? from : o.Start.Date).OrderBy(g => g.Key))
         {
-            var group = new AgendaGroup { Date = g.Key };
+            var group = new AgendaGroup { Date = g.Key, Holiday = holidays.GetValueOrDefault(g.Key) };
             group.Items.AddRange(g);
             Agenda.Add(group);
         }
@@ -409,8 +446,10 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
     private void BuildUpcoming()
     {
         Upcoming.Clear();
-        foreach (var o in Collect(DateTime.Today, DateTime.Today.AddDays(8)).Where(o => !o.IsDone)
-                     .Where(o => o.IsAllDay || o.End >= DateTime.Now).Take(8))
+        var today = DateTime.Today;
+        foreach (var o in HolidayRows(today, today.AddDays(8)).Concat(Collect(today, today.AddDays(8)).Where(o => !o.IsDone)
+                         .Where(o => o.IsAllDay || o.End >= DateTime.Now))
+                     .OrderBy(o => o.Start.Date).ThenBy(o => o.Kind == OccurrenceKind.Holiday ? 0 : 1).ThenBy(o => o.IsAllDay ? 0 : 1).ThenBy(o => o.Start).Take(8))
             Upcoming.Add(o);
         OnPropertyChanged(nameof(HasUpcoming));
     }
@@ -497,6 +536,9 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
                 break;
             case OccurrenceKind.Item when o.Item != null:
                 _nav.NavigateTo(o.Item.Page, o.Item.Parameter);
+                break;
+            case OccurrenceKind.Holiday:
+                await ManageHolidays(o.Holiday?.Holiday);
                 break;
         }
     }
@@ -601,22 +643,41 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         Rebuild();
     }
 
+    /// <summary>A drop: your task or event moves (1.5.19: with Undo) — a date from another tab changes there.</summary>
     private async Task MoveAsync(Occurrence o, DateTime newStart, bool keepAllDay = true)
     {
         switch (o.Kind)
         {
             case OccurrenceKind.Task when o.Task != null:
-                o.Task.DueDate = o.Task.DueHasTime ? newStart : newStart.Date;
-                await _store.UpdateAsync(o.Task);
+            {
+                var task = o.Task;
+                var old = task.DueDate;
+                // the Tasks page, open in the background, reads it again
+                await _nav.ForgetPageAsync("Tasks");
+                task.DueDate = task.DueHasTime ? newStart : newStart.Date;
+                await _store.UpdateAsync(task);
                 Rebuild();
-                _toasts.Success($"Task moved to {Format.FriendlyDay(newStart)}");
+                _toasts.Show($"Task moved to {Format.FriendlyDay(newStart)}", ToastKind.Info, "Undo", async () =>
+                {
+                    try
+                    {
+                        await _nav.ForgetPageAsync("Tasks");
+                        task.DueDate = old;
+                        await _store.UpdateAsync(task);
+                        Rebuild();
+                    }
+                    catch (Exception ex) { App.Log("Calendar: undo moving a task", ex); }
+                });
                 return;
+            }
             case OccurrenceKind.Event when o.Event != null:
+            {
                 var e = o.Event;
                 var duration = o.End - o.Start;
                 if (e.IsRecurring)
                 {
                     // Detach just this occurrence: skip it in the series and create a standalone copy.
+                    var skipped = e.RecurrenceExceptions;
                     e.AddException(o.Start);
                     await _store.UpdateAsync(e);
                     var copy = e.CloneDetached();
@@ -625,10 +686,23 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
                     if (!keepAllDay) copy.IsAllDay = false;
                     await _store.AddAsync(copy);
                     _events.Add(copy);
-                    _toasts.Info("Moved this occurrence only");
+                    Rebuild();
+                    _toasts.Show("Moved this occurrence only", ToastKind.Info, "Undo", async () =>
+                    {
+                        try
+                        {
+                            await _store.DeleteAsync(copy);
+                            _events.Remove(copy);
+                            e.RecurrenceExceptions = skipped;
+                            await _store.UpdateAsync(e);
+                            Rebuild();
+                        }
+                        catch (Exception ex) { App.Log("Calendar: undo moving an occurrence", ex); }
+                    });
                 }
                 else
                 {
+                    var (oldStart, oldEnd, oldAllDay) = (e.Start, e.End, e.IsAllDay);
                     e.Start = newStart;
                     e.End = newStart + duration;
                     if (!keepAllDay && e.IsAllDay)
@@ -638,9 +712,122 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
                     }
                     e.UpdatedAt = DateTime.Now;
                     await _store.UpdateAsync(e);
+                    Rebuild();
+                    _toasts.Show($"Moved to {Format.FriendlyDay(newStart)}{(e.IsAllDay ? "" : ", " + Format.Time(newStart))}", ToastKind.Info, "Undo", async () =>
+                    {
+                        try
+                        {
+                            (e.Start, e.End, e.IsAllDay) = (oldStart, oldEnd, oldAllDay);
+                            e.UpdatedAt = DateTime.Now;
+                            await _store.UpdateAsync(e);
+                            Rebuild();
+                        }
+                        catch (Exception ex) { App.Log("Calendar: undo moving an event", ex); }
+                    });
                 }
-                Rebuild();
                 return;
+            }
+            case OccurrenceKind.Item when o.Item?.Move is { } move:
+                await MoveItemAsync(o, move, newStart, withTime: !keepAllDay);
+                return;
+        }
+    }
+
+    /// <summary>A bill, a deadline, an expiry date… dropped on another day: it changes in its own tab (1.5.19).</summary>
+    private async Task MoveItemAsync(Occurrence o, CalendarMove move, DateTime to, bool withTime)
+    {
+        CalendarMoveResult? result;
+        try { result = await _moves.MoveAsync(_nav, move, o.Title, to, withTime); }
+        catch (Exception ex)
+        {
+            App.Log("Calendar: moving a date from another tab", ex);
+            _toasts.Warning("Couldn't move it");
+            return;
+        }
+        if (result == null) return;
+        if (result.Undo is not { } undo)
+        {
+            _toasts.Info(result.Text);
+            return;
+        }
+        await LoadFeedAsync();
+        _toasts.Show(result.Text, ToastKind.Info, "Undo", async () =>
+        {
+            try { await undo(); }
+            catch (Exception ex) { App.Log("Calendar: undo a move", ex); }
+            await LoadFeedAsync();
+        });
+    }
+
+    // ----- holidays (1.5.19) -----
+
+    /// <summary>The side panel's switch: holidays on the calendars (and the Today page, the date pickers).</summary>
+    public bool ShowHolidays
+    {
+        get => _settings.Current.ShowHolidays;
+        set
+        {
+            if (_settings.Current.ShowHolidays == value) return;
+            _settings.Current.ShowHolidays = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool HasHolidays => _holidays.All.Count > 0;
+
+    /// <summary>The next holiday, or what the section is for while there are none.</summary>
+    public string HolidaysText
+    {
+        get
+        {
+            var all = _holidays.All;
+            if (all.Count == 0) return "Days off and days to remember, every year: add your country's, or your own.";
+            if (!ShowHolidays) return all.Count == 1 ? "1 holiday kept, not shown" : $"{all.Count} holidays kept, not shown";
+            var next = HolidayCalendar.Between(_holidays.Active, DateTime.Today, DateTime.Today.AddYears(1)).FirstOrDefault(h => !h.IsMoved);
+            if (next == null) return "None in the coming year";
+            var days = (next.Date - DateTime.Today).Days;
+            var when = days switch { 0 => "today", 1 => "tomorrow", _ => $"in {days} days" };
+            return $"Next: {next.Name}, {HolidayCalendar.DayText(next.Date)} ({when})";
+        }
+    }
+
+    private void RaiseHolidays()
+    {
+        OnPropertyChanged(nameof(ShowHolidays));
+        OnPropertyChanged(nameof(HasHolidays));
+        OnPropertyChanged(nameof(HolidaysText));
+    }
+
+    /// <summary>The holidays: a country's or your own, changed, switched off, deleted — Save writes them, Undo puts them back.</summary>
+    [RelayCommand]
+    private async Task ManageHolidays(CalendarHoliday? select)
+    {
+        if (!_holidays.IsLoaded) await _holidays.LoadAsync();
+        var before = _holidays.All.ToList();
+        if (await _dialogs.ShowAsync(new HolidaysDialogViewModel(before, select)) is not List<CalendarHoliday> edited) return;
+        try
+        {
+            var saved = await _holidays.SaveAsync(edited, before);
+            if (saved.Added + saved.Changed + saved.Deleted == 0) return;
+            var parts = new List<string>();
+            if (saved.Added > 0) parts.Add($"{saved.Added} added");
+            if (saved.Changed > 0) parts.Add($"{saved.Changed} changed");
+            if (saved.Deleted > 0) parts.Add($"{saved.Deleted} deleted");
+            var message = "Holidays: " + string.Join(", ", parts);
+            // marked private while private items are hidden: gone from the calendar and the list, so say why
+            bool hidden = saved.MadePrivate > 0 && !_settings.Current.ShowPrivate;
+            if (hidden) message += saved.MadePrivate == 1 ? " — the private one is hidden now" : $" — the {saved.MadePrivate} private ones are hidden now";
+            if (!ShowHolidays && saved.Added > 0) ShowHolidays = true;
+            _toasts.Show(message, ToastKind.Success, "Undo", async () =>
+            {
+                try { await _holidays.RestoreAsync(before, saved.AddedIds); }
+                catch (Exception ex) { App.Log("Holidays: undo", ex); }
+            }, durationMs: hidden ? 6000 : 3600);
+        }
+        catch (Exception ex)
+        {
+            App.Log("Holidays: saving", ex);
+            _toasts.Error("Couldn't save the holidays");
         }
     }
 
@@ -730,5 +917,9 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         _toasts.Success($"Exported {_events.Count} event(s) (unencrypted)");
     }
 
-    public void Dispose() => _clock.Stop();
+    public void Dispose()
+    {
+        _clock.Stop();
+        _holidays.Changed -= OnHolidaysChanged;
+    }
 }

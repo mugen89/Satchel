@@ -1,14 +1,75 @@
 using System.Globalization;
+using System.Windows.Input;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Satchel.Behaviors;
 using Satchel.Core;
 using Satchel.Services;
+using Satchel.ViewModels.Dialogs;
 
 namespace Satchel.ViewModels;
 
 // ===== 1.5.3: GitHub → Following — other people's projects, checked for new releases =====
+
+/// <summary>A group to put a project in (1.5.19): in the row's menu and the project's panel. "" = no group, "+" = a new one.</summary>
+public sealed class GitHubGroupOption
+{
+    public required string Name { get; init; }
+    public required string Color { get; init; }
+    public bool IsOn { get; init; }
+    public required ICommand Pick { get; init; }
+    public string Label => Name switch { "" => "No group", "+" => "New group…", _ => Name };
+    public bool IsNone => Name.Length == 0;
+    public bool IsNew => Name == "+";
+    public bool IsGroup => !IsNone && !IsNew;
+}
+
+/// <summary>A colour for a group, in its menu.</summary>
+public sealed record GitHubColorOption(string Key, string Name, bool IsOn, ICommand Pick);
+
+/// <summary>A chip above the list (1.5.19): a group (or "no group"), or one of your tags. A click shows only those.</summary>
+public sealed record GitHubFollowChip(string Kind, string Value, string Label, string Color, int Count, bool IsOn)
+{
+    public bool IsTag => Kind == "tag";
+    public string Text => IsTag ? "#" + Label : Label;
+    public string Tip => Kind switch
+    {
+        "tag" => IsOn ? "Showing the projects tagged #" + Label + " — click to show all" : "Only the projects tagged #" + Label,
+        "none" => IsOn ? "Showing the projects in no group — click to show all" : "Only the projects in no group",
+        _ => IsOn ? "Showing " + Label + " — click to show all" : "Only " + Label
+    };
+}
+
+/// <summary>A group in the list of the projects you follow (1.5.19) — or the projects in no group.</summary>
+public sealed class GitHubFollowGroupView
+{
+    public GitHubFollowGroup? Group { get; init; }
+    public required IReadOnlyList<GitHubFollowRow> Rows { get; init; }
+    /// <summary>With no groups at all the list is one plain list, without a header.</summary>
+    public bool ShowHeader { get; init; }
+    /// <summary>How many projects are in it (before the filter).</summary>
+    public int Total { get; init; }
+    public IReadOnlyList<GitHubColorOption> Colors { get; init; } = [];
+    public ICommand? Fold { get; init; }
+    public ICommand? Rename { get; init; }
+    public ICommand? MoveUp { get; init; }
+    public ICommand? MoveDown { get; init; }
+    public ICommand? Delete { get; init; }
+
+    public bool IsGroup => Group != null;
+    public string Name => Group?.Name ?? "Not in a group";
+    public string Color => Group?.Color ?? "slate";
+    public bool IsCollapsed => ShowHeader && Group?.Collapsed == true;
+    public bool ShowRows => !IsCollapsed;
+    public int NewCount => Rows.Count(r => r.IsNew);
+    public bool HasNew => NewCount > 0;
+    public string NewText => NewCount == 1 ? "1 with news" : $"{NewCount} with news";
+    public string CountText => Rows.Count == Total ? Total.ToString("#,0", CultureInfo.CurrentCulture) : $"{Rows.Count:#,0} of {Total:#,0}";
+    public bool IsEmpty => Rows.Count == 0;
+    public string EmptyText => Total == 0 ? "Empty — drag a project here, or pick this group in a project's menu." : "None of them match the filter.";
+    public string FoldGlyph => IsCollapsed ? Glyphs.ChevronRight : Glyphs.ChevronDown;
+}
 
 /// <summary>A project you follow, in the list.</summary>
 public sealed class GitHubFollowRow
@@ -18,6 +79,16 @@ public sealed class GitHubFollowRow
     /// <summary>Updates out since you last looked.</summary>
     public int NewCount { get; init; }
     public bool IsSelected { get; init; }
+    /// <summary>The groups to move it to, from its menu (1.5.19).</summary>
+    public IReadOnlyList<GitHubGroupOption> GroupOptions { get; init; } = [];
+
+    /// <summary>Your tags for it (1.5.19).</summary>
+    public IReadOnlyList<string> Labels => Follow.Labels;
+    public bool HasLabels => Follow.Labels.Count > 0;
+    /// <summary>The first line of your note (1.5.19).</summary>
+    public string NotePreview => GitHubUpdates.NotePreview(Follow.Note);
+    public bool HasNote => NotePreview.Length > 0;
+    public string NoteTip => Follow.Note.Trim();
 
     public string FullName => Follow.FullName;
     public string Owner => Follow.Owner;
@@ -144,6 +215,14 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     public bool WatchCommits => Follow.Watch == GitHubWatch.Commits;
 
     [ObservableProperty] private string _note;
+    /// <summary>Goes up to put the cursor in the note (the row menu's "Note…", 1.5.19).</summary>
+    [ObservableProperty] private int _noteFocusTick;
+    /// <summary>Its tags (1.5.19).</summary>
+    [ObservableProperty] private IReadOnlyList<string> _labels = [];
+    /// <summary>The groups to pick from, with "no group" and a new one (1.5.19).</summary>
+    [ObservableProperty] private IReadOnlyList<GitHubGroupOption> _groupOptions = [];
+    /// <summary>Tags typed to add (Enter).</summary>
+    [ObservableProperty] private string _newLabel = "";
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private bool _notify;
     [ObservableProperty] private string _checkedText = "";
@@ -159,8 +238,10 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     public bool HasReleases => Releases.Count > 0;
     public bool HasCommits => Commits.Count > 0;
     public bool HasTags => Tags.Count > 0;
+    public bool HasLabels => Labels.Count > 0;
     public bool HasError => ErrorText.Length > 0;
     public bool IsEmpty => Releases.Count == 0 && Commits.Count == 0 && Tags.Count == 0;
+    partial void OnLabelsChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasLabels));
     partial void OnReleasesChanged(IReadOnlyList<GitHubReleaseCard> value) { OnPropertyChanged(nameof(HasReleases)); OnPropertyChanged(nameof(IsEmpty)); }
     partial void OnCommitsChanged(IReadOnlyList<GitHubCommitLine> value) { OnPropertyChanged(nameof(HasCommits)); OnPropertyChanged(nameof(IsEmpty)); }
     partial void OnTagsChanged(IReadOnlyList<GitHubTagLine> value) { OnPropertyChanged(nameof(HasTags)); OnPropertyChanged(nameof(IsEmpty)); }
@@ -186,6 +267,8 @@ public sealed partial class GitHubFollowDetail : ObservableObject
         foreach (var u in GitHubUpdates.Unseen(f)) _newKeys.Add(u.Key);
         var r = f.Repo;
         Notify = f.Notify;
+        if (!Labels.SequenceEqual(f.Labels)) Labels = f.Labels.ToList();
+        GroupOptions = _owner.GroupOptionsFor(f);
         OnPropertyChanged(nameof(Avatar));
         OnPropertyChanged(nameof(FullName));
         OnPropertyChanged(nameof(Description));
@@ -241,7 +324,39 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     [RelayCommand] private Task SetWatch(string? watch) => _owner.SetWatchAsync(this, watch ?? GitHubWatch.Releases);
     [RelayCommand] private Task Refresh() => _owner.CheckOneAsync(this);
 
-    public void Stop() => _noteTimer.Stop();
+    /// <summary>The tags typed in the box join its tags (1.5.19).</summary>
+    [RelayCommand]
+    private async Task AddLabel()
+    {
+        var add = GitHubUpdates.SplitLabels(NewLabel);
+        NewLabel = "";
+        if (add.Count > 0) await _owner.SetLabelsAsync(Follow, Follow.Labels.Concat(add));
+    }
+
+    [RelayCommand]
+    private async Task RemoveLabel(string? label)
+    {
+        if (string.IsNullOrEmpty(label)) return;
+        await _owner.SetLabelsAsync(Follow, Follow.Labels.Where(t => !string.Equals(t, label, StringComparison.CurrentCultureIgnoreCase)));
+    }
+
+    /// <summary>Its tags, ticked among every tag you use.</summary>
+    [RelayCommand] private Task EditTags() => _owner.EditTagsAsync(Follow);
+
+    /// <summary>The note now, without waiting for the pause after typing (closing the project, say).</summary>
+    public async Task FlushNoteAsync()
+    {
+        if (!_noteTimer.IsEnabled) return;
+        _noteTimer.Stop();
+        await _owner.SaveNoteAsync(Follow, Note);
+    }
+
+    public void Stop()
+    {
+        // a note typed a moment ago isn't lost when the project closes
+        if (_noteTimer.IsEnabled) _ = FlushNoteAsync();
+        _noteTimer.Stop();
+    }
 }
 
 /// <summary>
@@ -254,12 +369,14 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     private readonly GitHubService _github;
     private readonly ToastService _toasts;
     private readonly WebService _web;
+    private readonly DialogService _dialogs;
 
-    public GitHubFollowingSection(GitHubService github, ToastService toasts, WebService web)
+    public GitHubFollowingSection(GitHubService github, ToastService toasts, WebService web, DialogService dialogs)
     {
         _github = github;
         _toasts = toasts;
         _web = web;
+        _dialogs = dialogs;
     }
 
     [ObservableProperty] private string _input = "";
@@ -268,6 +385,16 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     [ObservableProperty] private IReadOnlyList<GitHubPick> _picks = [];
     [ObservableProperty] private string _picksTitle = "";
     [ObservableProperty] private IReadOnlyList<GitHubFollowRow> _rows = [];
+    /// <summary>The list in its groups (1.5.19); one plain section while there are no groups.</summary>
+    [ObservableProperty] private IReadOnlyList<GitHubFollowGroupView> _sections = [];
+    /// <summary>The groups and tags to show only some by (1.5.19).</summary>
+    [ObservableProperty] private IReadOnlyList<GitHubFollowChip> _chips = [];
+    /// <summary>Only one group: null = every group, "" = the projects in no group.</summary>
+    [ObservableProperty] private string? _groupFilter;
+    /// <summary>Only the projects with this tag (null = any).</summary>
+    [ObservableProperty] private string? _tagFilter;
+    /// <summary>"Lately", or "Lately · Tools" while a chip is on.</summary>
+    [ObservableProperty] private string _latelyTitle = "Lately";
     [ObservableProperty] private IReadOnlyList<GitHubFollowUpdateRow> _updates = [];
     [ObservableProperty] private GitHubFollowDetail? _selected;
     [ObservableProperty] private string _statusText = "";
@@ -282,6 +409,10 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     public bool HasPicks => Picks.Count > 0;
     public bool HasRows => _total > 0;
     public bool IsEmpty => _total == 0;
+    public bool HasChips => Chips.Count > 0;
+    public bool IsChipOn => GroupFilter != null || TagFilter != null;
+    /// <summary>Nothing matches the filter or the chips (1.5.19).</summary>
+    public bool NoMatches => _total > 0 && Rows.Count == 0;
     public bool HasUpdates => Updates.Count > 0;
     public bool HasSelected => Selected != null;
     public bool HasNew => NewCount > 0;
@@ -309,6 +440,19 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     partial void OnUpdatesChanged(IReadOnlyList<GitHubFollowUpdateRow> value) => OnPropertyChanged(nameof(HasUpdates));
     partial void OnNewCountChanged(int value) => OnPropertyChanged(nameof(HasNew));
     partial void OnFilterChanged(string value) => Fill();
+    partial void OnGroupFilterChanged(string? value) { if (!_quietChips) Fill(); }
+    partial void OnTagFilterChanged(string? value) { if (!_quietChips) Fill(); }
+
+    /// <summary>Set while a chip changes without filling the list again (Fill itself, renames).</summary>
+    private bool _quietChips;
+
+    private void SetChipsQuietly(string? group, string? tag)
+    {
+        _quietChips = true;
+        try { GroupFilter = group; TagFilter = tag; }
+        finally { _quietChips = false; }
+    }
+    partial void OnChipsChanged(IReadOnlyList<GitHubFollowChip> value) => OnPropertyChanged(nameof(HasChips));
     partial void OnInputChanged(string value) => InputError = "";
 
     partial void OnSelectedChanged(GitHubFollowDetail? oldValue, GitHubFollowDetail? newValue)
@@ -336,28 +480,91 @@ public sealed partial class GitHubFollowingSection : ObservableObject
 
     // ----- the list -----
 
+    private static bool Same(string? a, string? b) => string.Equals(a ?? "", b ?? "", StringComparison.CurrentCultureIgnoreCase);
+
+    private static bool HasLabel(GitHubFollow f, string label) => f.Labels.Any(t => Same(t, label));
+
+    /// <summary>The text filter: name, description, language, your note, its group and tags ("#cli" looks at the tags only).</summary>
+    private static bool Matches(GitHubFollow f, string q)
+    {
+        if (q.Length == 0) return true;
+        if (q.Length > 1 && q[0] == '#')
+        {
+            var tag = q[1..].Trim();
+            return tag.Length == 0 || f.Labels.Any(t => t.Contains(tag, StringComparison.CurrentCultureIgnoreCase));
+        }
+        return f.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) || (f.Repo?.Description ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+               || (f.Repo?.Language ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) || f.Note.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+               || f.Group.Contains(q, StringComparison.CurrentCultureIgnoreCase) || f.Labels.Any(t => t.Contains(q, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    /// <summary>What the chips let through: one group (or none), one tag.</summary>
+    private bool PassesChips(GitHubFollow f) =>
+        (GroupFilter == null || Same(f.Group, GroupFilter)) && (TagFilter == null || HasLabel(f, TagFilter));
+
     public void Fill()
     {
         var following = _github.Following;
         var items = following.Items;
         _total = items.Count;
+        // a chip for a group or a tag that's gone lets go (quietly, so this doesn't fill again)
+        var groupGone = GroupFilter != null
+            && (GroupFilter.Length > 0 ? _github.FindGroup(GroupFilter) == null : following.Groups.Count == 0 || items.All(f => f.Group.Length > 0));
+        var tagGone = TagFilter != null && !items.Any(f => HasLabel(f, TagFilter));
+        if (groupGone || tagGone) SetChipsQuietly(groupGone ? null : GroupFilter, tagGone ? null : TagFilter);
+
+        var chipped = items.Where(PassesChips).ToList();
         var q = Filter.Trim();
-        var rows = items
-            .Where(f => q.Length == 0 || f.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) || (f.Repo?.Description ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
-                        || (f.Repo?.Language ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) || f.Note.Contains(q, StringComparison.OrdinalIgnoreCase))
-            .Select(f => new GitHubFollowRow { Follow = f, Latest = GitHubUpdates.Latest(f), NewCount = GitHubUpdates.Unseen(f).Count, IsSelected = ReferenceEquals(Selected?.Follow, f) })
+        var rows = chipped.Where(f => Matches(f, q))
+            .Select(f => new GitHubFollowRow
+            {
+                Follow = f, Latest = GitHubUpdates.Latest(f), NewCount = GitHubUpdates.Unseen(f).Count, IsSelected = ReferenceEquals(Selected?.Follow, f),
+                GroupOptions = GroupOptionsFor(f)
+            })
             .OrderByDescending(r => r.IsNew).ThenByDescending(r => r.Latest?.At ?? DateTime.MinValue).ThenBy(r => r.FullName, StringComparer.OrdinalIgnoreCase)
             .ToList();
         Rows = rows;
+
+        // 1.5.19: in their groups (in the groups' order), then the ones in no group
+        var sections = new List<GitHubFollowGroupView>();
+        if (following.Groups.Count == 0)
+            sections.Add(new GitHubFollowGroupView { Rows = rows, Total = items.Count });
+        else
+        {
+            bool narrowed = q.Length > 0 || TagFilter != null;
+            foreach (var g in following.Groups)
+            {
+                if (GroupFilter != null && !(GroupFilter.Length > 0 && Same(g.Name, GroupFilter))) continue;
+                var members = rows.Where(r => Same(r.Follow.Group, g.Name)).ToList();
+                // while a filter narrows the list a group with no match is left out; otherwise an empty group shows, to drag into
+                if (members.Count == 0 && narrowed) continue;
+                sections.Add(SectionFor(g, members, items.Count(f => Same(f.Group, g.Name))));
+            }
+            if (GroupFilter is null or "")
+            {
+                var loose = rows.Where(r => r.Follow.Group.Length == 0).ToList();
+                if (loose.Count > 0) sections.Add(SectionFor(null, loose, items.Count(f => f.Group.Length == 0)));
+            }
+        }
+        Sections = sections;
+        Chips = BuildChips(items);
+
         NewCount = items.Count(GitHubUpdates.IsNew);
         CountText = rows.Count == items.Count ? (items.Count == 1 ? "1 project" : $"{items.Count:#,0} projects") : $"{rows.Count:#,0} of {items.Count:#,0}";
-        // what came out lately, across them all
-        Updates = items.SelectMany(f =>
+        // what came out lately, across them all (the ones the chips show)
+        Updates = chipped.SelectMany(f =>
             {
                 var unseen = GitHubUpdates.Unseen(f).Select(u => u.Key).ToHashSet(StringComparer.Ordinal);
                 return GitHubUpdates.Of(f).Where(u => u.At != null).Take(f.WatchesCommits ? 3 : 4).Select(u => new GitHubFollowUpdateRow(f, u, unseen.Contains(u.Key)));
             })
             .OrderByDescending(u => u.Update.At).Take(30).ToList();
+        LatelyTitle = string.Join(" · ", new[]
+        {
+            "Lately", GroupFilter == null ? "" : GroupFilter.Length == 0 ? "no group" : _github.FindGroup(GroupFilter)?.Name ?? GroupFilter,
+            TagFilter == null ? "" : "#" + TagFilter
+        }.Where(s => s.Length > 0));
+        OnPropertyChanged(nameof(IsChipOn));
+        OnPropertyChanged(nameof(NoMatches));
         var rate = _github.Snapshot.RateLimit > 0 && _github.Snapshot.RateRemaining >= 0 ? $" · {_github.Snapshot.RateRemaining:#,0} of {_github.Snapshot.RateLimit:#,0} requests left this hour" : "";
         StatusText = items.Count == 0 ? "" : _github.IsCheckingFollowing ? "Checking the projects you follow…"
             : (following.CheckedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet") + rate + (following.LastError.Length > 0 ? " · " + following.LastError : "");
@@ -487,11 +694,194 @@ public sealed partial class GitHubFollowingSection : ObservableObject
 
     public Task SaveAsync() => _github.SaveFollowingAsync();
 
-    public async Task SaveNoteAsync(GitHubFollow f, string note)
+    /// <summary>The note (the list shows its first line, 1.5.19).</summary>
+    public Task SaveNoteAsync(GitHubFollow f, string note) => _github.SetNoteAsync(f, note);
+
+    // ----- groups, tags and notes (1.5.19) -----
+
+    private GitHubFollowGroupView SectionFor(GitHubFollowGroup? g, List<GitHubFollowRow> rows, int total)
     {
-        f.Note = note.Trim().Length == 0 ? "" : note;
-        await _github.SaveFollowingAsync();
+        if (g == null) return new GitHubFollowGroupView { Rows = rows, Total = total, ShowHeader = true };
+        return new GitHubFollowGroupView
+        {
+            Group = g, Rows = rows, Total = total, ShowHeader = true,
+            Colors = Palettes.Tags.Select(c => new GitHubColorOption(c.Key, c.Name, c.Key == g.Color, new AsyncRelayCommand(() => _github.SetGroupColorAsync(g, c.Key)))).ToList(),
+            Fold = new AsyncRelayCommand(() => _github.SetGroupCollapsedAsync(g, !g.Collapsed)),
+            Rename = new AsyncRelayCommand(() => RenameGroupAsync(g)),
+            MoveUp = new AsyncRelayCommand(() => _github.MoveGroupAsync(g, -1)),
+            MoveDown = new AsyncRelayCommand(() => _github.MoveGroupAsync(g, 1)),
+            Delete = new AsyncRelayCommand(() => DeleteGroupAsync(g))
+        };
     }
+
+    private List<GitHubFollowChip> BuildChips(List<GitHubFollow> items)
+    {
+        var chips = new List<GitHubFollowChip>();
+        if (_github.Following.Groups.Count > 0)
+        {
+            foreach (var g in _github.Following.Groups)
+                chips.Add(new GitHubFollowChip("group", g.Name, g.Name, g.Color, items.Count(f => Same(f.Group, g.Name)), GroupFilter is { Length: > 0 } on && Same(on, g.Name)));
+            var loose = items.Count(f => f.Group.Length == 0);
+            if (loose > 0) chips.Add(new GitHubFollowChip("none", "", "No group", "slate", loose, GroupFilter == ""));
+        }
+        foreach (var t in _github.AllLabels())
+            chips.Add(new GitHubFollowChip("tag", t, t, "slate", items.Count(f => HasLabel(f, t)), TagFilter != null && Same(TagFilter, t)));
+        return chips;
+    }
+
+    /// <summary>Where a project can go: every group, no group, a new one.</summary>
+    public IReadOnlyList<GitHubGroupOption> GroupOptionsFor(GitHubFollow f)
+    {
+        var list = _github.Following.Groups
+            .Select(g => new GitHubGroupOption { Name = g.Name, Color = g.Color, IsOn = Same(f.Group, g.Name), Pick = new AsyncRelayCommand(() => MoveToGroupAsync(f, g.Name)) })
+            .ToList();
+        list.Add(new GitHubGroupOption { Name = "", Color = "slate", IsOn = f.Group.Length == 0, Pick = new AsyncRelayCommand(() => MoveToGroupAsync(f, "")) });
+        list.Add(new GitHubGroupOption { Name = "+", Color = "slate", Pick = new AsyncRelayCommand(() => MoveToNewGroupAsync(f)) });
+        return list;
+    }
+
+    private static string GroupText(string group) => group.Length == 0 ? "no group" : group;
+
+    /// <summary>Into a group ("" = none). A toast says where it went, with Undo (a folded group hides it).</summary>
+    public async Task MoveToGroupAsync(GitHubFollow f, string group)
+    {
+        var before = f.Group;
+        var name = GitHubUpdates.CleanGroup(group);
+        if (Same(before, name)) return;
+        await _github.SetGroupAsync([f], name);
+        var project = f.Repo?.Name is { Length: > 0 } n ? n : f.Name;
+        _toasts.Show($"{project} → {GroupText(f.Group)}", ToastKind.Info, "Undo", async () =>
+        {
+            try { await _github.SetGroupAsync([f], before); }
+            catch (Exception ex) { App.Log("GitHub following: undo the group", ex); }
+        });
+    }
+
+    private async Task MoveToNewGroupAsync(GitHubFollow f)
+    {
+        var name = await _dialogs.PromptAsync("New group", $"A group for {f.FullName} — and for others you'll add to it.", "", "e.g. Tools, Libraries, Games", "Create");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        await MoveToGroupAsync(f, name);
+    }
+
+    /// <summary>A new, empty group (drag projects into it, or pick it in a project's menu).</summary>
+    [RelayCommand]
+    private async Task NewGroup()
+    {
+        var name = await _dialogs.PromptAsync("New group", "Groups sort the projects you follow: tools, libraries, games… Drag a project onto a group to put it there.", "",
+            "e.g. Tools, Libraries, Games", "Create");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var have = _github.FindGroup(name);
+        var group = await _github.AddGroupAsync(name);
+        if (group != null && have != null) _toasts.Info($"You have a group called {group.Name} already");
+    }
+
+    private async Task RenameGroupAsync(GitHubFollowGroup g)
+    {
+        var name = await _dialogs.PromptAsync("Rename the group", "Another group's name puts the two together.", g.Name, "Group name", "Rename");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (GroupFilter != null && Same(GroupFilter, g.Name)) SetChipsQuietly(GitHubUpdates.CleanGroup(name), TagFilter);
+        await _github.RenameGroupAsync(g, name);
+    }
+
+    private async Task DeleteGroupAsync(GitHubFollowGroup g)
+    {
+        var (index, members) = await _github.DeleteGroupAsync(g);
+        if (index < 0) return;
+        _toasts.Show(members.Count == 0 ? $"Deleted the group {g.Name}" : $"Deleted the group {g.Name} — its {(members.Count == 1 ? "project is" : $"{members.Count} projects are")} in no group now",
+            ToastKind.Info, "Undo", async () =>
+            {
+                try { await _github.RestoreGroupAsync(g, index, members); }
+                catch (Exception ex) { App.Log("GitHub following: undo deleting a group", ex); }
+            });
+    }
+
+    /// <summary>A project dropped on a group (or on the projects in no group).</summary>
+    [RelayCommand]
+    private async Task DropOnGroup(DropEventArgs? args)
+    {
+        if (args?.Data is not GitHubFollowRow row || args.Target is not GitHubFollowGroupView section) return;
+        await MoveToGroupAsync(row.Follow, section.Group?.Name ?? "");
+    }
+
+    [RelayCommand]
+    private void ToggleChip(GitHubFollowChip? chip)
+    {
+        if (chip == null) return;
+        if (chip.IsTag) TagFilter = chip.IsOn ? null : chip.Value;
+        else GroupFilter = chip.IsOn ? null : chip.Kind == "none" ? "" : chip.Value;
+    }
+
+    /// <summary>Every project again: no chip, no filter.</summary>
+    [RelayCommand]
+    private void ShowAll()
+    {
+        SetChipsQuietly(null, null);
+        if (Filter.Length > 0) Filter = "";
+        else Fill();
+    }
+
+    public Task SetLabelsAsync(GitHubFollow f, IEnumerable<string> labels) => _github.SetLabelsAsync(f, labels);
+
+    /// <summary>A project's tags: tick among every tag you use, or add new ones.</summary>
+    public async Task EditTagsAsync(GitHubFollow f)
+    {
+        var dialog = new FollowTagsDialogViewModel(f.FullName, f.Labels, _github.AllLabels());
+        if (await _dialogs.ShowAsync(dialog) is not List<string> labels) return;
+        await _github.SetLabelsAsync(f, labels);
+    }
+
+    [RelayCommand]
+    private async Task EditTags(object? target)
+    {
+        if (FollowOf(target) is { } f) await EditTagsAsync(f);
+    }
+
+    /// <summary>Opens the project with the cursor in its note.</summary>
+    [RelayCommand]
+    private async Task EditNote(object? target)
+    {
+        if (FollowOf(target) is not { } f) return;
+        if (!ReferenceEquals(Selected?.Follow, f)) await OpenAsync(f.FullName);
+        if (Selected != null) Selected.NoteFocusTick++;
+    }
+
+    /// <summary>Renames a tag on every project that has it.</summary>
+    [RelayCommand]
+    private async Task RenameTag(GitHubFollowChip? chip)
+    {
+        if (chip is not { IsTag: true }) return;
+        var name = await _dialogs.PromptAsync("Rename the tag", $"On every project tagged #{chip.Value}.", chip.Value, "Tag", "Rename");
+        if (string.IsNullOrWhiteSpace(name) || GitHubUpdates.CleanLabel(name) == chip.Value) return;
+        if (TagFilter != null && Same(TagFilter, chip.Value)) SetChipsQuietly(GroupFilter, GitHubUpdates.CleanLabel(name));
+        await _github.RenameLabelAsync(chip.Value, name);
+    }
+
+    /// <summary>Takes a tag off every project (Undo puts it back).</summary>
+    [RelayCommand]
+    private async Task RemoveTag(GitHubFollowChip? chip)
+    {
+        if (chip is not { IsTag: true }) return;
+        var had = _github.Following.Items.Where(f => HasLabel(f, chip.Value)).ToList();
+        var count = await _github.RenameLabelAsync(chip.Value, "");
+        if (count == 0) return;
+        _toasts.Show($"Took #{chip.Value} off {(count == 1 ? "1 project" : $"{count} projects")}", ToastKind.Info, "Undo", async () =>
+        {
+            try
+            {
+                foreach (var f in had.Where(f => _github.Following.Items.Contains(f))) await _github.SetLabelsAsync(f, f.Labels.Append(chip.Value));
+            }
+            catch (Exception ex) { App.Log("GitHub following: undo taking a tag off", ex); }
+        });
+    }
+
+    private GitHubFollow? FollowOf(object? target) => target switch
+    {
+        GitHubFollowRow r => r.Follow,
+        GitHubFollowDetail d => d.Follow,
+        GitHubFollow g => g,
+        _ => Selected?.Follow
+    };
 
     public async Task SetWatchAsync(GitHubFollowDetail detail, string watch)
     {
@@ -544,12 +934,13 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         await _github.MarkSeenAsync(row.Follow);
     }
 
-    /// <summary>Esc: the picks, then the project open, then the filter.</summary>
+    /// <summary>Esc: the picks, then the project open, then the filter, then the chips.</summary>
     public bool OnEscape()
     {
         if (HasPicks) { ClosePicks(); return true; }
         if (Selected != null) { Selected = null; return true; }
         if (Filter.Length > 0) { Filter = ""; return true; }
+        if (IsChipOn) { ShowAll(); return true; }
         return false;
     }
 

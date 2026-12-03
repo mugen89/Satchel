@@ -41,6 +41,10 @@ public sealed class GitHubFollow
     public DateTime AddedAt { get; set; } = DateTime.Now;
     /// <summary>A note of your own about it.</summary>
     public string Note { get; set; } = "";
+    /// <summary>The group it's in (1.5.19): a <see cref="GitHubFollowGroup"/>'s name, "" for none.</summary>
+    public string Group { get; set; } = "";
+    /// <summary>Your own tags for it (1.5.19) — "tags" on screen. (<see cref="Tags"/> are the project's git tags.)</summary>
+    public List<string> Labels { get; set; } = [];
 
     public GitHubRepo? Repo { get; set; }
     public string AvatarUrl { get; set; } = "";
@@ -78,10 +82,22 @@ public sealed record GitHubUpdate(string Key, string Kind, string Title, string 
     public bool IsRelease => Kind is "release" or "prerelease";
 }
 
+/// <summary>A group of the projects you follow (1.5.19): tools, libraries, games… Each project is in one group or none.</summary>
+public sealed class GitHubFollowGroup
+{
+    public string Name { get; set; } = "";
+    /// <summary>A palette key (<see cref="Core.Palettes.Tags"/>).</summary>
+    public string Color { get; set; } = "teal";
+    /// <summary>Folded in the list: only its header shows.</summary>
+    public bool Collapsed { get; set; }
+}
+
 /// <summary>The projects you follow and how they're checked (kept encrypted, apart from the account: disconnecting keeps them).</summary>
 public sealed class GitHubFollowing
 {
     public List<GitHubFollow> Items { get; set; } = [];
+    /// <summary>Your groups, in the order they're listed (1.5.19).</summary>
+    public List<GitHubFollowGroup> Groups { get; set; } = [];
     /// <summary>Toasts for updates (each project can be quiet on its own too).</summary>
     public bool Notify { get; set; } = true;
     /// <summary>Minutes between checks while Satchel is open (0 = only by hand).</summary>
@@ -210,6 +226,34 @@ public static partial class GitHubUpdates
     /// <summary>"owner/name" when the text is a project, else null.</summary>
     public static string? ParseRepo(string? input) => ReadInput(input) is ("repo", var v) ? v : null;
 
+    // ----- groups and tags (1.5.19) -----
+
+    /// <summary>A tag as it's kept: no "#" in front, spaces tidied, at most 40 characters ("" when nothing's left).</summary>
+    public static string CleanLabel(string? text)
+    {
+        var s = string.Join(' ', (text ?? "").Trim().TrimStart('#').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return s.Length > 40 ? s[..40].TrimEnd() : s;
+    }
+
+    /// <summary>Tags typed in a box: "cli, #windows; rust" → cli, windows, rust (each once).</summary>
+    public static List<string> SplitLabels(string? text) =>
+        (text ?? "").Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(CleanLabel).Where(t => t.Length > 0)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>A group's name as it's kept ("" for none): spaces tidied, at most 40 characters.</summary>
+    public static string CleanGroup(string? text)
+    {
+        var s = string.Join(' ', (text ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return s.Length > 40 ? s[..40].TrimEnd() : s;
+    }
+
+    /// <summary>The first line of a note, for the list (at most about 140 characters).</summary>
+    public static string NotePreview(string? note)
+    {
+        var line = (note ?? "").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+        return line.Length > 140 ? line[..139].TrimEnd() + "…" : line;
+    }
+
     /// <summary>Release notes as simple lines: HTML and pictures go, at most <paramref name="limit"/> lines.</summary>
     public static (List<ReleaseNotes.Line> Lines, bool More) NoteLines(string body, int limit)
     {
@@ -274,9 +318,177 @@ public sealed partial class GitHubService
                 f.Releases ??= [];
                 f.Tags ??= [];
                 f.Commits ??= [];
+                f.Note ??= "";
+                f.Group = GitHubUpdates.CleanGroup(f.Group);
+                f.Labels = (f.Labels ?? []).Select(GitHubUpdates.CleanLabel).Where(t => t.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+            }
+            // 1.5.19: groups — one per name; a project's group that isn't listed (a copy from before, say) is listed again
+            Following.Groups = (Following.Groups ?? []).Where(g => g != null && GitHubUpdates.CleanGroup(g.Name).Length > 0)
+                .Select(g => { g.Name = GitHubUpdates.CleanGroup(g.Name); g.Color = string.IsNullOrWhiteSpace(g.Color) ? "teal" : g.Color; return g; })
+                .DistinctBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            foreach (var f in Following.Items.Where(f => f.Group.Length > 0))
+            {
+                if (FindGroup(f.Group) is { } g) f.Group = g.Name;
+                else Following.Groups.Add(new GitHubFollowGroup { Name = f.Group, Color = NextGroupColor() });
             }
         }
         catch (JsonException) { Following = new GitHubFollowing(); }
+    }
+
+    // ----- groups, tags and notes (1.5.19) -----
+
+    public GitHubFollowGroup? FindGroup(string? name)
+    {
+        var n = GitHubUpdates.CleanGroup(name);
+        return n.Length == 0 ? null : Following.Groups.FirstOrDefault(g => string.Equals(g.Name, n, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    /// <summary>The projects in a group (none given: those in no group).</summary>
+    public List<GitHubFollow> MembersOf(GitHubFollowGroup? group) =>
+        Following.Items.Where(f => group == null ? f.Group.Length == 0 : string.Equals(f.Group, group.Name, StringComparison.CurrentCultureIgnoreCase)).ToList();
+
+    /// <summary>A colour the groups don't use yet (they take turns once all are used).</summary>
+    private string NextGroupColor()
+    {
+        var keys = Core.Palettes.Tags.Select(t => t.Key).Where(k => k != "slate").ToList();
+        var used = Following.Groups.Select(g => g.Color).ToHashSet();
+        return keys.FirstOrDefault(k => !used.Contains(k)) ?? keys[Following.Groups.Count % keys.Count];
+    }
+
+    /// <summary>Every tag you've used, the most used first (then A–Z).</summary>
+    public List<string> AllLabels() => Following.Items.SelectMany(f => f.Labels)
+        .GroupBy(t => t, StringComparer.CurrentCultureIgnoreCase)
+        .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => g.First()).ToList();
+
+    private async Task SaveAndRaiseAsync()
+    {
+        await SaveFollowingAsync();
+        RaiseFollowing();
+    }
+
+    /// <summary>A new group at the end of the list (the one with that name when there is one); null for an empty name.</summary>
+    public async Task<GitHubFollowGroup?> AddGroupAsync(string? name, string? color = null)
+    {
+        var n = GitHubUpdates.CleanGroup(name);
+        if (n.Length == 0) return null;
+        if (FindGroup(n) is { } have) return have;
+        var group = new GitHubFollowGroup { Name = n, Color = string.IsNullOrWhiteSpace(color) ? NextGroupColor() : color };
+        Following.Groups.Add(group);
+        await SaveAndRaiseAsync();
+        return group;
+    }
+
+    /// <summary>Puts projects into a group ("" = none); a name that isn't a group yet makes one.</summary>
+    public async Task SetGroupAsync(IReadOnlyCollection<GitHubFollow> items, string? group)
+    {
+        var n = GitHubUpdates.CleanGroup(group);
+        if (n.Length > 0)
+        {
+            if (FindGroup(n) is { } g) n = g.Name;
+            else Following.Groups.Add(new GitHubFollowGroup { Name = n, Color = NextGroupColor() });
+        }
+        foreach (var f in items) f.Group = n;
+        await SaveAndRaiseAsync();
+    }
+
+    /// <summary>Renames a group (its projects follow). The name of another group joins the two.</summary>
+    public async Task RenameGroupAsync(GitHubFollowGroup group, string? name)
+    {
+        var n = GitHubUpdates.CleanGroup(name);
+        if (n.Length == 0 || n == group.Name) return;
+        var members = MembersOf(group);
+        if (FindGroup(n) is { } other && !ReferenceEquals(other, group))
+        {
+            Following.Groups.Remove(group);
+            n = other.Name;
+        }
+        else group.Name = n;
+        foreach (var f in members) f.Group = n;
+        await SaveAndRaiseAsync();
+    }
+
+    public async Task SetGroupColorAsync(GitHubFollowGroup group, string color)
+    {
+        if (group.Color == color) return;
+        group.Color = color;
+        await SaveAndRaiseAsync();
+    }
+
+    public async Task SetGroupCollapsedAsync(GitHubFollowGroup group, bool collapsed)
+    {
+        if (group.Collapsed == collapsed) return;
+        group.Collapsed = collapsed;
+        await SaveAndRaiseAsync();
+    }
+
+    /// <summary>Up (−1) or down (+1) in the list.</summary>
+    public async Task MoveGroupAsync(GitHubFollowGroup group, int delta)
+    {
+        var i = Following.Groups.IndexOf(group);
+        var j = i + delta;
+        if (i < 0 || j < 0 || j >= Following.Groups.Count) return;
+        Following.Groups.RemoveAt(i);
+        Following.Groups.Insert(j, group);
+        await SaveAndRaiseAsync();
+    }
+
+    /// <summary>Deletes a group; its projects stay, in no group. Where it was and who was in it (for Undo).</summary>
+    public async Task<(int Index, List<GitHubFollow> Members)> DeleteGroupAsync(GitHubFollowGroup group)
+    {
+        var index = Following.Groups.IndexOf(group);
+        var members = MembersOf(group);
+        if (index < 0) return (-1, members);
+        Following.Groups.RemoveAt(index);
+        foreach (var f in members) f.Group = "";
+        await SaveAndRaiseAsync();
+        return (index, members);
+    }
+
+    /// <summary>Undo: the group again, where it was, with the projects that were in it (those still followed and in no group since).</summary>
+    public async Task RestoreGroupAsync(GitHubFollowGroup group, int index, IEnumerable<GitHubFollow> members)
+    {
+        if (FindGroup(group.Name) == null) Following.Groups.Insert(Math.Clamp(index, 0, Following.Groups.Count), group);
+        var name = FindGroup(group.Name)!.Name;
+        foreach (var f in members.Where(m => Following.Items.Contains(m) && m.Group.Length == 0)) f.Group = name;
+        await SaveAndRaiseAsync();
+    }
+
+    /// <summary>A project's tags, all at once (tidied, each once).</summary>
+    public async Task SetLabelsAsync(GitHubFollow f, IEnumerable<string> labels)
+    {
+        var clean = labels.Select(GitHubUpdates.CleanLabel).Where(t => t.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+        // a tag you've used before keeps the way it was spelled
+        var known = AllLabels().ToDictionary(t => t, t => t, StringComparer.CurrentCultureIgnoreCase);
+        clean = clean.Select(t => known.TryGetValue(t, out var k) && !f.Labels.Contains(t, StringComparer.CurrentCultureIgnoreCase) ? k : t).ToList();
+        if (clean.SequenceEqual(f.Labels)) return;
+        f.Labels = clean;
+        await SaveAndRaiseAsync();
+    }
+
+    /// <summary>Renames a tag on every project that has it ("" takes it off them all). How many had it.</summary>
+    public async Task<int> RenameLabelAsync(string label, string? name)
+    {
+        var n = GitHubUpdates.CleanLabel(name);
+        int count = 0;
+        foreach (var f in Following.Items)
+        {
+            var i = f.Labels.FindIndex(t => string.Equals(t, label, StringComparison.CurrentCultureIgnoreCase));
+            if (i < 0) continue;
+            count++;
+            f.Labels.RemoveAt(i);
+            if (n.Length > 0 && !f.Labels.Contains(n, StringComparer.CurrentCultureIgnoreCase)) f.Labels.Insert(i, n);
+        }
+        if (count > 0) await SaveAndRaiseAsync();
+        return count;
+    }
+
+    /// <summary>A project's note ("" when it's only spaces).</summary>
+    public async Task SetNoteAsync(GitHubFollow f, string? note)
+    {
+        var n = string.IsNullOrWhiteSpace(note) ? "" : note!;
+        if (n == f.Note) return;
+        f.Note = n;
+        await SaveAndRaiseAsync();
     }
 
     public Task SaveFollowingAsync() => _store.SetSecureAsync(FollowingKey, JsonSerializer.Serialize(Following, Json));

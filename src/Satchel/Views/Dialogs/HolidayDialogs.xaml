@@ -1,0 +1,262 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- ===== 1.5.19: holidays — yours and a country's, every year ===== -->
+
+    <!-- a holiday in the list: its colour (hollow = not a day off), name, rule, next date, on or off -->
+    <DataTemplate x:Key="HolidayListRow" DataType="{x:Type dvm:HolidayRow}">
+        <Border x:Name="row" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,7,8,7" Margin="0,1" Background="Transparent" Cursor="Hand">
+            <Border.InputBindings>
+                <MouseBinding MouseAction="LeftClick" CommandParameter="{Binding}"
+                              Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl, AncestorLevel=2}}" />
+            </Border.InputBindings>
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Item.IsEnabled}" VerticalAlignment="Center" Margin="10,0,0,0"
+                          ToolTip="Shown on the calendar" />
+                <Ellipse x:Name="dot" DockPanel.Dock="Left" Width="10" Height="10" Margin="0,5,10,0" VerticalAlignment="Top" StrokeThickness="2"
+                         Fill="{Binding Item.Color, Converter={StaticResource PaletteBrush}}" Stroke="{Binding Item.Color, Converter={StaticResource PaletteBrush}}" />
+                <StackPanel x:Name="text">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
+                    <TextBlock Text="{Binding NextText}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextFaintBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <DataTemplate.Triggers>
+            <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+            </Trigger>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter TargetName="row" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Item.IsDayOff}" Value="False">
+                <Setter TargetName="dot" Property="Fill" Value="Transparent" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Item.IsEnabled}" Value="False">
+                <Setter TargetName="text" Property="Opacity" Value="0.5" />
+                <Setter TargetName="dot" Property="Opacity" Value="0.5" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type dvm:HolidaysDialogViewModel}">
+        <DockPanel Height="620">
+            <!-- title, and the two ways to add -->
+            <DockPanel DockPanel.Dock="Top">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Content="Add a country's holidays" b:Ui.Icon="{x:Static core:Glyphs.Flag}" b:Ui.MenuOnClick="True" Margin="0,0,8,0"
+                            ToolTip="Public holidays to start from — they're yours to change">
+                        <Button.ContextMenu>
+                            <ContextMenu ItemsSource="{Binding CountryChoices}">
+                                <ContextMenu.ItemContainerStyle>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                        <Setter Property="Header" Value="{Binding Label}" />
+                                        <Setter Property="ToolTip" Value="{Binding Note}" />
+                                        <Setter Property="IsEnabled" Value="{Binding IsAdded, Converter={StaticResource Not}}" />
+                                        <Setter Property="Command" Value="{Binding PlacementTarget.DataContext.AddCountryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <Setter Property="CommandParameter" Value="{Binding Code}" />
+                                    </Style>
+                                </ContextMenu.ItemContainerStyle>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Style="{StaticResource AccentButton}" Content="Add a holiday" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddHolidayCommand}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Holidays" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,16,0"
+                               Text="On the calendar every year (or once). A day off colours its day; the others only show their name." />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- what just happened; Cancel / Save -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource AccentButton}" Content="Save" Command="{Binding SaveCommand}" MinWidth="100" />
+                </StackPanel>
+                <TextBlock Text="{Binding Message}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" TextWrapping="Wrap"
+                           VerticalAlignment="Center" Margin="0,0,16,0" />
+            </DockPanel>
+
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="370" />
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- the list, in groups -->
+                <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}">
+                    <Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6,4,6,6">
+                            <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type dvm:HolidayGroup}">
+                                        <StackPanel Margin="0,0,0,6">
+                                            <DockPanel Margin="8,8,6,4" ToolTip="{Binding Note}">
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" FontSize="11.5" Content="Remove all" VerticalAlignment="Center"
+                                                        ToolTip="Takes these off the list (Cancel keeps them)" CommandParameter="{Binding}"
+                                                        Command="{Binding DataContext.RemoveGroupCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding CountText, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" FontSize="11.5" />
+                                                </TextBlock>
+                                            </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource HolidayListRow}" Focusable="False" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <StackPanel VerticalAlignment="Center" Margin="24,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{x:Static core:Glyphs.Calendar}" Style="{StaticResource Icon}" FontSize="26" Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="No holidays yet" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,12,0,4" />
+                            <TextBlock Text="Add your country's public holidays to start from, or a day of your own: a name day, a local holiday, the office's days off."
+                                       Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- the one picked -->
+                <TextBlock Grid.Column="2" Text="Pick a holiday on the left, or add one." Style="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                           Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Margin="0,0,-10,0" Padding="0,0,10,0"
+                              Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}}">
+                    <Grid DataContext="{Binding Selected}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="104" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.Resources>
+                            <Style TargetType="TextBlock" x:Key="RowLabel" BasedOn="{StaticResource Muted}">
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Margin" Value="0,12,12,0" />
+                            </Style>
+                        </Grid.Resources>
+
+                        <TextBlock Grid.Row="0" Text="Name" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Item.Name, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="{Binding NamePlaceholder}"
+                                 b:Ui.FocusOnChange="{Binding DataContext.NameFocusTick, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+
+                        <TextBlock Grid.Row="1" Text="When" Style="{StaticResource RowLabel}" />
+                        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Margin="0,12,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="A date" ToolTip="The same date every year: 3 March"
+                                             IsChecked="{Binding RuleKind, Converter={StaticResource Equals}, ConverterParameter=Fixed}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="A weekday" ToolTip="A weekday of a month: the last Monday of May"
+                                             IsChecked="{Binding RuleKind, Converter={StaticResource Equals}, ConverterParameter=Weekday}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Around Easter" ToolTip="Days from Easter Sunday, Western or Orthodox: Good Friday, Easter Monday"
+                                             IsChecked="{Binding RuleKind, Converter={StaticResource Equals}, ConverterParameter=Easter}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Once" ToolTip="One year only: a bridge day, a one-off day off"
+                                             IsChecked="{Binding RuleKind, Converter={StaticResource Equals}, ConverterParameter=Once}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- the date, the way the rule needs it -->
+                        <Border Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" Padding="14,12" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}">
+                            <StackPanel>
+                                <!-- the panel is ~310 px wide: the combos share it (no fixed widths that add up past it) -->
+                                <Grid Visibility="{Binding IsFixed, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="72" />
+                                        <ColumnDefinition Width="*" MaxWidth="170" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Every year on" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding DataContext.DayChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" SelectedItem="{Binding Item.Day}" />
+                                    <ComboBox Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding DataContext.MonthChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Item.Month}" />
+                                </Grid>
+                                <Grid Visibility="{Binding IsWeekday, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" MaxWidth="120" />
+                                        <ColumnDefinition Width="*" MaxWidth="150" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="The" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding DataContext.NthChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Item.Nth}" />
+                                    <ComboBox Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding DataContext.WeekdayChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Item.Weekday}" />
+                                    <TextBlock Grid.Row="1" Text="of" VerticalAlignment="Center" Margin="0,8,10,0" />
+                                    <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Width="150" HorizontalAlignment="Left"
+                                              ItemsSource="{Binding DataContext.MonthChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Item.Month}" />
+                                </Grid>
+                                <StackPanel Visibility="{Binding IsEaster, Converter={StaticResource BoolToVis}}">
+                                    <ComboBox Width="190" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.EasterKinds, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding IsOrthodox}" />
+                                    <ComboBox Margin="0,8,0,0" Width="260" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.EasterChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding EasterDay}" ToolTip="Days with a name around Easter" />
+                                    <DockPanel Margin="0,10,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="or" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBox DockPanel.Dock="Left" Text="{Binding OffsetText, UpdateSourceTrigger=PropertyChanged}" Width="64" TextAlignment="Center" MinHeight="32"
+                                                 ToolTip="−2 is two days before Easter Sunday, 1 the day after" />
+                                        <TextBlock Text="days from Easter Sunday" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap" Text="−2 is two days before Easter Sunday, 1 the day after." />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding IsOnce, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="Only on" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <c:DateBox SelectedDate="{Binding OnceDate}" AllowClear="False" KeepTime="False" Width="220" MinHeight="32" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Grid.Row="3" Text="Lasts" Style="{StaticResource RowLabel}" />
+                        <ComboBox Grid.Row="3" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                  ItemsSource="{Binding DataContext.LengthChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                  SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Item.Days}" />
+
+                        <TextBlock Grid.Row="4" Text="Day off" Style="{StaticResource RowLabel}" />
+                        <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,12,0,0">
+                            <CheckBox DockPanel.Dock="Left" Style="{StaticResource Switch}" IsChecked="{Binding Item.IsDayOff}" VerticalAlignment="Center" />
+                            <TextBlock Text="Colours its day. Off: only its name shows (a name day, an observance)." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" Margin="12,0,0,0" />
+                        </DockPanel>
+
+                        <TextBlock Grid.Row="5" Text="On a weekend" Style="{StaticResource RowLabel}" Visibility="{Binding Item.IsDayOff, Converter={StaticResource BoolToVis}}" />
+                        <ComboBox Grid.Row="5" Grid.Column="1" Width="320" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                  ItemsSource="{Binding DataContext.ShiftChoices, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                  SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Item.Shift}"
+                                  Visibility="{Binding Item.IsDayOff, Converter={StaticResource BoolToVis}}"
+                                  ToolTip="A day off on a Saturday or Sunday: Bulgaria and the UK give the next working day, the US the nearest weekday" />
+
+                        <TextBlock Grid.Row="6" Text="Colour" Style="{StaticResource RowLabel}" VerticalAlignment="Top" Margin="0,14,12,0" />
+                        <c:ColorSwatches Grid.Row="6" Grid.Column="1" Margin="0,12,0,0" SelectedKey="{Binding Item.Color}" SwatchSize="20" MaxWidth="340" HorizontalAlignment="Left" />
+
+                        <TextBlock Grid.Row="7" Text="Next" Style="{StaticResource RowLabel}" VerticalAlignment="Top" Margin="0,14,12,0" />
+                        <TextBlock Grid.Row="7" Grid.Column="1" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextBrush}"
+                                   Text="{Binding DataContext.PreviewText, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+
+                        <StackPanel Grid.Row="8" Grid.Column="1" Orientation="Horizontal" Margin="0,20,0,0">
+                            <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Padding="10,0"
+                                    Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" CommandParameter="{Binding}" />
+                            <ToggleButton Style="{StaticResource Chip}" Content="Private" b:Ui.Icon="{x:Static core:Glyphs.Hide}" IsChecked="{Binding Item.IsPrivate}" Margin="8,0,0,0"
+                                          ToolTip="Left out while private items are hidden" />
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

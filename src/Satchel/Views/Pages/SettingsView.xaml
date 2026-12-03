@@ -396,6 +396,13 @@
                             <TextBlock Text="Show contact birthdays in the calendar" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.ShowHolidays}" />
+                            <StackPanel>
+                                <TextBlock Text="Show holidays" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="On the calendar, the Today page and the date pickers. Add them in Calendar → Holidays." Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}">
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.ReminderSound}" />
                             <StackPanel>
                                 <TextBlock Text="Reminder sound" Style="{StaticResource RowTitle}" />

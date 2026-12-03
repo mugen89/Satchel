@@ -14,8 +14,9 @@ public sealed record CalendarLayer(string Key, string Title, string Glyph, strin
 }
 
 /// <summary>Something with a date from another tab, ready for the calendar, Today and the reminders.</summary>
+/// <param name="Move">What it is, when the calendar can move it to another day (1.5.19): not what's done, paid or past history.</param>
 public sealed record DatedItem(string Layer, DateTime Start, DateTime End, bool IsAllDay, string Title, string Detail, string Color, string Glyph,
-    string Page, object? Parameter, bool IsDone = false)
+    string Page, object? Parameter, bool IsDone = false, CalendarMove? Move = null)
 {
     public string TimeText => IsAllDay ? "All day" : Format.Time(Start);
 }
@@ -84,10 +85,12 @@ public static class CalendarFeed
         var list = new List<DatedItem>();
         bool In(DateTime d) => d >= from && d < to;
         bool On(string key) => layers.Contains(key);
-        void Add(string layer, DateTime start, string title, string detail, string page, object? parameter, bool done = false, DateTime? end = null, bool allDay = true, string? color = null)
+        void Add(string layer, DateTime start, string title, string detail, string page, object? parameter, bool done = false, DateTime? end = null, bool allDay = true,
+            string? color = null, string? move = null, int moveId = 0)
         {
             var l = Layer(layer)!;
-            list.Add(new DatedItem(layer, start, end ?? start, allDay, title, detail, color ?? l.Color, l.Glyph, page, parameter, done));
+            list.Add(new DatedItem(layer, start, end ?? start, allDay, title, detail, color ?? l.Color, l.Glyph, page, parameter, done,
+                move != null && !done ? new CalendarMove(move, moveId, start) : null));
         }
 
         // 1.5.0: invoices in the File vault's invoice sections — due (not paid yet) and paid. Their details are encrypted, so read here.
@@ -105,7 +108,7 @@ public static class CalendarFeed
                     if (inv.PaidOn is { } paid && In(paid.Date)) Add("invoices", paid.Date, who + " paid", $"{name}{amount}", "Files", new ViewModels.VaultTarget(f.Id), done: true);
                     else if (inv.PaidOn == null && inv.DueOn is { } due && In(due.Date))
                         Add("invoices", due.Date, who + " due", $"{name}{amount}{(due.Date < DateTime.Today ? " · overdue" : "")}", "Files", new ViewModels.VaultTarget(f.Id),
-                            color: due.Date < DateTime.Today ? "red" : null);
+                            color: due.Date < DateTime.Today ? "red" : null, move: "invoice", moveId: f.Id);
                 }
         }
 
@@ -117,7 +120,7 @@ public static class CalendarFeed
                 var s = o.Item;
                 var overdue = o.Date < DateTime.Today;
                 Add("bills", o.Date, s.Name, $"{(s.Kind == MoneyKind.Bill ? "Bill" : "Subscription")} · {s.AmountDisplay}{(overdue ? " · overdue" : "")}{(s.AutoPay ? " · auto-pay" : "")}",
-                    "Money", s.Id);
+                    "Money", s.Id, move: "bill", moveId: s.Id);
             }
             var names = db.Subscriptions.Select(s => new { s.Id, s.Name }).ToList().ToDictionary(s => s.Id, s => s.Name);
             foreach (var p in db.Payments.Where(p => p.Date >= from && p.Date < to).ToList())
@@ -134,7 +137,7 @@ public static class CalendarFeed
                 foreach (var loan in loans.Where(l => l.Status == LoanStatus.Active))
                     foreach (var (date, amount) in Instalments(data, loan, to))
                         if (In(date)) Add("loans", date, loan.Name, $"{(loan.IsLentOut ? "Comes back" : "Instalment")} · {Amounts.Format(amount, currency)}{(date < DateTime.Today ? " · overdue" : "")}",
-                            "Money", new ViewModels.MoneyTarget("Loans", loan.Id));
+                            "Money", new ViewModels.MoneyTarget("Loans", loan.Id), move: "loan", moveId: loan.Id);
                 var loanNames = loans.ToDictionary(l => l.Id, l => l.Name);
                 foreach (var p in payments.Where(p => In(p.Date.Date)))
                     Add("loans", p.Date.Date, loanNames.GetValueOrDefault(p.LoanId, "Loan"), $"Paid · {Amounts.Format(p.Amount, currency)}{(p.IsExtra ? " (extra)" : "")}",
@@ -144,16 +147,18 @@ public static class CalendarFeed
                 foreach (var g in db.MoneyGoals.Where(g => g.TargetDate != null && g.TargetDate >= from && g.TargetDate < to).ToList())
                     Add("goals", g.TargetDate!.Value.Date, g.Name,
                         g.Status == GoalStatus.Active ? (g.Remaining > 0 ? $"Saving goal · {Amounts.Format(g.Remaining, currency)} to go" : "Saving goal · saved") : "Saving goal · done",
-                        "Money", new ViewModels.MoneyTarget("Goals"), done: g.Status != GoalStatus.Active || g.Remaining <= 0);
+                        "Money", new ViewModels.MoneyTarget("Goals"), done: g.Status != GoalStatus.Active || g.Remaining <= 0, move: "goal", moveId: g.Id);
         }
 
         if (On("projects"))
         {
             foreach (var p in db.Projects.Where(p => p.DueDate != null && p.DueDate >= from && p.DueDate < to).Select(p => new { p.Id, p.Name, p.DueDate, p.CompletedAt }).ToList())
-                Add("projects", p.DueDate!.Value.Date, p.Name, p.CompletedAt != null ? "Project · finished" : "Project due", "Projects", p.Id, done: p.CompletedAt != null);
+                Add("projects", p.DueDate!.Value.Date, p.Name, p.CompletedAt != null ? "Project · finished" : "Project due", "Projects", p.Id, done: p.CompletedAt != null,
+                    move: "project", moveId: p.Id);
             var projects = db.Projects.Select(p => new { p.Id, p.Name }).ToList().ToDictionary(p => p.Id, p => p.Name);
             foreach (var m in db.Milestones.Where(m => m.DueDate != null && m.DueDate >= from && m.DueDate < to).ToList())
-                Add("projects", m.DueDate!.Value.Date, m.Title, $"Milestone · {projects.GetValueOrDefault(m.ProjectId, "project")}", "Projects", m.ProjectId, done: m.IsDone);
+                Add("projects", m.DueDate!.Value.Date, m.Title, $"Milestone · {projects.GetValueOrDefault(m.ProjectId, "project")}", "Projects", m.ProjectId, done: m.IsDone,
+                    move: "milestone", moveId: m.Id);
         }
 
         if (On("countdowns"))
@@ -162,7 +167,8 @@ public static class CalendarFeed
                 var dates = c.Yearly ? Enumerable.Range(from.Year, to.Year - from.Year + 1).Select(y => new DateTime(y, c.Date.Month, Math.Min(c.Date.Day, DateTime.DaysInMonth(y, c.Date.Month))))
                                      : [c.Date.Date];
                 foreach (var d in dates.Where(In))
-                    Add("countdowns", d, (string.IsNullOrEmpty(c.Emoji) ? "" : c.Emoji + " ") + c.Title, c.Yearly ? "Countdown · every year" : "Countdown", "Bucket", "countdowns", color: c.Color);
+                    Add("countdowns", d, (string.IsNullOrEmpty(c.Emoji) ? "" : c.Emoji + " ") + c.Title, c.Yearly ? "Countdown · every year" : "Countdown", "Bucket", "countdowns", color: c.Color,
+                        move: "countdown", moveId: c.Id);
             }
 
         if (On("bucket"))
@@ -171,7 +177,7 @@ public static class CalendarFeed
             {
                 var title = (string.IsNullOrEmpty(b.Emoji) ? "" : b.Emoji + " ") + (string.IsNullOrWhiteSpace(b.Title) ? "Something to do" : b.Title);
                 if (b.Status == BucketStatus.Done && b.DoneAt is { } done && In(done.Date)) Add("bucket", done.Date, title, "Bucket list · done", "Bucket", b.Id, done: true);
-                else if (b.Status != BucketStatus.Done && b.TargetDate is { } t && In(t.Date)) Add("bucket", t.Date, title, "Bucket list · by this day", "Bucket", b.Id);
+                else if (b.Status != BucketStatus.Done && b.TargetDate is { } t && In(t.Date)) Add("bucket", t.Date, title, "Bucket list · by this day", "Bucket", b.Id, move: "bucket", moveId: b.Id);
             }
 
         if (On("expiry"))
@@ -179,13 +185,14 @@ public static class CalendarFeed
             // (the invoices' layer, 1.5.0, is below)
             foreach (var f in db.VaultFiles.Where(f => f.ExpiresAt != null && f.ExpiresAt >= from && f.ExpiresAt < to && f.TrashedAt == null)
                          .Select(f => new { f.Id, f.Name, f.FileName, f.ExpiresAt }).ToList())
-                Add("expiry", f.ExpiresAt!.Value.Date, (string.IsNullOrWhiteSpace(f.Name) ? f.FileName : f.Name) + " expires", "File vault", "Files", f.Id);
+                Add("expiry", f.ExpiresAt!.Value.Date, (string.IsNullOrWhiteSpace(f.Name) ? f.FileName : f.Name) + " expires", "File vault", "Files", f.Id, move: "file", moveId: f.Id);
             var profiles = db.Profiles.Select(p => new { p.Id, p.Name }).ToList().ToDictionary(p => p.Id, p => p.Name);
             foreach (var a in db.Accounts.Where(a => a.ExpiresAt != null && a.ExpiresAt >= from && a.ExpiresAt < to).Select(a => new { a.Id, a.Label, a.ProfileId, a.ExpiresAt }).ToList())
             {
                 var profile = profiles.GetValueOrDefault(a.ProfileId, "");
                 var title = string.IsNullOrWhiteSpace(a.Label) ? profile : a.Label;
-                Add("expiry", a.ExpiresAt!.Value.Date, title + " expires", "Vault" + (profile.Length > 0 && profile != title ? " · " + profile : ""), "Vault", a.ProfileId);
+                Add("expiry", a.ExpiresAt!.Value.Date, title + " expires", "Vault" + (profile.Length > 0 && profile != title ? " · " + profile : ""), "Vault", a.ProfileId,
+                    move: "account", moveId: a.Id);
             }
         }
 
@@ -202,13 +209,14 @@ public static class CalendarFeed
             {
                 var title = string.IsNullOrWhiteSpace(c.Title) ? "Untitled course" : c.Title;
                 if (c.Status == CourseStatus.Done && c.FinishedAt is { } f && In(f.Date)) Add("courses", f.Date, title, "Course · finished", "Learning", c.Id, done: true);
-                else if (c.Status is not (CourseStatus.Done or CourseStatus.Dropped) && c.TargetDate is { } t && In(t.Date)) Add("courses", t.Date, title, "Course · aim to finish", "Learning", c.Id);
+                else if (c.Status is not (CourseStatus.Done or CourseStatus.Dropped) && c.TargetDate is { } t && In(t.Date))
+                    Add("courses", t.Date, title, "Course · aim to finish", "Learning", c.Id, move: "course", moveId: c.Id);
             }
 
         if (On("health"))
             foreach (var v in db.HealthVisits.Where(v => v.Date >= from && v.Date < to).ToList())
                 Add("health", v.Date, v.DisplayTitle, v.KindText + (v.Place.Length > 0 ? " · " + v.Place : ""), "Health", new HealthTarget("Visits", v.Id), done: v.IsDone,
-                    end: v.HasTime ? v.Date.AddMinutes(Math.Max(15, v.Minutes)) : null, allDay: !v.HasTime);
+                    end: v.HasTime ? v.Date.AddMinutes(Math.Max(15, v.Minutes)) : null, allDay: !v.HasTime, move: "visit", moveId: v.Id);
 
         if (On("skills"))
         {
@@ -217,14 +225,14 @@ public static class CalendarFeed
             {
                 var skill = skills.GetValueOrDefault(m.SkillId, "Skill");
                 if (m.DoneAt is { } d && In(d.Date)) Add("skills", d.Date, m.Title, $"Milestone · {skill} · reached", "Skills", m.SkillId, done: true);
-                else if (m.DoneAt == null && m.TargetDate is { } t && In(t.Date)) Add("skills", t.Date, m.Title, $"Milestone · {skill}", "Skills", m.SkillId);
+                else if (m.DoneAt == null && m.TargetDate is { } t && In(t.Date)) Add("skills", t.Date, m.Title, $"Milestone · {skill}", "Skills", m.SkillId, move: "skill", moveId: m.Id);
             }
         }
 
         if (On("stockdates"))
             foreach (var s in db.Stocks.Where(s => s.EventDate != null && s.EventDate >= from && s.EventDate < to).ToList())
                 Add("stockdates", s.EventDate!.Value.Date, $"{s.Symbol}: {(s.EventLabel.Length > 0 ? s.EventLabel : "date to watch")}",
-                    string.IsNullOrWhiteSpace(s.Name) ? "Stocks" : s.Name, "Stocks", new ViewModels.StockTarget("", s.Id));
+                    string.IsNullOrWhiteSpace(s.Name) ? "Stocks" : s.Name, "Stocks", new ViewModels.StockTarget("", s.Id), move: "stock", moveId: s.Id);
 
         // ----- history -----
 

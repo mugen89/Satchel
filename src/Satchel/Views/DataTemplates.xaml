@@ -23,6 +23,8 @@
         <ResourceDictionary Source="Dialogs/SoftwareDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/MusicDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/CheatDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/GitHubDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/HolidayDialogs.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <DataTemplate DataType="{x:Type vm:LockViewModel}">

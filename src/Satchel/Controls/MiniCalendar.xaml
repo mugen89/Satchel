@@ -13,6 +13,7 @@
                     <ControlTemplate TargetType="Button">
                         <Grid Background="Transparent">
                             <Ellipse x:Name="hover" Width="30" Height="30" Fill="{DynamicResource HoverOverlayBrush}" Opacity="0" />
+                            <Ellipse x:Name="holiday" Width="28" Height="28" Fill="{Binding HolidayColor, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" Visibility="Collapsed" />
                             <Ellipse x:Name="today" Width="30" Height="30" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Visibility="Collapsed" />
                             <Ellipse x:Name="sel" Width="30" Height="30" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed" />
                             <TextBlock x:Name="num" Text="{Binding Day}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12.5"
@@ -24,8 +25,20 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="hover" Property="Opacity" Value="1" />
                             </Trigger>
+                            <!-- 1.5.19: weekends in a soft red; a holiday in its colour, a day off in a circle of it -->
+                            <DataTrigger Binding="{Binding IsWeekend}" Value="True">
+                                <Setter TargetName="num" Property="Foreground" Value="{DynamicResource WeekendTextBrush}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding HasHoliday}" Value="True">
+                                <Setter TargetName="num" Property="Foreground" Value="{Binding HolidayColor, Converter={StaticResource PaletteBrush}}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsHoliday}" Value="True">
+                                <Setter TargetName="holiday" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="num" Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False">
                                 <Setter TargetName="num" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                <Setter TargetName="holiday" Property="Opacity" Value="0.45" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsMarked}" Value="True">
                                 <Setter TargetName="dot" Property="Visibility" Value="Visible" />
@@ -64,7 +77,13 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="0,0,0,4" />
+                    <TextBlock x:Name="name" Text="{Binding Name}" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="0,0,0,4" />
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsWeekend}" Value="True">
+                            <Setter TargetName="name" Property="Foreground" Value="{DynamicResource WeekendTextBrush}" />
+                            <Setter TargetName="name" Property="Opacity" Value="0.8" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -76,7 +95,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Button Style="{StaticResource DayButton}" Click="OnDayClick" />
+                    <Button Style="{StaticResource DayButton}" Click="OnDayClick" ToolTip="{Binding Tip}" />
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>

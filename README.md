@@ -864,6 +864,12 @@ at once, closed after a while, when locked and when asked, errors and unfinished
 backups, putting one back, compacting, a closing that takes long, Settings and speed (`--debug-v1518-only <part,part>`
 runs some); `--debug-v1518-before <dir>` then `--debug-v1518-upgrade <dir>` on the same folder checks the first start on
 data from 1.5.17 (`--debug-v1518-backup-now` / `-old`: with a backup made just now, or hours ago).
+`--debug-v1519-test <dir>` checks holidays and the calendar's dragging on made-up data: the dates (both Easters, a weekday
+of a month, days off moved off a weekend), the six countries, the holiday manager (every rule, Save, Cancel, Undo,
+private ones), the month, week and agenda, the little calendars and the Today page, every kind of item from another tab
+moved and put back, dropping in each view and one drag with made-up mouse input, and GitHub → Following's groups, tags
+and notes, with screenshots (`--debug-v1519-only <part,part>` runs some); `--debug-v1519-before <dir>` then
+`--debug-v1519-upgrade <dir>` on the same folder checks data from 1.5.18.
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

@@ -83,6 +83,8 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _confirmDeletes = true;
     [ObservableProperty] private bool _showTasksInCalendar = true;
     [ObservableProperty] private bool _showBirthdaysInCalendar = true;
+    /// <summary>1.5.19: holidays on the calendar, the Today page and the date pickers.</summary>
+    [ObservableProperty] private bool _showHolidays = true;
     /// <summary>
     /// The calendar layers from the other tabs (<see cref="CalendarFeed.Layers"/>) turned on or off, as changes from their
     /// defaults: "-bills,+journal". Tasks and birthdays keep their own switches above.

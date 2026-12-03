@@ -170,6 +170,19 @@
                         <TextBlock Text="What you did" Style="{StaticResource SectionLabel}" ToolTip="Your history on the calendar: turn on what you'd like to see"
                                    Visibility="{Binding HistoryLayers.Count, Converter={StaticResource HasValueToVis}}" />
                         <ItemsControl ItemsSource="{Binding HistoryLayers}" ItemTemplate="{StaticResource LayerRow}" Focusable="False" Margin="10,0,6,0" />
+                        <!-- 1.5.19: holidays, every year -->
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" FontSize="11"
+                                    Command="{Binding ManageHolidaysCommand}" ToolTip="Holidays: add, change, turn off" VerticalAlignment="Bottom" Margin="0,0,2,2" />
+                            <TextBlock Text="Holidays" Style="{StaticResource SectionLabel}" ToolTip="Days off and days to remember, every year" />
+                        </DockPanel>
+                        <DockPanel Margin="10,2,6,4">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding ShowHolidays}" VerticalAlignment="Top" Margin="10,0,0,0"
+                                      ToolTip="Show them on the calendar, the Today page and the date pickers" Visibility="{Binding HasHolidays, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding HolidaysText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <Button Style="{StaticResource LinkButton}" FontSize="12" Margin="10,0,0,6" HorizontalAlignment="Left" Command="{Binding ManageHolidaysCommand}"
+                                Content="{Binding HasHolidays, Converter={StaticResource BoolToString}, ConverterParameter='Manage holidays…|Add holidays…'}" />
                         <TextBlock Text="Coming up" Style="{StaticResource SectionLabel}" Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVis}}" />
                         <ItemsControl ItemsSource="{Binding Upcoming}" Focusable="False">
                             <ItemsControl.ItemTemplate>
@@ -230,8 +243,13 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding}" Style="{StaticResource Overline}" Margin="12,0,0,0" />
+                        <DataTemplate DataType="{x:Type vm:WeekdayHeader}">
+                            <TextBlock x:Name="name" Text="{Binding Name}" Style="{StaticResource Overline}" Margin="12,0,0,0" />
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsWeekend}" Value="True">
+                                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource WeekendTextBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -245,18 +263,25 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:MonthDay}">
-                                <Border x:Name="cell" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,1" Background="Transparent"
+                                <!-- 1.5.19: today ringed in the accent, weekends a band with red numbers, a day off coloured and named -->
+                                <Border x:Name="cell" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,1" Background="Transparent" ToolTip="{Binding DayTip}"
                                         b:DnD.Group="event" b:DnD.DropCommand="{Binding DataContext.MoveToDayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         MouseLeftButtonDown="OnDayCellMouseDown">
                                     <Grid>
-                                        <Border x:Name="tint" Background="{DynamicResource HoverOverlayBrush}" Opacity="0" />
-                                        <DockPanel Margin="6,5,6,4">
-                                            <Grid DockPanel.Dock="Top" Height="24" Margin="0,0,0,2">
-                                                <Border x:Name="badge" HorizontalAlignment="Left" CornerRadius="12" MinWidth="24" Height="24" Padding="6,0">
+                                        <Border x:Name="outTint" Background="{DynamicResource HoverOverlayBrush}" Opacity="0" />
+                                        <Border x:Name="weekendTint" Background="{DynamicResource WeekendBrush}" Opacity="0" />
+                                        <Border x:Name="holidayTint" Background="{Binding HolidayColor, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" Opacity="0" />
+                                        <Border x:Name="todayTint" Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" Opacity="0" />
+                                        <Border x:Name="dropTint" Background="{DynamicResource AccentSubtleStrongBrush}" Opacity="0" />
+                                        <DockPanel x:Name="content" Margin="6,5,6,4">
+                                            <DockPanel DockPanel.Dock="Top" Height="24" Margin="0,0,0,2">
+                                                <Border x:Name="badge" DockPanel.Dock="Left" CornerRadius="12" MinWidth="24" Height="24" Padding="6,0">
                                                     <TextBlock x:Name="num" Text="{Binding DayText}" FontSize="12.5" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                                Foreground="{DynamicResource TextBrush}" />
                                                 </Border>
-                                            </Grid>
+                                                <TextBlock x:Name="holiday" Text="{Binding HolidayName}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextMutedBrush}" Visibility="{Binding HasHoliday, Converter={StaticResource BoolToVis}}" />
+                                            </DockPanel>
                                             <TextBlock DockPanel.Dock="Bottom" Text="{Binding MoreText}" FontSize="11.5" Foreground="{DynamicResource AccentTextBrush}" Margin="4,0,0,0"
                                                        Cursor="Hand" Visibility="{Binding More, Converter={StaticResource HasValueToVis}}" MouseLeftButtonUp="OnMoreClick" />
                                             <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource Chip}" Focusable="False" />
@@ -265,19 +290,28 @@
                                 </Border>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsWeekend}" Value="True">
-                                        <Setter TargetName="tint" Property="Opacity" Value="0.45" />
+                                        <Setter TargetName="weekendTint" Property="Opacity" Value="1" />
+                                        <Setter TargetName="num" Property="Foreground" Value="{DynamicResource WeekendTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsHoliday}" Value="True">
+                                        <Setter TargetName="holidayTint" Property="Opacity" Value="1" />
+                                        <Setter TargetName="num" Property="Foreground" Value="{Binding HolidayColor, Converter={StaticResource PaletteBrush}}" />
+                                        <Setter TargetName="num" Property="FontWeight" Value="Bold" />
+                                        <Setter TargetName="holiday" Property="Foreground" Value="{Binding HolidayColor, Converter={StaticResource PaletteBrush}}" />
+                                        <Setter TargetName="holiday" Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False">
-                                        <Setter TargetName="num" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
-                                        <Setter TargetName="tint" Property="Opacity" Value="0.8" />
+                                        <Setter TargetName="outTint" Property="Opacity" Value="0.7" />
+                                        <Setter TargetName="content" Property="Opacity" Value="0.5" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                        <Setter TargetName="todayTint" Property="Opacity" Value="1" />
                                         <Setter TargetName="badge" Property="Background" Value="{DynamicResource AccentBrush}" />
                                         <Setter TargetName="num" Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
                                         <Setter TargetName="num" Property="FontWeight" Value="Bold" />
                                     </DataTrigger>
                                     <Trigger SourceName="cell" Property="b:DnD.IsDragOver" Value="True">
-                                        <Setter TargetName="cell" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                        <Setter TargetName="dropTint" Property="Opacity" Value="0.85" />
                                     </Trigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
@@ -301,13 +335,30 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:WeekColumn}">
-                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0">
-                                <Border x:Name="badge" Width="34" Height="34" CornerRadius="17" VerticalAlignment="Center">
-                                    <TextBlock x:Name="num" Text="{Binding DayNumber}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock x:Name="name" Text="{Binding DayName}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="6,0,0,0" />
-                            </StackPanel>
+                            <Grid Margin="2,0" ToolTip="{Binding DayTip}">
+                                <Border x:Name="bg" CornerRadius="{DynamicResource RadiusSmall}" Background="Transparent" Margin="0,-3" />
+                                <StackPanel Margin="6,0,4,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border x:Name="badge" Width="34" Height="34" CornerRadius="17" VerticalAlignment="Center">
+                                            <TextBlock x:Name="num" Text="{Binding DayNumber}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock x:Name="name" Text="{Binding DayName}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="holiday" Text="{Binding HolidayName}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="2,0,0,2"
+                                               Foreground="{DynamicResource TextMutedBrush}" Visibility="{Binding HasHoliday, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
+                            </Grid>
                             <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsWeekend}" Value="True">
+                                    <Setter TargetName="num" Property="Foreground" Value="{DynamicResource WeekendTextBrush}" />
+                                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource WeekendTextBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsHoliday}" Value="True">
+                                    <Setter TargetName="bg" Property="Background" Value="{Binding HolidayColor, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" />
+                                    <Setter TargetName="num" Property="Foreground" Value="{Binding HolidayColor, Converter={StaticResource PaletteBrush}}" />
+                                    <Setter TargetName="holiday" Property="Foreground" Value="{Binding HolidayColor, Converter={StaticResource PaletteBrush}}" />
+                                    <Setter TargetName="holiday" Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsToday}" Value="True">
                                     <Setter TargetName="badge" Property="Background" Value="{DynamicResource AccentBrush}" />
                                     <Setter TargetName="num" Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
@@ -377,6 +428,8 @@
                                               b:DnD.DropCommand="{Binding DataContext.MoveInWeekCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                               MouseLeftButtonDown="OnWeekColumnMouseDown">
                                             <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1,0,0,0" />
+                                            <Border x:Name="weekendTint" Background="{DynamicResource WeekendBrush}" Opacity="0" />
+                                            <Border x:Name="holidayTint" Background="{Binding HolidayColor, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" Opacity="0" />
                                             <Border x:Name="todayTint" Background="{DynamicResource AccentSubtleBrush}" Opacity="0" />
                                             <ItemsControl ItemsSource="{Binding Timed}" Focusable="False">
                                                 <ItemsControl.ItemsPanel>
@@ -449,6 +502,13 @@
                                             </Canvas>
                                         </Grid>
                                         <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsWeekend}" Value="True">
+                                                <Setter TargetName="weekendTint" Property="Opacity" Value="1" />
+                                            </DataTrigger>
+                                            <!-- the subtle colours are solid: half of one lets the hour lines show -->
+                                            <DataTrigger Binding="{Binding IsHoliday}" Value="True">
+                                                <Setter TargetName="holidayTint" Property="Opacity" Value="0.5" />
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding IsToday}" Value="True">
                                                 <Setter TargetName="todayTint" Property="Opacity" Value="0.35" />
                                             </DataTrigger>
@@ -473,7 +533,7 @@
                                 <DockPanel Margin="0,0,0,20">
                                     <StackPanel DockPanel.Dock="Left" Width="130" Margin="4,6,0,0">
                                         <TextBlock x:Name="title" Text="{Binding Title}" Style="{StaticResource Subtitle}" />
-                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="subtitle" Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                                         <ItemsControl.ItemsPanel>
@@ -501,8 +561,15 @@
                                     </ItemsControl>
                                 </DockPanel>
                                 <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsWeekend}" Value="True">
+                                        <Setter TargetName="title" Property="Foreground" Value="{DynamicResource WeekendTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsHoliday}" Value="True">
+                                        <Setter TargetName="title" Property="Foreground" Value="{Binding HolidayColor, Converter={StaticResource PaletteBrush}}" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding IsToday}" Value="True">
                                         <Setter TargetName="title" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                        <Setter TargetName="subtitle" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>

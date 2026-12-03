@@ -22,15 +22,17 @@ public sealed partial class TodayViewModel : PageViewModel
     private readonly ToastService _toasts;
     private readonly WeatherService _weather;
     private readonly SettingsService _settings;
+    private readonly HolidayService _holidays;
     private int _version;
 
-    public TodayViewModel(INavigator nav, DataStore store, ToastService toasts, WeatherService weather, SettingsService settings)
+    public TodayViewModel(INavigator nav, DataStore store, ToastService toasts, WeatherService weather, SettingsService settings, HolidayService holidays)
     {
         _nav = nav;
         _store = store;
         _toasts = toasts;
         _weather = weather;
         _settings = settings;
+        _holidays = holidays;
     }
 
     public override string Title => "Today";
@@ -109,6 +111,10 @@ public sealed partial class TodayViewModel : PageViewModel
         var available = CalendarFeed.Available(_settings.Current.HiddenTabs).Where(l => !l.IsHistory && l.Key != "countdowns").Select(l => l.Key).ToHashSet();
         var layers = CalendarFeed.Enabled(_settings.Current.CalendarLayers).Where(available.Contains).ToHashSet();
         var currency = _settings.Current.Currency;
+        // 1.5.19: the day's holidays come first among the celebrations ("Show holidays" off: none)
+        if (!_holidays.IsLoaded) await _holidays.LoadAsync();
+        var holidays = HolidayCalendar.Between(_holidays.Active, date, next)
+            .Select(h => $"{(h.IsDayOff ? "🎉" : "📅")} {h.Label}{(h.IsDayOff && !h.IsMoved ? " · a day off" : "")}").Distinct().ToList();
         var data = await _store.RunAsync(db =>
         {
             var calendars = db.CalendarCategories.ToList();
@@ -151,7 +157,7 @@ public sealed partial class TodayViewModel : PageViewModel
                 var years = date.Year - p.TakenAt.Year;
                 memories.Add(new MemoryItem(string.IsNullOrWhiteSpace(p.Caption) ? "Photo" : p.Caption, years == 1 ? "1 year ago" : $"{years} years ago", Glyphs.Photo, "Photos", p.Id, p.Thumb));
             }
-            var celebrations = new List<string>();
+            var celebrations = new List<string>(holidays);
             foreach (var c in db.Contacts.Where(c => c.Birthday != null).ToList().Where(c => c.Birthday!.Value.Month == date.Month && c.Birthday.Value.Day == date.Day))
                 celebrations.Add(c.AgeNext is int age && date.Year == DateTime.Today.Year ? $"🎂 {c.FullName} turns {age}" : $"🎂 {c.FullName}'s birthday");
             var countdowns = db.Countdowns.ToList();
