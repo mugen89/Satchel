@@ -42,7 +42,8 @@ public static class CalendarFeed
         new("health", "Health", Glyphs.Health, "rose", "Health", false, "Doctor visits, tests and check-ups"),
         new("skills", "Skill milestones", Glyphs.Target, "lime", "Skills", false, "Milestones of your skills"),
         new("stockdates", "Stock dates", Glyphs.Market, "blue", "Stocks", false, "Dates you set on a stock to keep an eye on (results day, a meeting)"),
-        new("home", "Home & car", Glyphs.Repair, "coral", "HomeCar", false, "Jobs due on your things and vehicles (a service, a renewal), and warranties that end"),
+        new("home", "Home & car", Glyphs.Repair, "brown", "HomeCar", false, "Jobs due on your things and vehicles (a service, a renewal), and warranties that end"),
+        new("meals", "Meals", Glyphs.Groceries, "lime", "Meals", false, "What you planned to cook, day by day (a cooked one shows as done)"),
         // What you did — off until turned on.
         new("journal", "Journal", Glyphs.Journal, "brown", "Notes", true, "Your journal entries, with the mood"),
         new("study", "Studying & practice", Glyphs.Education, "blue", "Learning", true, "Study sessions and skill practice"),
@@ -257,6 +258,12 @@ public static class CalendarFeed
             foreach (var i in items.Where(i => !i.IsGone && i.WarrantyUntil is { } w && w >= from && w < to))
                 Add("home", i.WarrantyUntil!.Value.Date, $"{NameOf(i.Id)}: warranty ends", "Home & car", "HomeCar", new HomeTarget("Item", i.Id), move: "warranty", moveId: i.Id);
         }
+
+        // 2.0.0: Meals — what's planned each day; a cooked one shows as done
+        if (On("meals"))
+            foreach (var m in db.MealEntries.Where(m => m.Date >= from && m.Date < to).ToList().OrderBy(m => m.Date).ThenBy(m => m.Slot))
+                Add("meals", m.Date.Date, $"{m.SlotTitle}: {m.DisplayTitle}", m.IsCooked ? "Cooked" : $"For {m.Servings}", "Meals",
+                    new MealTarget("Week", m.Date.Date, m.Id), done: m.IsCooked, move: "meal", moveId: m.Id);
 
         // ----- history -----
 

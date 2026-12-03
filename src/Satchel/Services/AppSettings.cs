@@ -228,6 +228,18 @@ public partial class AppSettings : ObservableObject
     // 1.4.4 tabs
     /// <summary>Recipe book: show amounts in metric ("metric"), US ("us") or as written ("").</summary>
     [ObservableProperty] private string _recipeUnits = "";
+    /// <summary>2.0.0 Meals: the meals the week shows (comma-separated: Breakfast, Lunch, Dinner, Snack).</summary>
+    [ObservableProperty] private string _mealSlots = "Breakfast,Lunch,Dinner";
+    /// <summary>2.0.0 Meals: how many a meal is for, unless you say otherwise.</summary>
+    [ObservableProperty] private int _mealServings = 2;
+    /// <summary>2.0.0 Meals: what's usually at home (left off the shopping list, shown apart), comma-separated.</summary>
+    [ObservableProperty] private string _mealStaples = "salt, pepper, black pepper, salt and pepper, water, сол, черен пипер, сол и черен пипер, вода";
+    /// <summary>2.0.0 Meals: the Money group a basket goes under (0 = Groceries).</summary>
+    [ObservableProperty] private int _mealBasketCategoryId;
+    /// <summary>2.0.0 Meals: the part shown last ("Week", "List" or "Baskets").</summary>
+    [ObservableProperty] private string _mealsSection = "Week";
+    /// <summary>2.0.0 Meals: your own aisle for an ingredient (moved on the shopping list): ingredient → aisle.</summary>
+    public Dictionary<string, string> MealAisles { get; set; } = [];
     /// <summary>Learning: the course whose study timer is running, and since when (it survives restarts).</summary>
     [ObservableProperty] private int _studyTimerCourse;
     [ObservableProperty] private DateTime? _studyTimerStart;

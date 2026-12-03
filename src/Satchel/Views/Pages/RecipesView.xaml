@@ -143,6 +143,7 @@
                         <Button.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Favorite" Icon="{x:Static core:Glyphs.Heart}" Command="{Binding ToggleFavoriteCommand}" IsChecked="{Binding Current.IsFavorite, Mode=OneWay}" />
+                                <MenuItem Header="Plan it in Meals…" Icon="{x:Static core:Glyphs.Groceries}" Command="{Binding PlanItCommand}" />
                                 <MenuItem Header="Add to the shopping list (Tasks)" Icon="{x:Static core:Glyphs.Cart}" Command="{Binding AddToShoppingListCommand}" />
                                 <MenuItem Header="Copy as text" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyAsTextCommand}" />
                                 <MenuItem Header="Save as PDF…" Icon="{x:Static core:Glyphs.Print}" Command="{Binding SavePdfCommand}" />

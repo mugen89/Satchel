@@ -140,6 +140,9 @@ public sealed class AppDbContext : DbContext
     public DbSet<HomeItem> HomeItems => Set<HomeItem>();
     public DbSet<HomeJob> HomeJobs => Set<HomeJob>();
     public DbSet<HomeLog> HomeLogs => Set<HomeLog>();
+    // 2.0.0: Meals — the week's meals from the Recipe book, and what each week's shopping cost
+    public DbSet<MealEntry> MealEntries => Set<MealEntry>();
+    public DbSet<MealWeek> MealWeeks => Set<MealWeek>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -511,6 +514,9 @@ public sealed class AppDbContext : DbContext
         Filter<HomeItem>(x => (HiddenTabs & TabBits.Home) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<HomeJob>(x => (HiddenTabs & TabBits.Home) == 0 && (ShowPrivate || (!x.IsPrivate && (x.ItemId == 0 || HomeItems.Any(i => i.Id == x.ItemId)))));
         Filter<HomeLog>(x => (HiddenTabs & TabBits.Home) == 0 && (ShowPrivate || (!x.IsPrivate && (x.ItemId == 0 || HomeItems.Any(i => i.Id == x.ItemId)))));
+        // 2.0.0: Meals. A meal from a recipe goes when the recipe can't be seen (private, or the Recipe book hidden): its name is the recipe's.
+        Filter<MealEntry>(x => (HiddenTabs & TabBits.Meals) == 0 && (ShowPrivate || (!x.IsPrivate && (x.RecipeId == null || Recipes.Any(r => r.Id == x.RecipeId)))));
+        Filter<MealWeek>(x => (HiddenTabs & TabBits.Meals) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

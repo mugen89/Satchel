@@ -227,6 +227,10 @@
                             <StackPanel Visibility="{Binding IsTyping, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                                 <TextBlock Text="Group" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
                                 <ItemsControl ItemsSource="{Binding GroupChips}" Style="{StaticResource MoneyChipsPanel}" ItemTemplate="{StaticResource MoneyChip}" Tag="{Binding PickGroupCommand}" />
+                                <StackPanel Visibility="{Binding HasListChips, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding ListTitle}" Style="{StaticResource FieldLabel}" />
+                                    <ItemsControl ItemsSource="{Binding ListChips}" Style="{StaticResource MoneyChipsPanel}" ItemTemplate="{StaticResource MoneyChip}" Tag="{Binding PickListItemCommand}" />
+                                </StackPanel>
                                 <StackPanel Visibility="{Binding HasTopItems, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="What you usually buy here — one click adds it" Style="{StaticResource FieldLabel}" />
                                     <ItemsControl ItemsSource="{Binding TopItems}" Style="{StaticResource MoneyChipsPanel}" ItemTemplate="{StaticResource MoneyChip}" Tag="{Binding QuickAddCommand}" />
@@ -257,7 +261,7 @@
                                     <StackPanel Grid.Column="4">
                                         <TextBlock Text="Amount" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
                                         <TextBox Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="{Binding Currency}" b:Ui.SelectAllOnFocus="True"
-                                                 b:Ui.EnterCommand="{Binding AddCommand}" />
+                                                 b:Ui.EnterCommand="{Binding AddCommand}" b:Ui.FocusOnChange="{Binding AmountFocusTick}" />
                                     </StackPanel>
                                     <Button Grid.Column="6" Style="{StaticResource SubtleAccentButton}" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCommand}"
                                             VerticalAlignment="Bottom" MinHeight="34" ToolTip="Enter" />

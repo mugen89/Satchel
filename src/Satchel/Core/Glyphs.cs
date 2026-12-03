@@ -250,4 +250,6 @@ public static class Glyphs
     public const string Repair = "\uE90F";
     /// <summary>A gauge (2.0.0): a vehicle's reading.</summary>
     public const string Gauge = "\uEC4A";
+    /// <summary>A grocery bag (2.0.0): the Meals tab.</summary>
+    public const string Groceries = "\uEC09";
 }

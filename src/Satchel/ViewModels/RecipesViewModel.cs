@@ -359,7 +359,13 @@ public sealed partial class RecipesViewModel : PageViewModel, IDisposable
         if (!await _dialogs.ConfirmAsync($"Delete “{r.DisplayTitle}”?", "The recipe, its photo and the times you cooked it.", "Delete", danger: true)) return;
         if (ReferenceEquals(Current, r)) Current = null;
         _all.Remove(r);
-        await _store.RunAsync(db => db.Recipes.Where(x => x.Id == r.Id).ExecuteDelete());
+        await _store.RunAsync(db =>
+        {
+            // 2.0.0: its planned meals stay, under the name they had (just no longer a recipe)
+            db.MealEntries.IgnoreQueryFilters().Where(m => m.RecipeId == r.Id).ExecuteUpdate(s => s.SetProperty(m => m.RecipeId, (int?)null).SetProperty(m => m.CookId, (int?)null));
+            db.Recipes.Where(x => x.Id == r.Id).ExecuteDelete();
+        });
+        await _nav.ForgetPageAsync("Meals");
         RefreshSide();
         Apply();
     }
@@ -399,6 +405,13 @@ public sealed partial class RecipesViewModel : PageViewModel, IDisposable
         _toasts.Show($"Timer started — {CountdownTimer.Format(t.Seconds)}", ToastKind.Success, "Clock", () => _nav.NavigateTo("Clock"), 3000);
     }
 
+    /// <summary>2.0.0: onto the week in Meals (the plan dialog opens there with this recipe).</summary>
+    [RelayCommand]
+    private void PlanIt()
+    {
+        if (Current is { } r) _nav.NavigateTo("Meals", new MealPlanRequest(r.Id));
+    }
+
     /// <summary>The ingredients (as scaled now) into a "Shopping" list in Tasks.</summary>
     [RelayCommand]
     private async Task AddToShoppingList()
@@ -406,20 +419,7 @@ public sealed partial class RecipesViewModel : PageViewModel, IDisposable
         if (Current is not { } r) return;
         var items = Ingredients.Where(i => !i.IsHeading && !i.IsChecked).Select(i => i.Text).ToList();
         if (items.Count == 0) { _toasts.Info("Nothing to add (ticked ones count as already at home)"); return; }
-        int listId = await _store.RunAsync(db =>
-        {
-            // Names are encrypted in the database: compared here, not in SQL.
-            var list = db.TaskLists.ToList().FirstOrDefault(l => string.Equals(l.Name.Trim(), "Shopping", StringComparison.OrdinalIgnoreCase));
-            if (list == null)
-            {
-                list = new TaskList { Name = "Shopping", Color = "green", Icon = Glyphs.Cart, SortOrder = db.TaskLists.Count() };
-                db.TaskLists.Add(list);
-                db.SaveChanges();
-            }
-            foreach (var text in items) db.Tasks.Add(new TaskItem { ListId = list.Id, Title = text, Tags = "shopping", Notes = "For " + r.DisplayTitle });
-            db.SaveChanges();
-            return list.Id;
-        });
+        var (listId, _) = await ShoppingTasks.AddAsync(_store, items, "For " + r.DisplayTitle, skipExisting: false);
         _toasts.Show($"{items.Count} things on the Shopping list", ToastKind.Success, "Open", () => _nav.NavigateTo("Tasks", $"list:{listId}"), 5000);
     }
 

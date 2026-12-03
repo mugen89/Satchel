@@ -28,7 +28,8 @@ namespace Satchel;
 /// dashboard's widget. Invoicing (DebugAutomation.V200Invoices.cs): Words, Ids, Sums, Invoices, InvoiceLook. Any tab in its own
 /// window (DebugAutomation.V200TabWindows.cs): TabWindows, TabLock, TabMusic. Notification history and quiet hours
 /// (DebugAutomation.V200Notifications.cs): Bell, Quiet, BellKeep, BellLook. Home &amp; car (DebugAutomation.V200Home.cs):
-/// HomeSums, HomeStore, HomePrivacy, HomeReminders, HomeCalendar, HomeSearch, HomePage, HomeLook. Made-up names;
+/// HomeSums, HomeStore, HomePrivacy, HomeReminders, HomeCalendar, HomeSearch, HomePage, HomeLook. Meals
+/// (DebugAutomation.V200Meals.cs): MealMath, MealStore, MealPrivacy, MealCalendar, MealPage, MealBasket, MealLook. Made-up names;
 /// nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -85,6 +86,14 @@ internal static partial class DebugAutomation
                          ("HomeSearch", () => HomeSearch200Async(vm, log)),
                          ("HomePage", () => HomePage200Async(window, vm, dir, log)),
                          ("HomeLook", () => HomeLook200Async(window, vm, dir, log)),
+                         // Meals
+                         ("MealMath", () => { MealMath200(log); return Task.CompletedTask; }),
+                         ("MealStore", () => MealStore200Async(log)),
+                         ("MealPrivacy", () => MealPrivacy200Async(log)),
+                         ("MealCalendar", () => MealCalendar200Async(vm, log)),
+                         ("MealPage", () => MealPage200Async(window, vm, dir, log)),
+                         ("MealBasket", () => MealBasket200Async(window, vm, dir, log)),
+                         ("MealLook", () => MealLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

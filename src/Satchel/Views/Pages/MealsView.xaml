@@ -1,0 +1,477 @@
+<UserControl x:Class="Satchel.Views.Pages.MealsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+    <UserControl.Resources>
+        <Style x:Key="CardHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style x:Key="MealFigure" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Margin" Value="0,2,0,1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <!-- a figure at the top: a label, the number, a word about it -->
+        <DataTemplate x:Key="StatTile" DataType="{x:Type vm:MoneyStat}">
+            <Border Style="{StaticResource Card}" Padding="16,12">
+                <StackPanel>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Value}" Style="{StaticResource MealFigure}" />
+                    <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Caption}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="TilePanel">
+            <c:AdaptiveWrapPanel MinItemWidth="170" Spacing="12" RowSpacing="12" MaxColumns="4" Balanced="True" />
+        </ItemsPanelTemplate>
+
+        <!-- a meal on the week: a click changes it; drag it to another day or meal -->
+        <DataTemplate x:Key="MealChip" DataType="{x:Type vm:MealRow}">
+            <Grid x:Name="row" Background="Transparent" Margin="0,0,0,4" b:DnD.DragData="{Binding}" b:DnD.Group="meal" ToolTip="{Binding Tip}"
+                  Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Grid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{Binding CookedMenuText}" Icon="{x:Static core:Glyphs.Check}"
+                                  Command="{Binding PlacementTarget.Tag.ToggleCookedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Open the recipe" Icon="{x:Static core:Glyphs.Food}" Visibility="{Binding HasRecipe, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.OpenRecipeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Again, another day…" Icon="{x:Static core:Glyphs.Repeat}"
+                                  Command="{Binding PlacementTarget.Tag.PlanAgainCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Change…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditMealCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="Take it off the plan" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.RemoveMealCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Grid.ContextMenu>
+                <Border x:Name="card" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" CornerRadius="7">
+                    <Button Style="{StaticResource RowButton}" Padding="5,4" HorizontalContentAlignment="Stretch"
+                            Command="{Binding DataContext.EditMealCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <DockPanel>
+                            <TextBlock x:Name="cooked" DockPanel.Dock="Right" Text="{x:Static core:Glyphs.CheckFilled}" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                       Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Top" Margin="4,2,1,0" Visibility="Collapsed" />
+                            <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="6" Background="{DynamicResource AccentSubtleBrush}" Margin="0,0,8,0" VerticalAlignment="Top">
+                                <Grid>
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AccentTextBrush}" />
+                                    <Border CornerRadius="6" Visibility="{Binding HasThumb, Converter={StaticResource BoolToVis}}">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding Thumb, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="title" Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsCooked}" Value="True">
+                    <Setter TargetName="cooked" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="card" Property="Opacity" Value="0.72" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a meal of a day: its meals, and a + to plan one; meals and recipes are dropped here -->
+        <DataTemplate x:Key="MealCellTemplate" DataType="{x:Type vm:MealCell}">
+            <Border x:Name="cell" Margin="3" MinHeight="62" CornerRadius="9" Background="{DynamicResource InputBrush}" Padding="5,5,5,3"
+                    b:DnD.Group="meal" b:DnD.DropCommand="{Binding DataContext.DropMealCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Grid>
+                    <Border x:Name="dropTint" CornerRadius="7" Margin="-5,-5,-5,-3" Background="{DynamicResource AccentSubtleStrongBrush}" Opacity="0" IsHitTestVisible="False" />
+                    <DockPanel>
+                        <Button x:Name="add" DockPanel.Dock="Bottom" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" FontSize="10" Width="24" Height="22"
+                                HorizontalAlignment="Right" Opacity="0" ToolTip="{Binding Tip}"
+                                Command="{Binding DataContext.PlanMealCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                        <ItemsControl ItemsSource="{Binding Meals}" ItemTemplate="{StaticResource MealChip}" Focusable="False" />
+                    </DockPanel>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                    <Setter TargetName="add" Property="Opacity" Value="0.45" />
+                    <Setter TargetName="add" Property="VerticalAlignment" Value="Center" />
+                    <Setter TargetName="add" Property="HorizontalAlignment" Value="Center" />
+                </DataTrigger>
+                <Trigger SourceName="cell" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="add" Property="Opacity" Value="1" />
+                </Trigger>
+                <Trigger SourceName="cell" Property="b:DnD.IsDragOver" Value="True">
+                    <Setter TargetName="dropTint" Property="Opacity" Value="0.85" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a day: its name, then a cell per meal of the day -->
+        <DataTemplate x:Key="MealDayRow" DataType="{x:Type vm:MealDay}">
+            <Grid Margin="0,0,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="104" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Top" Margin="2,10,8,0">
+                    <TextBlock x:Name="name" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="date" Text="{Binding DateText}" Style="{StaticResource Caption}" />
+                </StackPanel>
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource MealCellTemplate}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsToday}" Value="True">
+                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                    <Setter TargetName="date" Property="Text" Value="Today" />
+                    <Setter TargetName="date" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPast}" Value="True">
+                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a recipe to plan: drag it onto a day, or click it -->
+        <DataTemplate x:Key="IdeaCard" DataType="{x:Type vm:MealIdea}">
+            <Grid Width="150" Margin="0,0,10,10" Background="Transparent" b:DnD.DragData="{Binding}" b:DnD.Group="meal">
+                <Button Style="{StaticResource CardButton}" Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ToolTip="Plan it — or drag it onto a day"
+                        Command="{Binding DataContext.PlanIdeaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <StackPanel>
+                        <Border Height="78" CornerRadius="8,8,0,0" Background="{DynamicResource AccentSubtleBrush}" ClipToBounds="True">
+                            <Grid>
+                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentTextBrush}" />
+                                <Border CornerRadius="8,8,0,0" Visibility="{Binding HasThumb, Converter={StaticResource BoolToVis}}">
+                                    <Border.Background>
+                                        <ImageBrush ImageSource="{Binding Thumb, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                    </Border.Background>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <StackPanel Margin="10,7,10,9">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Why}" Style="{StaticResource Caption}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <!-- another aisle for a line -->
+        <Style x:Key="AisleChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Setter Property="Header" Value="{Binding Aisle}" />
+            <Setter Property="Command" Value="{Binding Command}" />
+            <Setter Property="CommandParameter" Value="{Binding}" />
+        </Style>
+
+        <!-- a line of the shopping list: a click ticks it off -->
+        <DataTemplate x:Key="ShopRow" DataType="{x:Type vm:ShoppingRow}">
+            <Grid x:Name="row" Background="Transparent" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Grid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Move to" Icon="{x:Static core:Glyphs.Move}" ItemsSource="{Binding AisleChoices}" ItemContainerStyle="{StaticResource AisleChoiceItem}" />
+                        <MenuItem Header="Remove" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Visibility="{Binding IsExtra, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.RemoveLineCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Grid.ContextMenu>
+                <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="{Binding ForText}"
+                        Command="{Binding DataContext.ToggleGotCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <TextBlock x:Name="check" DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Checkbox}" FontFamily="{StaticResource IconFont}" FontSize="16" Margin="0,1,10,0"
+                                   VerticalAlignment="Top" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding PriceText}" Style="{StaticResource Caption}" VerticalAlignment="Top" Margin="10,2,0,0"
+                                   Visibility="{Binding HasPrice, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel x:Name="texts">
+                            <TextBlock x:Name="text" Text="{Binding Text}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding ForText}" Style="{StaticResource Caption}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsGot}" Value="True">
+                    <Setter TargetName="check" Property="Text" Value="{x:Static core:Glyphs.CheckboxChecked}" />
+                    <Setter TargetName="check" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                    <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough" />
+                    <Setter TargetName="texts" Property="Opacity" Value="0.55" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a week in Baskets: a click opens it -->
+        <DataTemplate x:Key="WeekRowTemplate" DataType="{x:Type vm:MealWeekRow}">
+            <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open the week"
+                    Command="{Binding DataContext.OpenWeekCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <TextBlock x:Name="cost" DockPanel.Dock="Right" Text="{Binding CostText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding Detail, Converter={StaticResource HasValueToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasCost}" Value="False">
+                    <Setter TargetName="cost" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                    <Setter TargetName="cost" Property="FontWeight" Value="Normal" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- the meals of the day the week shows -->
+        <DataTemplate x:Key="SlotToggle" DataType="{x:Type dvm:ChipItem}">
+            <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" MinHeight="28" Padding="11,0" IsChecked="{Binding IsSelected, Mode=OneWay}" Content="{Binding Title}"
+                          Command="{Binding DataContext.ToggleSlotCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel: the week, the list, the baskets; how many you cook for, the meals of the day ===== -->
+        <c:SidePane Key="Meals">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Meals" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <ItemsControl x:Name="SideList" ItemsSource="{Binding SideItems}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SideFilter}">
+                                    <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.Badge="{Binding Badge}" GroupName="mealsf"
+                                                 IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                 Command="{Binding DataContext.PickSideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Cooking for" Style="{StaticResource SectionLabel}" />
+                        <StackPanel Orientation="Horizontal" Margin="2,0,0,0">
+                            <Button Style="{StaticResource IconButton}" Content="−" FontFamily="Segoe UI" FontSize="16" Command="{Binding FewerServingsCommand}" ToolTip="Fewer" />
+                            <TextBlock Text="{Binding DefaultServings}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="34" TextAlignment="Center" />
+                            <Button Style="{StaticResource IconButton}" Content="+" FontFamily="Segoe UI" FontSize="16" Command="{Binding MoreServingsCommand}" ToolTip="More" />
+                        </StackPanel>
+                        <TextBlock Text="A new meal is for this many; the shopping list scales each recipe to its meal." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="6,4,0,0" />
+
+                        <TextBlock Text="Meals of the day" Style="{StaticResource SectionLabel}" />
+                        <ItemsControl ItemsSource="{Binding SlotChips}" ItemTemplate="{StaticResource SlotToggle}" Focusable="False" Margin="4,0,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <TextBlock Text="Add" Style="{StaticResource SectionLabel}" />
+                        <WrapPanel Margin="4,0,0,0">
+                            <Button Style="{StaticResource GhostButton}" Content="Meal" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding PlanMealCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="The basket" b:Ui.Icon="{x:Static core:Glyphs.Cash}" Command="{Binding BasketCommand}" MinHeight="30" Margin="0,0,6,6" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== The section ===== -->
+        <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
+                <c:HeaderBar x:Name="Header" Margin="0,4,0,14" MinTitleWidth="240">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SectionTitle}" Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding WeekRange}" Style="{StaticResource Caption}" Visibility="{Binding IsBaskets, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- the week and the list: which week -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,10,0" Visibility="{Binding IsBaskets, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.ChevronLeft}" FontSize="11" Command="{Binding PrevWeekCommand}" ToolTip="The week before" />
+                            <Button Style="{StaticResource GhostButton}" Content="This week" Command="{Binding GoThisWeekCommand}" MinHeight="30" Padding="10,0" Margin="2,0"
+                                    Visibility="{Binding IsThisWeek, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.ChevronRight}" FontSize="11" Command="{Binding NextWeekCommand}" ToolTip="The week after" />
+                        </StackPanel>
+                        <!-- the week -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsWeek, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Copy last week" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyLastWeekCommand}" Margin="0,0,8,0"
+                                    Visibility="{Binding HasLastWeek, Converter={StaticResource BoolToVis}}" />
+                            <Button Style="{StaticResource AccentButton}" Content="Plan a meal" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding PlanMealCommand}" ToolTip="Ctrl+N" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More" Margin="6,0,0,0"
+                                    Visibility="{Binding HasWeekMeals, Converter={StaticResource BoolToVis}}">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="The shopping list" Icon="{x:Static core:Glyphs.Cart}" Command="{Binding SetSectionCommand}" CommandParameter="List" />
+                                        <MenuItem Header="The basket…" Icon="{x:Static core:Glyphs.Cash}" Command="{Binding BasketCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Clear the week…" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding ClearWeekCommand}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+                        <!-- the list -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}">
+                            <Button Style="{StaticResource AccentButton}" Content="The basket" b:Ui.Icon="{x:Static core:Glyphs.Cash}" Command="{Binding BasketCommand}"
+                                    ToolTip="What the shopping cost: into Money, with the list's lines to click" />
+                            <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More" Margin="6,0,0,0">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Put it on the Tasks shopping list" Icon="{x:Static core:Glyphs.Tasks}" Command="{Binding SendToTasksCommand}" />
+                                        <MenuItem Header="Copy the list" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyListCommand}" />
+                                        <MenuItem Header="Untick everything" Icon="{x:Static core:Glyphs.Undo}" Command="{Binding UntickAllCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Usually at home…" Icon="{x:Static core:Glyphs.Home}" Command="{Binding EditStaplesCommand}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+                        <!-- the baskets -->
+                        <Button Style="{StaticResource AccentButton}" Content="The basket" b:Ui.Icon="{x:Static core:Glyphs.Cash}" Command="{Binding BasketCommand}" ToolTip="Ctrl+N"
+                                Visibility="{Binding IsBaskets, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </c:HeaderBar>
+
+                <!-- ===== The week ===== -->
+                <StackPanel x:Name="WeekPart" Visibility="{Binding IsWeek, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource StatTile}" ItemsPanel="{StaticResource TilePanel}" Focusable="False" Margin="0,0,0,16" />
+                    <Border Style="{StaticResource Card}" Padding="14,12,14,10" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="104" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding SlotTitles}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" Style="{StaticResource Overline}" Margin="6,0,0,0" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                            <ItemsControl x:Name="WeekGrid" ItemsSource="{Binding Days}" ItemTemplate="{StaticResource MealDayRow}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.Lightbulb}" Style="{StaticResource CardIcon}" />
+                                <StackPanel>
+                                    <TextBlock Text="Ideas from your recipes" Style="{StaticResource Subtitle}" />
+                                    <TextBlock Text="Favourites not cooked lately, ones not tried yet — drag one onto a day, or click it." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Visibility="{Binding HasIdeas, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ItemsControl x:Name="IdeaList" ItemsSource="{Binding Ideas}" ItemTemplate="{StaticResource IdeaCard}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <StackPanel Visibility="{Binding HasIdeas, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Text="{Binding HasRecipes, Converter={StaticResource BoolToString}, ConverterParameter='Every recipe is planned this week already.|Recipes from the Recipe book show here to plan: their ingredients make the shopping list. A meal can be just a name, too.'}" />
+                                <Button HorizontalAlignment="Left" Content="Open the Recipe book" b:Ui.Icon="{x:Static core:Glyphs.Food}" Command="{Binding OpenRecipeBookCommand}"
+                                        Visibility="{Binding HasRecipes, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== The shopping list ===== -->
+                <StackPanel x:Name="ListPart" Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ListSummary}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,0,0,10" Visibility="{Binding ListSummary, Converter={StaticResource HasValueToVis}}" />
+                    <TextBox x:Name="AddLineBox" Text="{Binding NewLine, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,0,0,16" b:Ui.EnterCommand="{Binding AddLineCommand}"
+                             b:Ui.Placeholder="Something else to get — kitchen roll, coffee… (Enter)" />
+                    <ItemsControl x:Name="AisleList" ItemsSource="{Binding Aisles}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:MasonryPanel MinColumnWidth="300" Spacing="16" MaxColumns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ShoppingAisle}">
+                                <Border Style="{StaticResource Card}" Padding="18,14">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource CardHeader}" Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource ShopRow}" Focusable="False" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Style="{StaticResource Card}" Padding="24,20" Visibility="{Binding HasList, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <StackPanel>
+                            <TextBlock Text="Nothing to buy yet" Style="{StaticResource Subtitle}" />
+                            <TextBlock Text="{Binding ListEmptyText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12" />
+                            <Button HorizontalAlignment="Left" Content="To the week" b:Ui.Icon="{x:Static core:Glyphs.CalendarWeek}" Command="{Binding SetSectionCommand}" CommandParameter="Week" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="18,14" Margin="0,16,0,0" Visibility="{Binding HasStaples, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}" Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" Command="{Binding EditStaplesCommand}" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="{x:Static core:Glyphs.Home}" Style="{StaticResource CardIcon}" />
+                                <TextBlock Text="Usually at home" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Staples}" ItemTemplate="{StaticResource ShopRow}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Baskets ===== -->
+                <StackPanel x:Name="BasketsPart" Visibility="{Binding IsBaskets, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding BasketTiles}" ItemTemplate="{StaticResource StatTile}" ItemsPanel="{StaticResource TilePanel}" Focusable="False" Margin="0,0,0,16" />
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding HasCostChart, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.Cash}" Style="{StaticResource CardIcon}" />
+                                <TextBlock Text="The last 12 weeks" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <c:ColumnChart Points="{Binding CostPoints}" Height="170" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.CalendarWeek}" Style="{StaticResource CardIcon}" />
+                                <TextBlock Text="Weeks" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl x:Name="WeekList" ItemsSource="{Binding WeekRows}" ItemTemplate="{StaticResource WeekRowTemplate}" Focusable="False" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="{Binding HasWeekRows, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                       Text="Each week's food shopping shows here: a basket saved into Money from the shopping list, or what it cost, typed in. Then what a week, and a serving, cost on average." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

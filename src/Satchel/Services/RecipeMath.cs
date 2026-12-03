@@ -47,8 +47,9 @@ public static partial class RecipeMath
         ['⅙'] = 1.0 / 6, ['⅚'] = 5.0 / 6, ['⅛'] = 0.125, ['⅜'] = 0.375, ['⅝'] = 0.625, ['⅞'] = 0.875
     };
 
-    // "1", "1.5", "1,5", "1/2", "1 1/2", "½", "1½", "2-3", "2–3", "2 to 3"
-    [GeneratedRegex(@"^(?<a>\d+(?:[.,]\d+)?(?:\s+\d+/\d+)?|\d+/\d+|\d*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])(?:\s*(?:-|–|to)\s*(?<b>\d+(?:[.,]\d+)?(?:\s+\d+/\d+)?|\d+/\d+|\d*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]))?")]
+    // "1", "1.5", "1,5", "1/2", "1 1/2", "½", "1½", "2-3", "2–3", "2 to 3", "2 до 3" (a fraction is tried before a whole number,
+    // or "1/2" would read as 1)
+    [GeneratedRegex(@"^(?<a>\d+\s+\d+/\d+|\d+/\d+|\d*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to|до)\s*(?<b>\d+\s+\d+/\d+|\d+/\d+|\d*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|\d+(?:[.,]\d+)?))?")]
     private static partial Regex AmountRegex();
 
     [GeneratedRegex(@"^(?:step\s*\d+\s*[:.)-]?\s*|\d+[.)]\s+|[-*•]\s+)", RegexOptions.IgnoreCase)]

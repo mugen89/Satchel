@@ -518,7 +518,8 @@ internal static partial class DebugAutomation
         _ = page.LogSessionCommand.ExecuteAsync(null);
         if (await WaitDialog<StudySessionDialogViewModel>(dialogs) is { } s)
         {
-            s.Date = DateTime.Today.AddDays(-1);
+            // the day before the timer's session (just after midnight, that one is yesterday's: it started 40 minutes ago)
+            s.Date = (page.Sessions.FirstOrDefault()?.Date ?? DateTime.Today).Date.AddDays(-1);
             s.SetMinutesCommand.Execute(45);
             s.Note = "Past tense";
             s.SaveCommand.Execute(null);

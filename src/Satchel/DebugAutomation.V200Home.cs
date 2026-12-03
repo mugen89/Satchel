@@ -410,7 +410,8 @@ internal static partial class DebugAutomation
         var warranty = items.FirstOrDefault(i => i.Title == "Cordless drill: warranty ends");
         Check(log, warranty is { Move.Kind: "warranty" } && warranty.Start.Date == today.AddDays(12), "a warranty's last day");
         Check(log, !items.Any(i => i.Title.Contains("Sold fridge", StringComparison.Ordinal) || i.Title.Contains("Check-up", StringComparison.Ordinal)), "nothing for what's gone");
-        Check(log, CalendarFeed.Layers.Any(l => l is { Key: "home", Tab: "HomeCar", Color: "coral", IsHistory: false }), "its own layer: Home & car, in coral");
+        Check(log, CalendarFeed.Layers.Any(l => l is { Key: "home", Tab: "HomeCar", Color: "brown", IsHistory: false }), "its own layer: Home & car, in brown");
+        Check(log, CalendarFeed.Layers.All(l => Palettes.Tags.Any(c => c.Key == l.Color)), "every layer's colour is one the calendar has (an unknown one shows as teal)");
         if (ins?.Move == null || warranty?.Move == null) return;
 
         var moves = Svc<CalendarMoves>();

@@ -79,6 +79,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Gamble", "Gamble", Glyphs.Dice, typeof(GambleViewModel), "Keep"),
             new NavItem("Bookmarks", "Bookmarks", Glyphs.Bookmark, typeof(BookmarksViewModel), "Keep"),
             new NavItem("Recipes", "Recipe book", Glyphs.Food, typeof(RecipesViewModel), "Keep"),
+            new NavItem("Meals", "Meals", Glyphs.Groceries, typeof(MealsViewModel), "Keep"),
             new NavItem("Board", "Board", Glyphs.Tiles, typeof(BoardViewModel), "Create"),
             new NavItem("Worlds", "Worlds", Glyphs.World, typeof(WorldsViewModel), "Create"),
             new NavItem("Sketch", "Sketch", Glyphs.Pen, typeof(SketchViewModel), "Create"),

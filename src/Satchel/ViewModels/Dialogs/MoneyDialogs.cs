@@ -603,8 +603,64 @@ public sealed partial class BasketDialogViewModel : DialogViewModel
     {
         Lines.Add(line);
         Error = null;
+        // a line from the list is in the basket now: its chip goes
+        if (ListChips.FirstOrDefault(c => string.Equals(c.Title, line.Item, StringComparison.CurrentCultureIgnoreCase)) is { } done)
+        {
+            ListChips.Remove(done);
+            OnPropertyChanged(nameof(HasListChips));
+        }
         Totals();
         FocusTick++;
+    }
+
+    // ----- 2.0.0 Meals: the week's shopping list, to put prices to -----
+
+    /// <summary>The lines of a shopping list (from Meals): a click puts one in the basket.</summary>
+    public ObservableCollection<ChipItem> ListChips { get; } = [];
+    public bool HasListChips => ListChips.Count > 0;
+    [ObservableProperty] private string _listTitle = "";
+    /// <summary>Changes when a list line waits for its price, so the amount box takes the focus.</summary>
+    [ObservableProperty] private int _amountFocusTick;
+
+    /// <summary>
+    /// Fills the basket from a shopping list: the group it goes under (Groceries), and the list's lines to click. A line that's
+    /// a thing you bought before (and its last price) goes straight in; any other fills the boxes, for its price.
+    /// </summary>
+    public void FromList(string title, IEnumerable<(string Name, MoneyItem? Known)> lines, MoneyCategory? group)
+    {
+        ListTitle = title;
+        if (group != null) Group = GroupChips.FirstOrDefault(g => (g.Value as MoneyCategory)?.Id == group.Id);
+        ListChips.Clear();
+        foreach (var (name, known) in lines)
+        {
+            var title1 = known?.Name ?? name;
+            if (ListChips.Any(c => string.Equals(c.Title, title1, StringComparison.CurrentCultureIgnoreCase))) continue;
+            ListChips.Add(new ChipItem(title1, known ?? (object)title1, detail: known?.LastPrice is { } p ? _data.Money(p) : ""));
+        }
+        OnPropertyChanged(nameof(HasListChips));
+    }
+
+    [RelayCommand]
+    private void PickListItem(ChipItem? chip)
+    {
+        if (chip == null) return;
+        if (chip.Value is MoneyItem { LastPrice: not null } known)
+        {
+            QuickAdd(chip);
+            return;
+        }
+        if (chip.Value is MoneyItem) PickItem(chip);
+        else
+        {
+            _quiet = true;
+            Item = chip.Title;
+            AmountText = "";
+            CountText = "1";
+            _quiet = false;
+            _amountFromItem = false;
+            Suggest();
+        }
+        AmountFocusTick++;
     }
 
     [RelayCommand]

@@ -1,0 +1,125 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <Style x:Key="MealChipsPanel" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A chip; the ItemsControl's Tag holds the command it runs. -->
+    <DataTemplate x:Key="MealChip" DataType="{x:Type dvm:ChipItem}">
+        <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" MinHeight="28" Padding="11,0" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                      Command="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+        </ToggleButton>
+    </DataTemplate>
+
+    <!-- ===== Meals (2.0.0): a meal on the plan ===== -->
+    <DataTemplate DataType="{x:Type dvm:MealDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.88}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Take it off" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+                <Button DockPanel.Dock="Left" Style="{StaticResource LinkButton}" Content="Open the recipe" Command="{Binding OpenRecipeCommand}" VerticalAlignment="Center"
+                        Visibility="{Binding CanOpenRecipe, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-12,0" Padding="0,0,12,0" Focusable="False">
+                <StackPanel>
+                    <TextBlock Text="What's cooking" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" MinHeight="36" FontSize="15" b:Ui.FocusOnLoad="True" b:Ui.SelectAllOnFocus="True"
+                             b:Ui.Placeholder="A recipe, or just a name — leftovers, pizza out…" b:Ui.EnterCommand="{Binding SaveCommand}" />
+
+                    <!-- recipes to pick -->
+                    <StackPanel Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding ResultsTitle}" Style="{StaticResource FieldLabel}" />
+                        <ItemsControl ItemsSource="{Binding Results}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type dvm:MealRecipeChoice}">
+                                    <Button Style="{StaticResource RowButton}" Padding="6,5" Margin="0,0,0,2"
+                                            Command="{Binding DataContext.PickRecipeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.CheckFilled}" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="8,0,4,0"
+                                                       Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                                       Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
+                                            <Border Width="40" Height="40" CornerRadius="6" Background="{DynamicResource InputBrush}" ClipToBounds="True" Margin="0,0,10,0">
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextFaintBrush}" />
+                                                    <Border CornerRadius="6" Visibility="{Binding HasThumb, Converter={StaticResource BoolToVis}}">
+                                                        <Border.Background>
+                                                            <ImageBrush ImageSource="{Binding Thumb, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                                        </Border.Background>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <TextBlock Text="{Binding ScaleHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Visibility="{Binding ScaleHint, Converter={StaticResource HasValueToVis}}" />
+
+                    <TextBlock Text="Day" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding DayChips}" Style="{StaticResource MealChipsPanel}" ItemTemplate="{StaticResource MealChip}" Tag="{Binding SetDayCommand}" />
+                    <TextBlock Text="Meal" Style="{StaticResource FieldLabel}" Margin="0,8,0,6" />
+                    <ItemsControl ItemsSource="{Binding SlotChips}" Style="{StaticResource MealChipsPanel}" ItemTemplate="{StaticResource MealChip}" Tag="{Binding SetSlotCommand}" />
+
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="For" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource IconButton}" Content="−" FontFamily="Segoe UI" FontSize="16" Command="{Binding FewerServingsCommand}" ToolTip="Fewer" />
+                                <TextBlock Text="{Binding ServingsText}" VerticalAlignment="Center" MinWidth="86" TextAlignment="Center" />
+                                <Button Style="{StaticResource IconButton}" Content="+" FontFamily="Segoe UI" FontSize="16" Command="{Binding MoreServingsCommand}" ToolTip="More" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Note" Style="{StaticResource FieldLabel}" Margin="0,0,0,6" />
+                            <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Double it for lunch tomorrow, take the meat out the night before…" />
+                        </StackPanel>
+                    </Grid>
+
+                    <DockPanel Margin="0,16,0,0" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding IsCooked}" />
+                        <StackPanel>
+                            <TextBlock Text="Cooked" />
+                            <TextBlock Text="A recipe's meal goes into the Recipe book too, as a time you cooked it." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,12,0,0">
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding IsPrivate}" />
+                        <TextBlock Text="Private" VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

@@ -108,6 +108,8 @@ public partial class App : Application
         services.AddSingleton<InvoiceService>();
         // 2.0.0: Home & car (things, vehicles, their jobs and their log; receipts go to the File vault)
         services.AddSingleton<HomeService>();
+        // 2.0.0: Meals (the week's meals from the Recipe book, its shopping list, what the basket cost)
+        services.AddSingleton<MealService>();
         services.AddSingleton<LinkService>();
         services.AddSingleton<WorldService>();
         services.AddSingleton<HealthService>();

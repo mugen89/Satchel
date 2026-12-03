@@ -25,9 +25,11 @@ public sealed class CalendarMoves
     private readonly HealthService _health;
     private readonly StockService _stocks;
     private readonly HomeService _home;
+    private readonly MealService _meals;
 
-    public CalendarMoves(DataStore store, Ledger ledger, FileVault files, HealthService health, StockService stocks, HomeService home)
+    public CalendarMoves(DataStore store, Ledger ledger, FileVault files, HealthService health, StockService stocks, HomeService home, MealService meals)
     {
+        _meals = meals;
         _store = store;
         _ledger = ledger;
         _files = files;
@@ -50,6 +52,7 @@ public sealed class CalendarMoves
         "skill" => ["Skills"],
         "stock" => ["Stocks"],
         "homejob" or "warranty" => ["HomeCar"],
+        "meal" => ["Meals"],
         _ => []
     };
 
@@ -180,6 +183,15 @@ public sealed class CalendarMoves
             case "warranty":
                 return await ChangeAsync<HomeItem>(move.Id, i => Set(i.WarrantyUntil, Keep(i.WarrantyUntil, to), v => i.WarrantyUntil = v), i => $"The warranty on {i.DisplayName} ends on {Day(to)} now",
                     _home.RaiseChanged, nameof(HomeItem.WarrantyUntil));
+
+            case "meal":
+                return await ChangeAsync<MealEntry>(move.Id, m =>
+                {
+                    var old = m.Date;
+                    if (old.Date == to.Date) return null;
+                    m.Date = to.Date;
+                    return () => m.Date = old;
+                }, m => $"Moved “{m.DisplayTitle}” to {Day(m.Date)}", _meals.RaiseChanged, nameof(MealEntry.Date));
 
             case "skill":
                 return await ChangeAsync<SkillMilestone>(move.Id, m => Set(m.TargetDate, Keep(m.TargetDate, to), v => m.TargetDate = v), _ => moved, null, nameof(SkillMilestone.TargetDate));

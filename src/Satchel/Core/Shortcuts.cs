@@ -203,6 +203,12 @@ public static class Shortcuts
             new("Ctrl+F", "Search your things: a name, a brand, a serial number"),
             new("Esc", "Back from the thing or vehicle that's open"),
         ]),
+        new("Meals", Glyphs.Groceries,
+        [
+            new("Ctrl+N", "Plan a meal (in the week), or add a line (on the shopping list)"),
+            new("Drag", "A meal to another day or meal, or a recipe from the ideas onto a day"),
+            new("Esc", "Back to the week from the shopping list or the baskets"),
+        ]),
         new("Mini player", Glyphs.Video,
         [
             new("Space or K", "Play / pause"),

@@ -111,10 +111,42 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Search (and Ctrl+K) finds things by name, brand or serial number, vehicles by plate or VIN, and jobs; Ctrl+K also
     has *New thing you own*, *New vehicle*, *Log fuel* and more. Ctrl+N adds what fits where you are (a thing, a job,
     fuel, a cost), Ctrl+F searches your things, and Esc goes back.
+- **Meals** — a new tab, under Keep beside the Recipe book: plan the week's meals, shop for them and see what it cost.
+  - **The week**: a row for each day, with breakfast, lunch and dinner (add a snack, or leave one out, under *Meals of
+    the day*). **Plan a meal** takes a recipe from the Recipe book or just a name ("Pizza out", "Leftovers"), the day,
+    the meal, how many it's for and a note. The **+** in a free spot plans a meal there, and a meal can be dragged to
+    another day. **Copy last week** and **Clear the week…** both have Undo, and the arrows go to the week before or after.
+  - **Ideas from your recipes**, under the week: favourites you haven't cooked lately and recipes not tried yet. Click
+    one, or drag it onto a day.
+  - **Cooking for** sets how many a new meal is for. **Cooked** ticks a meal off, and a recipe's meal goes into the
+    Recipe book too, as a time you cooked it (with Undo). Right-click a meal for *Again, another day…*.
+  - **The shopping list** adds up the week's recipes, each scaled to how many its meal is for. 1 kg and 500 g of flour
+    make 1.5 kg, a tin of tomatoes goes under Cupboard, and 1½ onions are 2 at the shop. The lines are grouped by aisle,
+    say what they're for ("Lentil soup · Sun") and show what you paid last time in Money. Meals already cooked are left
+    out.
+    - Tick what you've got, and add lines of your own (kitchen roll goes under Other). Move a line to another aisle and
+      it stays there.
+    - What's **usually at home** (salt, pepper, water; *Change* to pick yours) is listed apart.
+    - The ⋯ menu puts the list on the **Shopping list in Tasks** (only what isn't there yet), copies it as text, or
+      unticks everything.
+  - **The basket** saves the shopping into Money in one go. The list's lines are there to click: a thing you bought
+    before goes in at its last price, any other asks for its price. The week keeps what it cost (with Undo). Without a
+    Money account, or while Money is private and hidden, you type what the shopping cost instead.
+  - **Baskets** shows each week's cost, a chart of the last 12 weeks, the last 4 weeks together, and what a week and a
+    serving cost on average.
+  - **On the calendar**: meals have their own layer, "Meals". Drag one to another day to move it; a cooked one shows as
+    done.
+  - **In the Recipe book**: *Plan it in Meals…* on a recipe. Deleting a recipe keeps its planned meals, under their
+    name.
+  - A meal can be private. A private recipe hides its meals too, and the whole tab can be private.
+  - Ctrl+K has *Plan a meal*, *Shopping list for the week's meals* and *What the basket cost*. Ctrl+N plans a meal (or
+    adds a line on the shopping list), and Esc goes back to the week.
+  - Recipes written in Bulgarian are read too (кг, г, мл, ч.л., скилидки, глава лук).
 
 ### Fixed
 
 - GitHub: the Repositories tile no longer says "1 forks".
+- Recipe book: scaling "1/2 cup" or "1½ cups" works (the amount was read as 1).
 
 ## 1.5.19 — 2026-12-03
 
