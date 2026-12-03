@@ -6,7 +6,7 @@ using Satchel.ViewModels;
 namespace Satchel.Services;
 
 /// <summary>What a date from another tab is, so the calendar can move it to another day (1.5.19).</summary>
-/// <param name="Kind">bill, loan, goal, project, milestone, countdown, bucket, file, account, invoice, course, visit, skill or stock.</param>
+/// <param name="Kind">bill, loan, goal, project, milestone, countdown, bucket, file, account, invoice, course, visit, skill, stock, homejob or warranty.</param>
 /// <param name="Date">The day (and time) it's on now.</param>
 public sealed record CalendarMove(string Kind, int Id, DateTime Date);
 
@@ -24,14 +24,16 @@ public sealed class CalendarMoves
     private readonly FileVault _files;
     private readonly HealthService _health;
     private readonly StockService _stocks;
+    private readonly HomeService _home;
 
-    public CalendarMoves(DataStore store, Ledger ledger, FileVault files, HealthService health, StockService stocks)
+    public CalendarMoves(DataStore store, Ledger ledger, FileVault files, HealthService health, StockService stocks, HomeService home)
     {
         _store = store;
         _ledger = ledger;
         _files = files;
         _health = health;
         _stocks = stocks;
+        _home = home;
     }
 
     /// <summary>The pages that keep their own copy of these (let go before the change, so they read it fresh).</summary>
@@ -47,6 +49,7 @@ public sealed class CalendarMoves
         "visit" => ["Health"],
         "skill" => ["Skills"],
         "stock" => ["Stocks"],
+        "homejob" or "warranty" => ["HomeCar"],
         _ => []
     };
 
@@ -170,6 +173,13 @@ public sealed class CalendarMoves
                     return () => { v.Date = oldDate; v.HasTime = oldHasTime; };
                 }, v => withTime ? $"Moved “{title}” to {Day(v.Date)}, {Core.Format.Time(v.Date)}" : moved, _health.RaiseChanged,
                     nameof(HealthVisit.Date), nameof(HealthVisit.HasTime));
+
+            case "homejob":
+                return await ChangeAsync<HomeJob>(move.Id, j => Set(j.DueOn, Keep(j.DueOn, to), v => j.DueOn = v), _ => moved, _home.RaiseChanged, nameof(HomeJob.DueOn));
+
+            case "warranty":
+                return await ChangeAsync<HomeItem>(move.Id, i => Set(i.WarrantyUntil, Keep(i.WarrantyUntil, to), v => i.WarrantyUntil = v), i => $"The warranty on {i.DisplayName} ends on {Day(to)} now",
+                    _home.RaiseChanged, nameof(HomeItem.WarrantyUntil));
 
             case "skill":
                 return await ChangeAsync<SkillMilestone>(move.Id, m => Set(m.TargetDate, Keep(m.TargetDate, to), v => m.TargetDate = v), _ => moved, null, nameof(SkillMilestone.TargetDate));

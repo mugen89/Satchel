@@ -138,6 +138,7 @@ public sealed class ReminderService
                 await CheckLoansAndGoalsAsync();
                 await CheckExpiryAsync();
                 await CheckEpisodesAsync();
+                await CheckHomeAsync();
             }
         }
         catch (Exception ex)
@@ -269,6 +270,67 @@ public sealed class ReminderService
     }
 
     /// <summary>The evening nudge when today's study goal (or the streak) is still open.</summary>
+    /// <summary>
+    /// True the first time in two months a reminder starting so comes up — for what has no date of its own (a distance): the
+    /// key gets today's date, and keys are kept two months.
+    /// </summary>
+    private bool FirstTimeSince(string prefix) =>
+        !_settings.Current.RemindedKeys.Any(k => k.StartsWith(prefix, StringComparison.Ordinal)) && FirstTime(prefix + Day(DateTime.Today));
+
+    /// <summary>
+    /// 2.0.0, Home &amp; car: a job's date as early as it asks (its own lead, a week before, on the day — up to three days late),
+    /// by distance once a vehicle's reading comes near (once, and again two months later if it's still not done), and a
+    /// warranty as other things that expire. Nothing for what's gone.
+    /// </summary>
+    private async Task CheckHomeAsync()
+    {
+        var (items, jobs, readings) = await _store.RunAsync(db => (
+            db.HomeItems.Select(i => new { i.Id, i.Kind, i.Name, i.IsGone, i.WarrantyUntil }).ToList(),
+            db.HomeJobs.Where(j => j.RemindDays >= 0 && (j.DueOn != null || j.DueKm > 0)).ToList(),
+            db.HomeLogs.Where(l => l.Odometer > 0).Select(l => new { l.ItemId, l.Odometer }).ToList()));
+        var today = DateTime.Today;
+        string NameOf(int id) => items.FirstOrDefault(i => i.Id == id) is { } i
+            ? string.IsNullOrWhiteSpace(i.Name) ? (i.Kind == HomeItemKind.Vehicle ? "A vehicle" : "A thing") : i.Name.Trim()
+            : "Home";
+        var gone = items.Where(i => i.IsGone).Select(i => i.Id).ToHashSet();
+        foreach (var job in jobs.Where(j => !gone.Contains(j.ItemId)))
+        {
+            var title = $"{job.DisplayTitle} · {NameOf(job.ItemId)}";
+            var target = new HomeTarget("Job", job.Id);
+            if (job.DueOn is { } due)
+            {
+                int days = (due.Date - today).Days;
+                string? step = days < -3 ? null : days <= 0 ? "day" : days <= 7 ? (job.RemindDays >= 7 ? "week" : null) : days <= job.RemindDays ? "ahead" : null;
+                if (step != null && FirstTime($"hj{job.Id}{step}:{Day(due)}"))
+                    Raise(new ReminderInfo(title, days < 0 ? $"Was due {InDays(days)} — {Format.Date(due)}" : days == 0 ? "Due today" : $"Due {InDays(days)} — {Format.Date(due)}",
+                        "HomeCar", target));
+            }
+            if (job.DueKm > 0)
+            {
+                int reading = Math.Max(readings.Where(r => r.ItemId == job.ItemId).Select(r => r.Odometer).DefaultIfEmpty(0).Max(),
+                    jobs.Where(j => j.ItemId == job.ItemId).Select(j => j.LastDoneKm).DefaultIfEmpty(0).Max());
+                if (reading <= 0) continue;
+                int left = job.DueKm - reading;
+                string? step = left <= 0 ? "late" : left <= HomeMath.KmSoon(job) ? "soon" : null;
+                if (step != null && FirstTimeSince($"hk{job.Id}{step}k{job.DueKm}:"))
+                    Raise(new ReminderInfo(title, left <= 0
+                        ? $"Due at {HomeMath.Km(job.DueKm)}, and the reading is {HomeMath.Km(reading)}"
+                        : $"Due at {HomeMath.Km(job.DueKm)} — {HomeMath.Km(left)} to go", "HomeCar", target));
+            }
+        }
+        int ahead = _settings.Current.ExpiryRemindDays;
+        if (ahead <= 0) return;
+        foreach (var i in items.Where(i => !i.IsGone && i.WarrantyUntil != null))
+        {
+            var until = i.WarrantyUntil!.Value.Date;
+            int days = (until - today).Days;
+            string? step = days < -3 || days > ahead ? null : days <= 0 ? "day" : days <= 7 ? "week" : "ahead";
+            if (step == null || !FirstTime($"hw{i.Id}{step}:{Day(until)}")) continue;
+            Raise(new ReminderInfo(NameOf(i.Id), days < 0 ? $"The warranty ended {InDays(days)}" : days == 0 ? "The warranty ends today" : $"The warranty ends {InDays(days)} — {Format.Date(until)}",
+                "HomeCar", new HomeTarget("Item", i.Id)));
+        }
+    }
+
     private void CheckStudy(DateTime now)
     {
         var s = _settings.Current;

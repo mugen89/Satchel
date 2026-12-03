@@ -107,6 +107,7 @@ public static class TabBits
     public const long Software = 1L << 38;
     // 2.0.0
     public const long Invoices = 1L << 39;
+    public const long Home = 1L << 40;
 
     /// <summary>The bit of a tab (0 for tabs without data of their own: Dashboard, Today, Insights, Settings).</summary>
     public static long Of(string key) => key switch
@@ -151,6 +152,7 @@ public static class TabBits
         "Pixels" => Pixels,
         "Software" => Software,
         "Invoices" => Invoices,
+        "HomeCar" => Home,
         _ => 0
     };
 }

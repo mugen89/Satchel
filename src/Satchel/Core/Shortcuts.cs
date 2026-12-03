@@ -197,6 +197,12 @@ public static class Shortcuts
             new("Ctrl+F", "Search the invoices (in the list)"),
             new("Esc", "Back to the list from the invoice that's open"),
         ]),
+        new("Home & car", Glyphs.Repair,
+        [
+            new("Ctrl+N", "A new thing (in Things), job (in Jobs), cost (in Costs), or fuel (on a vehicle)"),
+            new("Ctrl+F", "Search your things: a name, a brand, a serial number"),
+            new("Esc", "Back from the thing or vehicle that's open"),
+        ]),
         new("Mini player", Glyphs.Video,
         [
             new("Space or K", "Play / pause"),

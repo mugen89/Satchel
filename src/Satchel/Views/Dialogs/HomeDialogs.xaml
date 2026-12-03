@@ -1,0 +1,340 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- ===== Home & car (2.0.0): a thing or a vehicle ===== -->
+    <DataTemplate DataType="{x:Type dvm:HomeItemDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.86}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-12,0" Padding="0,0,12,0" Focusable="False">
+                <StackPanel>
+                    <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" FontSize="15" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="{Binding NamePlaceholder}" />
+
+                    <!-- a thing: where it is, its serial number -->
+                    <Grid Visibility="{Binding IsThing, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Where it is" Style="{StaticResource FieldLabel}" />
+                            <ComboBox IsEditable="True" Text="{Binding Place, UpdateSourceTrigger=PropertyChanged}" ItemsSource="{Binding Places}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Serial number" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Serial, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontFamily="{StaticResource MonoFont}" b:Ui.Placeholder="On the label or the box" />
+                        </StackPanel>
+                    </Grid>
+                    <!-- a vehicle: plate, year, VIN -->
+                    <Grid Visibility="{Binding IsVehicle, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="1.6*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Plate" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Plate, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="AB 1234 CD" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Year" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding YearText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" MaxLength="4" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="VIN" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Vin, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontFamily="{StaticResource MonoFont}" MaxLength="20" b:Ui.Placeholder="17 letters and digits" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Brand" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Brand, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Model" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Bought on" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding BoughtOn, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="Optional" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Bought at" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding BoughtAt, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="A shop, a website" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Price" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding PriceHint}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" Margin="0,4,0,0"
+                               Visibility="{Binding PriceHint, Converter={StaticResource HasValueToVis}}" />
+                    <TextBlock Text="Warranty until" Style="{StaticResource FieldLabel}" />
+                    <DockPanel>
+                        <c:DateBox DockPanel.Dock="Left" SelectedDate="{Binding WarrantyUntil, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="No warranty" MinHeight="34" Width="200" />
+                        <WrapPanel VerticalAlignment="Center" Margin="10,0,0,0">
+                            <TextBlock Text="From the day it was bought:" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <Button Style="{StaticResource GhostButton}" Content="1 year" Command="{Binding WarrantyYearsCommand}" CommandParameter="1" MinHeight="28" Padding="8,0" Margin="0,0,4,0" />
+                            <Button Style="{StaticResource GhostButton}" Content="2" Command="{Binding WarrantyYearsCommand}" CommandParameter="2" MinHeight="28" Padding="8,0" Margin="0,0,4,0" />
+                            <Button Style="{StaticResource GhostButton}" Content="3" Command="{Binding WarrantyYearsCommand}" CommandParameter="3" MinHeight="28" Padding="8,0" Margin="0,0,4,0" />
+                            <Button Style="{StaticResource GhostButton}" Content="5" Command="{Binding WarrantyYearsCommand}" CommandParameter="5" MinHeight="28" Padding="8,0" />
+                        </WrapPanel>
+                    </DockPanel>
+                    <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                             b:Ui.Placeholder="{Binding NotesPlaceholder}" />
+
+                    <!-- a new vehicle: its renewals and the next service, as jobs -->
+                    <StackPanel Visibility="{Binding IsNewVehicle, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Renewals and the next service" Style="{StaticResource SectionLabel}" Margin="0,18,0,2" />
+                        <TextBlock Text="Each date you give becomes a job, with a reminder before it. Leave out what doesn't apply." Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Insurance until" Style="{StaticResource FieldLabel}" />
+                                <c:DateBox SelectedDate="{Binding InsuranceUntil, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="Optional" MinHeight="34" />
+                                <TextBlock Text="Technical inspection until" Style="{StaticResource FieldLabel}" />
+                                <c:DateBox SelectedDate="{Binding InspectionUntil, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="Optional" MinHeight="34" />
+                                <TextBlock Text="Next service on" Style="{StaticResource FieldLabel}" />
+                                <c:DateBox SelectedDate="{Binding ServiceOn, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="Optional" MinHeight="34" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Registration and tax until" Style="{StaticResource FieldLabel}" />
+                                <c:DateBox SelectedDate="{Binding RegistrationUntil, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="Optional" MinHeight="34" />
+                                <TextBlock Text="Vignette until" Style="{StaticResource FieldLabel}" />
+                                <c:DateBox SelectedDate="{Binding VignetteUntil, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="Optional" MinHeight="34" />
+                                <TextBlock Text="…or at (km)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding ServiceKmText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="120000" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Home & car: a job that comes back ===== -->
+    <DataTemplate DataType="{x:Type dvm:HomeJobDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.86}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-12,0" Padding="0,0,12,0" Focusable="False">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="For" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding Items}" SelectedItem="{Binding Item}" DisplayMemberPath="Label" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Kind" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{x:Static dvm:HomeJobDialogViewModel.Kinds}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Kind}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="What" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="{Binding TitlePlaceholder}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="How often" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{x:Static dvm:HomeJobDialogViewModel.MonthChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding EveryMonths}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Visibility="{Binding IsVehicleSelected, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="…or every (km)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding EveryKmText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="15000" />
+                        </StackPanel>
+                    </Grid>
+                    <CheckBox Content="Keeps its date — a renewal: the same day the next time round" IsChecked="{Binding KeepsDate}" Margin="0,10,0,0" />
+                    <TextBlock Text="{Binding RepeatHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Next due" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding DueOn, Mode=TwoWay}" AllowClear="True" KeepTime="False" Placeholder="Pick a date" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Visibility="{Binding IsVehicleSelected, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="…or at (km)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding DueKmText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="120000" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding OdometerHint}" Style="{StaticResource Caption}" Margin="0,4,0,0" Visibility="{Binding OdometerHint, Converter={StaticResource HasValueToVis}}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Remind me" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{x:Static dvm:HomeJobDialogViewModel.RemindChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding RemindDays}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                             b:Ui.Placeholder="The oil it takes, the filter's size, who does it and their number…" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Home & car: fuel or a cost ===== -->
+    <DataTemplate DataType="{x:Type dvm:HomeLogDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.86}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-12,0" Padding="0,0,12,0" Focusable="False">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="For" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding Items}" SelectedItem="{Binding Item}" DisplayMemberPath="Label" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="What" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{x:Static dvm:HomeLogDialogViewModel.Kinds}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Kind}" MinHeight="34" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Date" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding Date, Mode=TwoWay}" AllowClear="False" KeepTime="False" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Amount" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding AmountText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding AmountHint}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" Margin="0,4,0,0"
+                               Visibility="{Binding AmountHint, Converter={StaticResource HasValueToVis}}" />
+                    <!-- fuel -->
+                    <Grid Visibility="{Binding IsFuel, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Litres" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding LitresText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                            <CheckBox Content="Filled up the tank" IsChecked="{Binding FullTank}" Margin="0,0,0,8" ToolTip="From one full tank to the next shows how much it uses" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding PerLitre}" Style="{StaticResource Caption}" Margin="0,4,0,0" Visibility="{Binding PerLitre, Converter={StaticResource HasValueToVis}}" />
+                    <!-- a vehicle's reading -->
+                    <StackPanel Visibility="{Binding IsVehicleSelected, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Reading (km)" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding OdometerText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Width="200" HorizontalAlignment="Left" b:Ui.Placeholder="On the dashboard" />
+                        <TextBlock Text="{Binding OdometerHint}" Style="{StaticResource Caption}" Margin="0,4,0,0" Visibility="{Binding OdometerHint, Converter={StaticResource HasValueToVis}}" />
+                    </StackPanel>
+                    <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="{Binding NotePlaceholder}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Home & car: a job done ===== -->
+    <DataTemplate DataType="{x:Type dvm:HomeDoneDialogViewModel}">
+        <StackPanel>
+            <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding ForText}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Done on" Style="{StaticResource FieldLabel}" />
+                    <c:DateBox SelectedDate="{Binding DoneOn, Mode=TwoWay}" AllowClear="False" KeepTime="False" MinHeight="34" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Visibility="{Binding IsVehicle, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Reading (km)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding KmText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="What it cost" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding CostText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Width="180" HorizontalAlignment="Left" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="Optional" />
+            <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
+            <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="What was done, where, by whom" />
+            <Border CornerRadius="8" Padding="12,9" Margin="0,16,0,0" Background="{DynamicResource AccentSubtleBrush}">
+                <TextBlock Text="{Binding NextText}" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextBrush}" />
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Done" b:Ui.Icon="{x:Static core:Glyphs.Check}" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

@@ -136,6 +136,10 @@ public sealed class AppDbContext : DbContext
     // 2.0.0: Invoicing — issuers and clients, and the invoices you make
     public DbSet<InvoiceParty> InvoiceParties => Set<InvoiceParty>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
+    // 2.0.0: Home & car — things and vehicles, the jobs that come back, fuel and costs
+    public DbSet<HomeItem> HomeItems => Set<HomeItem>();
+    public DbSet<HomeJob> HomeJobs => Set<HomeJob>();
+    public DbSet<HomeLog> HomeLogs => Set<HomeLog>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -503,6 +507,10 @@ public sealed class AppDbContext : DbContext
         Filter<InvoiceParty>(x => (HiddenTabs & TabBits.Invoices) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<Invoice>(x => (HiddenTabs & TabBits.Invoices) == 0 && (ShowPrivate || (!x.IsPrivate
             && (x.ClientId == 0 || InvoiceParties.Any(p => p.Id == x.ClientId)) && (x.IssuerId == 0 || InvoiceParties.Any(p => p.Id == x.IssuerId)))));
+        // 2.0.0: Home & car. A private thing or vehicle hides its jobs and its log (the home's own jobs have ItemId 0).
+        Filter<HomeItem>(x => (HiddenTabs & TabBits.Home) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<HomeJob>(x => (HiddenTabs & TabBits.Home) == 0 && (ShowPrivate || (!x.IsPrivate && (x.ItemId == 0 || HomeItems.Any(i => i.Id == x.ItemId)))));
+        Filter<HomeLog>(x => (HiddenTabs & TabBits.Home) == 0 && (ShowPrivate || (!x.IsPrivate && (x.ItemId == 0 || HomeItems.Any(i => i.Id == x.ItemId)))));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

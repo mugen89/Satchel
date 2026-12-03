@@ -246,4 +246,8 @@ public static class Glyphs
     public const string AppIcon = "\uECAA";
     /// <summary>A page with lines of text (2.0.0): the Invoicing tab.</summary>
     public const string Invoice = "\uF000";
+    /// <summary>A wrench (2.0.0): the Home &amp; car tab, a service.</summary>
+    public const string Repair = "\uE90F";
+    /// <summary>A gauge (2.0.0): a vehicle's reading.</summary>
+    public const string Gauge = "\uEC4A";
 }

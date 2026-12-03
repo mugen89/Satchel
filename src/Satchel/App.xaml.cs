@@ -106,6 +106,8 @@ public partial class App : Application
         services.AddSingleton<CalendarMoves>();
         // 2.0.0: Invoicing (issuers, clients, invoices; their PDFs go to the File vault)
         services.AddSingleton<InvoiceService>();
+        // 2.0.0: Home & car (things, vehicles, their jobs and their log; receipts go to the File vault)
+        services.AddSingleton<HomeService>();
         services.AddSingleton<LinkService>();
         services.AddSingleton<WorldService>();
         services.AddSingleton<HealthService>();

@@ -434,7 +434,7 @@
                                       SelectedValue="{Binding S.ExpiryRemindDays}" VerticalAlignment="Center" />
                             <StackPanel>
                                 <TextBlock Text="Things that expire" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="Files in the File vault, and cards or tokens in the Vault, with an expiry date: a reminder before, a week before and on the day." Style="{StaticResource RowDesc}" />
+                                <TextBlock Text="Files in the File vault, cards or tokens in the Vault, and warranties in Home &amp; car: a reminder before, a week before and on the day." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Row}">

@@ -42,6 +42,7 @@ public static class CalendarFeed
         new("health", "Health", Glyphs.Health, "rose", "Health", false, "Doctor visits, tests and check-ups"),
         new("skills", "Skill milestones", Glyphs.Target, "lime", "Skills", false, "Milestones of your skills"),
         new("stockdates", "Stock dates", Glyphs.Market, "blue", "Stocks", false, "Dates you set on a stock to keep an eye on (results day, a meeting)"),
+        new("home", "Home & car", Glyphs.Repair, "coral", "HomeCar", false, "Jobs due on your things and vehicles (a service, a renewal), and warranties that end"),
         // What you did — off until turned on.
         new("journal", "Journal", Glyphs.Journal, "brown", "Notes", true, "Your journal entries, with the mood"),
         new("study", "Studying & practice", Glyphs.Education, "blue", "Learning", true, "Study sessions and skill practice"),
@@ -233,6 +234,29 @@ public static class CalendarFeed
             foreach (var s in db.Stocks.Where(s => s.EventDate != null && s.EventDate >= from && s.EventDate < to).ToList())
                 Add("stockdates", s.EventDate!.Value.Date, $"{s.Symbol}: {(s.EventLabel.Length > 0 ? s.EventLabel : "date to watch")}",
                     string.IsNullOrWhiteSpace(s.Name) ? "Stocks" : s.Name, "Stocks", new ViewModels.StockTarget("", s.Id), move: "stock", moveId: s.Id);
+
+        // 2.0.0: Home & car — jobs due (what's gone has none), jobs done (from the log), warranties ending
+        if (On("home"))
+        {
+            var items = db.HomeItems.Select(i => new { i.Id, i.Kind, i.Name, i.IsGone, i.WarrantyUntil }).ToList();
+            string NameOf(int id) => items.FirstOrDefault(i => i.Id == id) is { } i
+                ? string.IsNullOrWhiteSpace(i.Name) ? (i.Kind == HomeItemKind.Vehicle ? "A vehicle" : "A thing") : i.Name.Trim()
+                : "Home";
+            var gone = items.Where(i => i.IsGone).Select(i => i.Id).ToHashSet();
+            var jobs = db.HomeJobs.ToList();
+            foreach (var j in jobs.Where(j => j.DueOn is { } d && d >= from && d < to && !gone.Contains(j.ItemId)))
+            {
+                var due = j.DueOn!.Value.Date;
+                Add("home", due, $"{j.DisplayTitle} · {NameOf(j.ItemId)}", due < DateTime.Today ? "Due · late" : "Due" + (j.DueKm > 0 ? " · or at " + HomeMath.Km(j.DueKm) : ""),
+                    "HomeCar", new HomeTarget("Job", j.Id), color: due < DateTime.Today ? "red" : null, move: "homejob", moveId: j.Id);
+            }
+            var titles = jobs.ToDictionary(j => j.Id, j => j.DisplayTitle);
+            foreach (var l in db.HomeLogs.Where(l => l.JobId != 0 && l.Date >= from && l.Date < to).Select(l => new { l.ItemId, l.JobId, l.Date }).ToList())
+                if (titles.TryGetValue(l.JobId, out var title))
+                    Add("home", l.Date.Date, $"{title} · {NameOf(l.ItemId)}", "Done", "HomeCar", new HomeTarget("Job", l.JobId), done: true);
+            foreach (var i in items.Where(i => !i.IsGone && i.WarrantyUntil is { } w && w >= from && w < to))
+                Add("home", i.WarrantyUntil!.Value.Date, $"{NameOf(i.Id)}: warranty ends", "Home & car", "HomeCar", new HomeTarget("Item", i.Id), move: "warranty", moveId: i.Id);
+        }
 
         // ----- history -----
 

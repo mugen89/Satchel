@@ -74,6 +74,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Contacts", "Contacts", Glyphs.People, typeof(ContactsViewModel), "Keep"),
             new NavItem("Money", "Money", Glyphs.Card, typeof(MoneyViewModel), "Keep"),
             new NavItem("Invoices", "Invoicing", Glyphs.Invoice, typeof(InvoicingViewModel), "Keep"),
+            new NavItem("HomeCar", "Home & car", Glyphs.Repair, typeof(HomeCarViewModel), "Keep"),
             new NavItem("Stocks", "Stocks", Glyphs.Market, typeof(StocksViewModel), "Keep"),
             new NavItem("Gamble", "Gamble", Glyphs.Dice, typeof(GambleViewModel), "Keep"),
             new NavItem("Bookmarks", "Bookmarks", Glyphs.Bookmark, typeof(BookmarksViewModel), "Keep"),

@@ -1,0 +1,587 @@
+<UserControl x:Class="Satchel.Views.Pages.HomeCarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="CardHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style x:Key="HomeFigure" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Margin" Value="0,2,0,1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="Pill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="Margin" Value="0,0,6,4" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+        </Style>
+
+        <!-- a figure at the top: a label, the number, a word about it -->
+        <DataTemplate x:Key="StatTile" DataType="{x:Type vm:MoneyStat}">
+            <Border Style="{StaticResource Card}" Padding="16,12">
+                <StackPanel>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="value" Text="{Binding Value}" Style="{StaticResource HomeFigure}" />
+                    <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Caption}" />
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsGood}" Value="True">
+                    <Setter TargetName="value" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsBad}" Value="True">
+                    <Setter TargetName="value" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="TilePanel">
+            <c:AdaptiveWrapPanel MinItemWidth="180" Spacing="12" RowSpacing="12" MaxColumns="5" Balanced="True" />
+        </ItemsPanelTemplate>
+
+        <!-- a job: what, for what, when it's due; click to change it, Done -->
+        <DataTemplate x:Key="JobRow" DataType="{x:Type vm:HomeJobRow}">
+            <Grid x:Name="row" Background="Transparent">
+                <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Change it"
+                        Command="{Binding DataContext.EditJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <Border x:Name="badge" DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Margin="0,0,12,0" VerticalAlignment="Top" Background="{DynamicResource AccentSubtleBrush}">
+                            <TextBlock x:Name="icon" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextBrush}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,118,0">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="due" Text="{Binding DueText}" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Line}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="done" Style="{StaticResource GhostButton}" Content="Done" b:Ui.Icon="{x:Static core:Glyphs.Check}" MinHeight="30" Padding="10,0" ToolTip="Done: it moves on to its next date"
+                            Command="{Binding DataContext.MarkDoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <Button x:Name="delete" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" Opacity="0" Margin="4,0,0,0" ToolTip="Delete"
+                            Command="{Binding DataContext.DeleteJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="delete" Property="Opacity" Value="1" />
+                </Trigger>
+                <DataTrigger Binding="{Binding Due}" Value="Soon">
+                    <Setter TargetName="due" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    <Setter TargetName="badge" Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                    <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Due}" Value="Today">
+                    <Setter TargetName="due" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    <Setter TargetName="due" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="badge" Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                    <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Due}" Value="Late">
+                    <Setter TargetName="due" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                    <Setter TargetName="due" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="badge" Property="Background" Value="{DynamicResource DangerSubtleBrush}" />
+                    <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a line of the log: fuel or a cost -->
+        <DataTemplate x:Key="LogRow" DataType="{x:Type vm:HomeLogRow}">
+            <Grid x:Name="row" Background="Transparent">
+                <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Change it"
+                        Command="{Binding DataContext.EditLogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Margin="0,0,12,0" Background="{DynamicResource SurfaceHoverBrush}">
+                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                        </Border>
+                        <StackPanel DockPanel.Dock="Right" Margin="12,0,30,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AmountText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Text="{Binding DateText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button x:Name="delete" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Opacity="0" ToolTip="Delete" Command="{Binding DataContext.DeleteLogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="delete" Property="Opacity" Value="1" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a thing as a card: what, the warranty, the receipt, its next job -->
+        <DataTemplate x:Key="ThingCard" DataType="{x:Type vm:HomeItemRow}">
+            <Button x:Name="card" Style="{StaticResource CardButton}" Padding="14,12" HorizontalContentAlignment="Stretch" ToolTip="Open"
+                    Command="{Binding DataContext.OpenRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="12" Margin="0,0,12,0" VerticalAlignment="Top" Background="{DynamicResource AccentSubtleBrush}">
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14.5" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVis}}" />
+                        <WrapPanel Margin="0,7,0,0">
+                            <Border x:Name="warranty" Style="{StaticResource Pill}" Background="{DynamicResource SuccessSubtleBrush}" Visibility="{Binding HasWarranty, Converter={StaticResource BoolToVis}}">
+                                <TextBlock x:Name="warrantyText" Text="{Binding WarrantyText}" FontSize="11.5" Foreground="{DynamicResource SuccessBrush}" />
+                            </Border>
+                            <Border Style="{StaticResource Pill}" Visibility="{Binding HasReceipt, Converter={StaticResource BoolToVis}}" ToolTip="{Binding ReceiptName}">
+                                <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"><Run Text="{x:Static core:Glyphs.Attach}" FontFamily="{StaticResource IconFont}" /><Run Text=" Receipt" /></TextBlock>
+                            </Border>
+                            <Border Style="{StaticResource Pill}" Visibility="{Binding IsGone, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Gone" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock x:Name="next" Text="{Binding NextText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Visibility="{Binding HasNext, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsWarrantyEnding}" Value="True">
+                    <Setter TargetName="warranty" Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                    <Setter TargetName="warrantyText" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsWarrantyOver}" Value="True">
+                    <Setter TargetName="warranty" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                    <Setter TargetName="warrantyText" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsNextSoon}" Value="True">
+                    <Setter TargetName="next" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsNextLate}" Value="True">
+                    <Setter TargetName="next" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsGone}" Value="True">
+                    <Setter TargetName="card" Property="Opacity" Value="0.65" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a thing whose warranty ends soon (Coming up) -->
+        <DataTemplate x:Key="WarrantyRow" DataType="{x:Type vm:HomeItemRow}">
+            <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open"
+                    Command="{Binding DataContext.OpenRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Margin="0,0,12,0" Background="{DynamicResource SurfaceHoverBrush}">
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="text" Text="{Binding WarrantyText}" FontSize="12.5" Foreground="{DynamicResource WarningBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsWarrantyOver}" Value="True">
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel: coming up, things, each vehicle, jobs, costs; adding ===== -->
+        <c:SidePane Key="HomeCar">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Home &amp; car" Style="{StaticResource PageTitle}" Margin="6,4,0,12" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <ItemsControl x:Name="SideList" ItemsSource="{Binding SideItems}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SideFilter}">
+                                    <RadioButton Style="{StaticResource SideItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}" b:Ui.Badge="{Binding Badge}" GroupName="homef"
+                                                 IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                 Command="{Binding DataContext.SelectSideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Add" Style="{StaticResource SectionLabel}" />
+                        <WrapPanel Margin="4,0,0,0">
+                            <Button Style="{StaticResource GhostButton}" Content="Thing" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewThingCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Vehicle" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewVehicleCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Job" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewJobCommand}" MinHeight="30" Margin="0,0,6,6" />
+                            <Button Style="{StaticResource GhostButton}" Content="Fuel" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddFuelCommand}" MinHeight="30" Margin="0,0,6,6"
+                                    Visibility="{Binding HasVehicles, Converter={StaticResource BoolToVis}}" />
+                            <Button Style="{StaticResource GhostButton}" Content="Cost" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCostCommand}" MinHeight="30" Margin="0,0,6,6" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== The section ===== -->
+        <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
+                <c:HeaderBar x:Name="Header" Margin="0,4,0,14" MinTitleWidth="240">
+                    <Grid VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SectionTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center"
+                                   Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <DockPanel Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}">
+                            <Button DockPanel.Dock="Left" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Back}" Command="{Binding BackCommand}" ToolTip="Back (Esc)"
+                                    VerticalAlignment="Center" Margin="-6,0,6,0" />
+                            <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="12" Margin="0,0,12,0" Background="{DynamicResource AccentSubtleBrush}">
+                                <TextBlock Text="{Binding Current.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentTextBrush}" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Current.Name}" Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Current.Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding Current.HasSubtitle, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- coming up -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsOverview, Converter={StaticResource BoolToVis}}">
+                            <Button Content="New job" b:Ui.Icon="{x:Static core:Glyphs.Repeat}" Command="{Binding NewJobCommand}" Margin="0,0,8,0" />
+                            <Button Content="New vehicle" b:Ui.Icon="{x:Static core:Glyphs.Car}" Command="{Binding NewVehicleCommand}" Margin="0,0,8,0" />
+                            <Button Style="{StaticResource AccentButton}" Content="New thing" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewThingCommand}" ToolTip="Ctrl+N" />
+                        </StackPanel>
+                        <Button Style="{StaticResource AccentButton}" Content="New thing" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewThingCommand}" ToolTip="Ctrl+N"
+                                Visibility="{Binding IsThings, Converter={StaticResource BoolToVis}}" />
+                        <!-- a thing -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsCurrentThing, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Edit" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditItemCommand}" Margin="0,0,8,0" />
+                            <Button Style="{StaticResource AccentButton}" Content="New job" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewJobCommand}" ToolTip="Ctrl+N" />
+                        </StackPanel>
+                        <!-- a vehicle -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsCurrentVehicle, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Edit" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditItemCommand}" Margin="0,0,8,0" />
+                            <Button Content="Cost" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCostCommand}" Margin="0,0,8,0" />
+                            <Button Style="{StaticResource AccentButton}" Content="Fuel" b:Ui.Icon="{x:Static core:Glyphs.Drop}" Command="{Binding AddFuelCommand}" ToolTip="Ctrl+N" />
+                        </StackPanel>
+                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" ToolTip="More" Margin="6,0,0,0"
+                                Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{Binding Current.IsGone, Converter={StaticResource BoolToString}, ConverterParameter='Not gone after all|Gone — sold, given away, thrown out'}"
+                                              Icon="{x:Static core:Glyphs.Archive}" Command="{Binding ToggleGoneCommand}" />
+                                    <MenuItem Header="{Binding Current.Item.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
+                                              Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Current.Item}" />
+                                    <Separator />
+                                    <MenuItem Header="Delete…" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeleteItemCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource AccentButton}" Content="New job" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewJobCommand}" ToolTip="Ctrl+N"
+                                Visibility="{Binding IsJobs, Converter={StaticResource BoolToVis}}" />
+                        <!-- costs -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsCosts, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Fuel" b:Ui.Icon="{x:Static core:Glyphs.Drop}" Command="{Binding AddFuelCommand}" Margin="0,0,8,0"
+                                    Visibility="{Binding HasVehicles, Converter={StaticResource BoolToVis}}" />
+                            <Button Style="{StaticResource AccentButton}" Content="Add a cost" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCostCommand}" ToolTip="Ctrl+N" />
+                        </StackPanel>
+                    </StackPanel>
+                </c:HeaderBar>
+
+                <!-- ===== Coming up ===== -->
+                <StackPanel x:Name="OverviewPart" Visibility="{Binding IsOverview, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Padding="24,20" Margin="0,0,0,16" Visibility="{Binding HasAnything, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <StackPanel>
+                            <TextBlock Text="What you own, and what it needs" Style="{StaticResource Subtitle}" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12"
+                                       Text="The serial number, the warranty and the receipt of what you'd need them for one day. Jobs that come back — a service, filters, the tyres, the boiler check — and the insurance or the registration to renew, with a reminder before each. Your car's fuel and costs. All of it encrypted on your drive." />
+                            <WrapPanel>
+                                <Button Style="{StaticResource AccentButton}" Content="Add a thing" b:Ui.Icon="{x:Static core:Glyphs.Box}" Command="{Binding NewThingCommand}" Margin="0,0,8,8" />
+                                <Button Content="Add a vehicle" b:Ui.Icon="{x:Static core:Glyphs.Car}" Command="{Binding NewVehicleCommand}" Margin="0,0,8,8" />
+                                <Button Content="Add a job" b:Ui.Icon="{x:Static core:Glyphs.Repeat}" Command="{Binding NewJobCommand}" Margin="0,0,8,8" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource StatTile}" ItemsPanel="{StaticResource TilePanel}" Focusable="False" Margin="0,0,0,16"
+                                  Visibility="{Binding HasAnything, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl Focusable="False" Visibility="{Binding HasAnything, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:AdaptiveWrapPanel MinItemWidth="400" Spacing="16" RowSpacing="16" MaxColumns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All jobs" Command="{Binding SetSectionCommand}" CommandParameter="Jobs" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.CalendarClock}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Coming up" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl x:Name="ComingUpList" ItemsSource="{Binding ComingUp}" ItemTemplate="{StaticResource JobRow}" Focusable="False" />
+                                <TextBlock Text="Nothing due in the next two months." Style="{StaticResource Muted}" Visibility="{Binding HasComingUp, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Visibility="{Binding HasWarranties, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <TextBlock Text="{x:Static core:Glyphs.Shield}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Warranties ending" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Warranties}" ItemTemplate="{StaticResource WarrantyRow}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All costs" Command="{Binding SetSectionCommand}" CommandParameter="Costs" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Cash}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Latest in the log" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource LogRow}" Focusable="False" />
+                                <TextBlock Text="Fuel and costs show here: a fill-up, a service, a repair." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                           Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            </StackPanel>
+                        </Border>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- ===== Things ===== -->
+                <StackPanel x:Name="ThingsPart" Visibility="{Binding IsThings, Converter={StaticResource BoolToVis}}">
+                    <WrapPanel Margin="0,0,0,12">
+                        <ItemsControl ItemsSource="{Binding Places}" Focusable="False" Visibility="{Binding HasPlaces, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton x:Name="chip" Style="{StaticResource Chip}" Content="{Binding}" Margin="0,0,6,6" MinHeight="30"
+                                                  Command="{Binding DataContext.SetPlaceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                        <ToggleButton.IsChecked>
+                                            <MultiBinding Converter="{StaticResource AllEqual}" Mode="OneWay">
+                                                <Binding />
+                                                <Binding Path="DataContext.Place" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                            </MultiBinding>
+                                        </ToggleButton.IsChecked>
+                                    </ToggleButton>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding}" Value="">
+                                            <Setter TargetName="chip" Property="Content" Value="All" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox Content="What's gone too" IsChecked="{Binding ShowGone}" VerticalAlignment="Center" Margin="6,0,14,6"
+                                  Visibility="{Binding HasGone, Converter={StaticResource BoolToVis}}" />
+                        <TextBox x:Name="ThingSearch" Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" Width="270" MinHeight="32" Margin="0,0,0,6"
+                                 b:Ui.Placeholder="Name, brand, serial number…" />
+                    </WrapPanel>
+                    <ItemsControl x:Name="ThingGroupsList" ItemsSource="{Binding ThingGroups}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,18">
+                                    <TextBlock Style="{StaticResource SectionLabel}" Margin="2,0,0,10"><Run Text="{Binding Title, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Count, Mode=OneWay}" /></TextBlock>
+                                    <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource ThingCard}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <c:AdaptiveWrapPanel MinItemWidth="270" Spacing="14" RowSpacing="14" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding ThingsEmptyText}" Style="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left"
+                               Visibility="{Binding HasThings, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                </StackPanel>
+
+                <!-- ===== A thing or a vehicle ===== -->
+                <StackPanel x:Name="ItemPart" Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding CurrentTiles}" ItemTemplate="{StaticResource StatTile}" ItemsPanel="{StaticResource TilePanel}" Focusable="False" Margin="0,0,0,16"
+                                  Visibility="{Binding IsCurrentVehicle, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <c:AdaptiveWrapPanel MinItemWidth="400" Spacing="16" RowSpacing="16" MaxColumns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <!-- about it -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Edit" Command="{Binding EditItemCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Info}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="About it" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl x:Name="FactList" ItemsSource="{Binding CurrentFacts}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:HomeFact}">
+                                            <Grid x:Name="fact" Background="Transparent" Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                <Button x:Name="copy" Grid.Column="2" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Copy}" FontSize="11" Opacity="0" ToolTip="Copy"
+                                                        Command="{x:Static b:UiCommands.CopyText}" CommandParameter="{Binding Value}" />
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="fact" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="copy" Property="Opacity" Value="1" />
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding Current.Item.Notes}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" Margin="0,6,0,0"
+                                           Visibility="{Binding HasCurrentNotes, Converter={StaticResource BoolToVis}}" />
+                                <!-- the receipt, in the File vault -->
+                                <TextBlock Text="Receipt" Style="{StaticResource SectionLabel}" Margin="0,14,0,8" />
+                                <DockPanel Visibility="{Binding Current.HasReceipt, Converter={StaticResource BoolToVis}}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="11" Command="{Binding RemoveReceiptCommand}"
+                                            ToolTip="Remove the link (the file stays in the File vault)" VerticalAlignment="Center" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Open" Command="{Binding OpenReceiptCommand}" MinHeight="28" Padding="10,0" Margin="8,0,4,0"
+                                            ToolTip="Show it in the File vault" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Attach}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock x:Name="ReceiptName" Text="{Binding Current.ReceiptName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <DockPanel Visibility="{Binding Current.IsReceiptMissing, Converter={StaticResource BoolToVis}}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Remove the link" Command="{Binding RemoveReceiptCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="It isn't in the File vault any more — or it's private while private items are hidden." Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <WrapPanel>
+                                    <WrapPanel.Style>
+                                        <Style TargetType="WrapPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Current.HasReceipt}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Current.IsReceiptMissing}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </WrapPanel.Style>
+                                    <Button Style="{StaticResource GhostButton}" Content="Add a receipt…" b:Ui.Icon="{x:Static core:Glyphs.Attach}" Command="{Binding AddReceiptCommand}" MinHeight="30" Margin="0,0,8,6"
+                                            ToolTip="A PDF or a photo: it goes into the File vault (folder Receipts), encrypted" />
+                                    <Button Style="{StaticResource GhostButton}" Content="From the File vault" b:Ui.Icon="{x:Static core:Glyphs.ProtectedDocument}" Command="{Binding PickReceiptCommand}" MinHeight="30" Margin="0,0,8,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <!-- its jobs -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="New job" Command="{Binding NewJobCommand}" FontSize="12" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static core:Glyphs.Repeat}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="Jobs" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl x:Name="CurrentJobList" ItemsSource="{Binding CurrentJobs}" ItemTemplate="{StaticResource JobRow}" Focusable="False" />
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="{Binding HasCurrentJobs, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                           Text="Nothing that comes back yet — a service, a filter, a check-up, the insurance… with a reminder before each." />
+                            </StackPanel>
+                        </Border>
+                        <!-- its log -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource LinkButton}" Content="Fuel" Command="{Binding AddFuelCommand}" FontSize="12" Margin="0,0,12,0"
+                                                Visibility="{Binding IsCurrentVehicle, Converter={StaticResource BoolToVis}}" />
+                                        <Button Style="{StaticResource LinkButton}" Content="Cost" Command="{Binding AddCostCommand}" FontSize="12" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Static core:Glyphs.Cash}" Style="{StaticResource CardIcon}" />
+                                    <TextBlock Text="{Binding IsCurrentVehicle, Converter={StaticResource BoolToString}, ConverterParameter='Fuel and costs|Costs'}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ItemsControl x:Name="CurrentLogList" ItemsSource="{Binding CurrentLogs}" ItemTemplate="{StaticResource LogRow}" Focusable="False" />
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="{Binding HasCurrentLogs, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                           Text="{Binding CurrentLogEmptyText}" />
+                            </StackPanel>
+                        </Border>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- ===== Jobs ===== -->
+                <StackPanel x:Name="JobsPart" Visibility="{Binding IsJobs, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl x:Name="JobGroupsList" ItemsSource="{Binding JobGroups}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                                    <StackPanel>
+                                        <DockPanel Style="{StaticResource CardHeader}">
+                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource CardIcon}" />
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource JobRow}" Focusable="False" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Style="{StaticResource Card}" Padding="24,20" Visibility="{Binding HasJobs, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <StackPanel>
+                            <TextBlock Text="No jobs yet" Style="{StaticResource Subtitle}" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12"
+                                       Text="A job comes back: the car's service every year or 15,000 km, the boiler check, a new filter, the tyre change, the insurance and the registration. Done, it moves on to its next date, and a reminder comes before it." />
+                            <Button Style="{StaticResource AccentButton}" Content="New job" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewJobCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Costs ===== -->
+                <StackPanel x:Name="CostsPart" Visibility="{Binding IsCosts, Converter={StaticResource BoolToVis}}">
+                    <WrapPanel Margin="0,0,0,14">
+                        <Border Style="{StaticResource SegmentHost}" Margin="0,0,12,6">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Content="This year" Padding="12,0" GroupName="homeYear"
+                                             IsChecked="{Binding CostYear, Converter={StaticResource Equals}, ConverterParameter=this, Mode=OneWay}" Command="{Binding SetCostYearCommand}" CommandParameter="this" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Last year" Padding="12,0" GroupName="homeYear"
+                                             IsChecked="{Binding CostYear, Converter={StaticResource Equals}, ConverterParameter=last, Mode=OneWay}" Command="{Binding SetCostYearCommand}" CommandParameter="last" />
+                                <RadioButton Style="{StaticResource Segment}" Content="All" Padding="12,0" GroupName="homeYear"
+                                             IsChecked="{Binding CostYear, Converter={StaticResource Equals}, ConverterParameter=all, Mode=OneWay}" Command="{Binding SetCostYearCommand}" CommandParameter="all" />
+                            </StackPanel>
+                        </Border>
+                        <ComboBox x:Name="CostItemBox" ItemsSource="{Binding CostItems}" SelectedItem="{Binding CostItem}" DisplayMemberPath="Label" Width="230" MinHeight="32" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding CostTiles}" ItemTemplate="{StaticResource StatTile}" ItemsPanel="{StaticResource TilePanel}" Focusable="False" Margin="0,0,0,16" />
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding HasCostChart, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.AreaChart}" Style="{StaticResource CardIcon}" />
+                                <TextBlock Text="Month by month" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <c:ColumnChart Points="{Binding CostMonths}" Height="170" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <ItemsControl x:Name="CostList" ItemsSource="{Binding CostRows}" ItemTemplate="{StaticResource LogRow}" Focusable="False" />
+                            <TextBlock Text="Nothing logged in this time." Style="{StaticResource Muted}" Visibility="{Binding HasCosts, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

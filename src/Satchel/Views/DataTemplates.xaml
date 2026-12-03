@@ -26,6 +26,7 @@
         <ResourceDictionary Source="Dialogs/GitHubDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/HolidayDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/InvoiceDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/HomeDialogs.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <DataTemplate DataType="{x:Type vm:LockViewModel}">
@@ -124,6 +125,9 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:InvoicingViewModel}">
         <vp:InvoicingView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:HomeCarViewModel}">
+        <vp:HomeCarView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:PortfolioViewModel}">
         <vp:PortfolioView />

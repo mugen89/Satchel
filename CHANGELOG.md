@@ -85,6 +85,32 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
     hours can go past midnight, as 22:00 to 07:00.
   - The bell is kept encrypted with your data, and none of it stays in memory while Satchel is locked. Lines from a
     private tab, or made while private items were shown, are hidden with them.
+- **Home & car** — a new tab, under Keep, for what you own and what it needs.
+  - **Things**: the washing machine, the boiler, a laptop — with the serial number, where and when you bought it, the
+    price and the warranty (**1**, **2**, **3** or **5 years** from the day it was bought, in one click). **Add a
+    receipt…** puts a PDF or a photo into the File vault, in "Receipts", and links it to the thing; **From the File
+    vault** links one that's there already. Things are grouped by where they are, and the search finds a serial number.
+  - **Vehicles** keep the plate, the year and the VIN. A new vehicle can bring its renewals along: give the dates of the
+    insurance, the registration and tax, the technical inspection, the vignette and the next service, and each one
+    becomes a job with a reminder.
+  - **Jobs that come back**: a service every year or 15,000 km, a new filter, the tyre change, the boiler check,
+    cleaning. Each kind starts with its usual rhythm. **Done** asks the day, the reading and what it cost, shows the next
+    date before you save, and puts the cost in the log (with Undo). A renewal keeps its date: the insurance ends on the
+    same day every year, however early you renew it.
+  - **Fuel and costs**: a fill-up with the litres, the reading and whether you filled the tank, or a cost (a repair,
+    parts, insurance, tax, parking). A vehicle shows its reading, its fuel use in l/100 km (from one full tank to the
+    next) and what a kilometre costs. **Costs** adds it all up by year and by month, for everything or one thing.
+  - **Coming up** shows what's late or due soon, warranties that end within three months, and the latest costs.
+  - **Reminders** come before a job is due (as early as you choose, a week before, on the day, and up to three days
+    late) and when a vehicle's reading comes near a service distance. A warranty is reminded like other things that
+    expire (Settings → General → *Things that expire*).
+  - **On the calendar**: jobs and warranties have their own layer, "Home & car". Drag one to another day to move it;
+    jobs done show as done.
+  - **Gone** (sold, given away, thrown out) keeps a thing with its history and stops its reminders. A private thing
+    hides its jobs and log too, and the whole tab can be private.
+  - Search (and Ctrl+K) finds things by name, brand or serial number, vehicles by plate or VIN, and jobs; Ctrl+K also
+    has *New thing you own*, *New vehicle*, *Log fuel* and more. Ctrl+N adds what fits where you are (a thing, a job,
+    fuel, a cost), Ctrl+F searches your things, and Esc goes back.
 
 ### Fixed
 

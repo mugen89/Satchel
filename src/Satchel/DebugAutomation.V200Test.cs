@@ -27,7 +27,8 @@ namespace Satchel;
 /// GitHub; one or all of them shown; pins, notes, checks, news, hourly limits and disconnecting, each per account; the
 /// dashboard's widget. Invoicing (DebugAutomation.V200Invoices.cs): Words, Ids, Sums, Invoices, InvoiceLook. Any tab in its own
 /// window (DebugAutomation.V200TabWindows.cs): TabWindows, TabLock, TabMusic. Notification history and quiet hours
-/// (DebugAutomation.V200Notifications.cs): Bell, Quiet, BellKeep, BellLook. Made-up names;
+/// (DebugAutomation.V200Notifications.cs): Bell, Quiet, BellKeep, BellLook. Home &amp; car (DebugAutomation.V200Home.cs):
+/// HomeSums, HomeStore, HomePrivacy, HomeReminders, HomeCalendar, HomeSearch, HomePage, HomeLook. Made-up names;
 /// nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -75,6 +76,15 @@ internal static partial class DebugAutomation
                          ("Quiet", () => Quiet200Async(window, vm, log)),
                          ("BellKeep", () => BellKeep200Async(vm, log)),
                          ("BellLook", () => BellLook200Async(window, vm, dir, log)),
+                         // Home & car
+                         ("HomeSums", () => { HomeSums200(log); return Task.CompletedTask; }),
+                         ("HomeStore", () => HomeStore200Async(dir, log)),
+                         ("HomePrivacy", () => HomePrivacy200Async(log)),
+                         ("HomeReminders", () => HomeReminders200Async(log)),
+                         ("HomeCalendar", () => HomeCalendar200Async(vm, log)),
+                         ("HomeSearch", () => HomeSearch200Async(vm, log)),
+                         ("HomePage", () => HomePage200Async(window, vm, dir, log)),
+                         ("HomeLook", () => HomeLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
