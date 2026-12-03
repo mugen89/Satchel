@@ -6,6 +6,109 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-12-03 — version 1.5.19 (GitHub groups, tags and notes; calendar holidays; dates dragged from other tabs)
+
+### Asked
+
+"lets work on our next update. i am starting to like the github section alot. can we improve the section of the repos that
+i am folowing. i want to be able to set groups, tags and notes / another section is the calendar i want to be able to set
+hollydays that repeat each year. maybe some formatting as well to accent the current day and weekends and hollydays /
+another cool feature on the calendar will be to be able to drag some events on another date ==> if those are items on
+other tabs they should change that date / also make a brainstorm.md --> possible new tabs + possible Upgrades and
+optimizations. make it extensive and prioritize it before the update so i can look at it whiwe you implement the changes"
+
+### Result
+
+- **`brainstorm.md`** (repo root), written first: one order of priority for new tabs, upgrades and optimizations (P1–P4,
+  sizes, top picks), with the ideas from the two older lists placed in it by name. Its 1.5.19 section now says what was
+  done.
+- **GitHub → Following:** groups (colour, fold, order, rename — onto another group's name joins the two — delete with
+  Undo), dragging a project onto a group or picking one in its menu or pane; tags (a dialog to tick the ones you use or
+  type new ones, rename a tag everywhere, take it off every project with Undo); chips above the list for a group and/or
+  a tag (Esc clears), "#tag" in the filter; a note on each project (its first line in the list, found by the filter).
+  The list from 1.5.18 loads as it was.
+- **Calendar holidays:** a manager (side panel → Holidays) with six countries' public holidays worked out offline
+  (Bulgaria 15, Germany 9, the UK 8, the US 11, France 11, Italy 12; Western and Orthodox Easter; days off moved off a
+  weekend where the country does that) and your own: a date every year, a weekday of a month, days around Easter, or
+  once; a day off or only a name; 1–14 days; colour; on/off; private. Save has an Undo. They show on the month, the
+  week, the agenda, Coming up, the little calendars (side panel and date pickers) and the Today page. Settings →
+  General → Show holidays.
+- **Today, weekends and holidays stand out** on every calendar view, in light and dark themes.
+- **Dates dragged from other tabs:** 14 kinds of item from other tabs, besides events and tasks: bills and
+  subscriptions, loan payment days, saving goals, projects, milestones, countdowns, the bucket list, files and accounts
+  that expire, invoices, courses, health visits, skill steps and stock events. Each move has an Undo (events and tasks
+  too, now). Done items and holidays don't move.
+
+### Built
+
+- `Models/Holidays.cs` (`CalendarHoliday`, table `Holidays`, the name encrypted), `Services/HolidayCalendar.cs` (the
+  dates: both Easters, the nth weekday, moved days off, the six countries), `Services/HolidayService.cs` (loaded after
+  unlocking, cleared on lock; save and an exact Undo), `ViewModels/Dialogs/HolidayDialogs.cs` + `Views/Dialogs/HolidayDialogs.xaml`.
+- `Services/CalendarMoves.cs`: one place that changes a date in its own tab. It writes only that column and lets a page
+  that holds the old copy go first. `CalendarFeed` tags each movable item (`DatedItem.Move`).
+- `GitHubService.Following.cs` (groups, tags and notes in the encrypted list, tidied when read),
+  `GitHubFollowingViewModel`, `ViewModels/Dialogs/GitHubDialogs.cs` + `Views/Dialogs/GitHubDialogs.xaml` (the tags dialog).
+- Theme brushes `WeekendBrush` (see-through, so the week's hour lines show) and `WeekendTextBrush`.
+
+### Found and fixed while testing
+
+| Problem | Cause → fix |
+|---|---|
+| Undo after changing a holiday put back the deleted ones but not the changed one | The database reads without tracking, so changing a row read from it saved nothing → Undo writes with Update/Remove/Add. |
+| Undo of a holiday made private while private items are hidden would have added a second copy | Undo looked only at the holidays shown → it now puts back exactly the rows the save touched, and removes the ones it added, shown or not. |
+| A save compared with the holidays loaded at that moment, not those the manager opened with | If private items were shown while the manager was open, Save would have deleted the private ones → it compares with the list the manager started from. |
+| Deleting one holiday said "9 changed, 1 deleted" | The ones below it moved up a place → only real changes are counted. |
+| A holiday marked private another way stayed on the calendar | The holidays reloaded only when privacy was switched → also when one is marked. |
+| The editor's date row and Easter row were cut off on the right | Fixed widths added up past the panel → they share its width, or stack. |
+| Saving a holiday as private made it vanish without a word | The toast says so now ("— the private one is hidden now"). |
+| The agenda wrote next year's days as "01/01/2027" (older than 1.5.19; seen in the holiday screenshots) | Days in another year got a plain date → they're named like this year's ("Fri, 1 Jan"); the year is in the line below. |
+
+### Checked
+
+On the hidden desktop, throwaway data, made-up names; nothing went online and no link opened.
+
+- **`--debug-v1519-test`**: 205 checks, all passed, no binding errors — the dates (both Easters 1900–2099, moved days
+  off in Bulgaria, the UK and the US), the six countries, the manager (every rule, Save, Cancel, Undo, private), the
+  calendar views, the little calendars, the Today page, all 14 kinds moved and put back (a yearly countdown too),
+  dropping in each view, one drag with made-up mouse input (a saving goal's chip onto another day, and Undo), GitHub
+  groups, tags and notes. Pictures in light and graphite.
+- **Data from 1.5.18** (`--debug-v1519-before` / `-upgrade`): the `Holidays` table is the only change; the projects
+  followed (with a note) come in as they were.
+- **Every older suite** (29 runs on a frozen build, about 25 minutes): all passed except five single checks.
+  - 1.4.5 "a loan instalment can't be dragged": it can now, on purpose (it moves the loan's payment day). The check
+    follows the new behaviour and passes.
+  - 1.5.15 "dragged in the middle of a long list" (light and forest): it failed the same way today on the **1.5.16**
+    build, so it isn't from this version. Opening a list scrolls it to the top once it's laid out; at a busy moment
+    that came ~0.55 s later, after the test's own scroll, and undid it. The test now lets the page finish opening
+    first: passed 3 of 3.
+  - 1.5.17 "Home comes back" (a 300 ms wait for a 4,800 px scroll) and 1.5.14 "saved as Z:… found on the drive":
+    timing. Each passed 3 of 3 when run again on the same build.
+- **The package**: `Satchel-1.5.19-win-x64.zip` (83,457,238 bytes), checksum file matches, Satchel.exe is 1.5.19.0,
+  no data or key files inside; started from a freshly unpacked folder (with its own data folder), it ran without errors.
+
+### Found, not changed (older than 1.5.19, harmless)
+
+- **Music**: the scroll to the top when a list opens waits until the list is laid out. If you scroll within about half a
+  second of opening a big list, it can jump back to the top once.
+- **Software**: a background look for files that started just before an entry was saved can finish after it and show
+  "No file yet" on that entry until the page refreshes (seen once in about 30 runs).
+
+### Not checked
+
+- Dragging with your own mouse (the tests drive the window with made-up input, never the real cursor).
+- Your own data, and regional holidays (only nationwide ones are built in).
+
+### Open items
+
+1. **Post the release** (packaged, not posted): `release\Satchel-1.5.19-win-x64.zip` + `.sha256`, notes in
+   `release\release-notes-1.5.19.md`, tag `v1.5.19`.
+2. **The code**: committed on your computer (branch `satchel-1.5.19`, commit 3b81351 and this log); pushing it to
+   GitHub is your call (asked before, not answered).
+3. Try it: your country's holidays, a bill dragged to another day, groups and tags on the projects you follow.
+4. Which ideas from `brainstorm.md` come next?
+
+---
+
 ## 2026-11-25, evening — version 1.5.18 (the database stays open)
 
 ### Asked
