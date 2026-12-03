@@ -24,6 +24,9 @@ public sealed partial class ToastViewModel : ObservableObject
 
     public string Message { get; }
     public string? Title { get; }
+    /// <summary>2.0.0: its line in the bell's history — the button and the × go through it.</summary>
+    internal NotificationEntry? Entry { get; set; }
+    internal Action? Action => _action;
     /// <summary>The window it shows in: null = the main window, or a tab in its own window (2.0.0).</summary>
     internal object? Place { get; init; }
     public ToastKind Kind { get; }
@@ -44,7 +47,16 @@ public sealed partial class ToastViewModel : ObservableObject
     [RelayCommand]
     private void Act()
     {
-        _action?.Invoke();
+        if (Entry != null) Entry.RunFromToast();
+        else _action?.Invoke();
+        Dismiss();
+    }
+
+    /// <summary>The × (the bell then doesn't count it as missed).</summary>
+    [RelayCommand]
+    private void Close()
+    {
+        Entry?.MarkSeen();
         Dismiss();
     }
 
@@ -56,9 +68,26 @@ public sealed class ToastService
 {
     public ObservableCollection<ToastViewModel> Toasts { get; } = [];
 
+    /// <summary>2.0.0: every toast shown — the bell keeps it (<see cref="NotificationService"/>).</summary>
+    public event Action<ToastViewModel>? Shown;
+
     public ToastViewModel Show(string message, ToastKind kind = ToastKind.Info, string? actionText = null, Action? action = null, int durationMs = 3600, string? title = null)
     {
-        var toast = new ToastViewModel(this, message, kind, actionText, action, title) { Place = WindowPlaces.Current };
+        var toast = Add(message, kind, actionText, action, durationMs, title, null);
+        Shown?.Invoke(toast);
+        return toast;
+    }
+
+    /// <summary>
+    /// 2.0.0: a toast for a line the bell has already (news, a reminder, one quiet hours held) — or, with no line, one the
+    /// bell doesn't keep.
+    /// </summary>
+    internal ToastViewModel ShowFor(NotificationEntry? entry, string message, ToastKind kind, string? actionText, int durationMs, string? title, Action? action = null) =>
+        Add(message, kind, actionText, action, durationMs, title, entry);
+
+    private ToastViewModel Add(string message, ToastKind kind, string? actionText, Action? action, int durationMs, string? title, NotificationEntry? entry)
+    {
+        var toast = new ToastViewModel(this, message, kind, actionText, action, title) { Place = WindowPlaces.Current, Entry = entry };
         Toasts.Add(toast);
         while (Toasts.Count(t => !t.IsClosing) > 4)
             Remove(Toasts.First(t => !t.IsClosing));

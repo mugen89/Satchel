@@ -32,7 +32,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
 
     public ShellViewModel(IServiceProvider services, SessionService session, SettingsService settings, VideoFeedService videos, PrivacyService privacy,
         MusicService music, TimerService timers, PodcastService podcast, DashboardProfileService dashboards, KeyBindingService keys, SidePaneService panes, MusicWindowService musicWindow,
-        TabWindowService tabWindows)
+        TabWindowService tabWindows, NotificationService notifications)
     {
         MusicWindow = musicWindow;
         // 2.0.0: tabs in their own windows
@@ -107,6 +107,10 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Insights", "Insights", Glyphs.Pulse, typeof(InsightsViewModel), "Tools"),
         ];
         SettingsItem = new NavItem("Settings", "Settings", Glyphs.Settings, typeof(SettingsViewModel), shortcut: "Ctrl+,");
+        // 2.0.0: the bell at the top — the tabs' icons, and which tab a toast came from
+        Notifications = notifications;
+        notifications.TabGlyphs = AllNavItems.Append(SettingsItem).ToDictionary(i => i.Key, i => i.Glyph, StringComparer.OrdinalIgnoreCase);
+        notifications.SourceOf = ToastSource;
 
         RebuildNav();
         RebuildDashboardShortcuts();
@@ -138,6 +142,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     public AppSettings Preferences => _settings.Current;
     public PodcastService Podcast { get; }
     public TimerService Timers { get; }
+    /// <summary>2.0.0: the bell — the last 100 toasts and reminders, and quiet hours.</summary>
+    public NotificationService Notifications { get; }
+
+    /// <summary>The tab a toast came from: its window's tab, or the one open in the main window.</summary>
+    private string? ToastSource(object? place) => place is Views.TabWindow tab ? tab.TabKey : SelectedItem?.Key;
     public string AppName => AppInfo.Name;
     public string DriveText { get; }
     public bool IsRemovable { get; }
@@ -1077,6 +1086,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         _tabWindows.ClosedByYou -= OnTabWindowClosed;
         _tabWindows.CloseAll(remember: true);
         foreach (var item in AllNavItems) item.IsOut = false;
+        if (Notifications.SourceOf == ToastSource) Notifications.SourceOf = null;
         DataChanges.Changed -= OnDataChanged;
         if (Behaviors.DnD.DroppedOutside == OnDroppedOutside) Behaviors.DnD.DroppedOutside = null;
         _stale.Clear();

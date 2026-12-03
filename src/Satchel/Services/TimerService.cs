@@ -61,12 +61,14 @@ public sealed partial class TimerService : ObservableObject
 {
     private readonly SettingsService _settings;
     private readonly ToastService _toasts;
+    private readonly NotificationService _notifications;
     private readonly DispatcherTimer _tick;
 
-    public TimerService(SettingsService settings, ToastService toasts)
+    public TimerService(SettingsService settings, ToastService toasts, NotificationService notifications)
     {
         _settings = settings;
         _toasts = toasts;
+        _notifications = notifications;
         _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
         _tick.Tick += (_, _) => Tick();
         foreach (var state in settings.Current.Timers) Timers.Add(new CountdownTimer(state));
@@ -288,7 +290,9 @@ public sealed partial class TimerService : ObservableObject
         Save();
         Rang?.Invoke(t);
         var when = missed ? "while Satchel was closed" : "";
-        _toasts.Show(missed ? $"Rang {when}." : "Time's up!", ToastKind.Info, "Restart", () => Restart(t), durationMs: missed ? 6000 : 20000, title: "⏰ " + t.Label);
+        // 2.0.0: kept in the bell, and it rings in quiet hours too (you set it)
+        _notifications.Notify(NotificationSort.Alarm, missed ? $"Rang {when}." : "Time's up!", "⏰ " + t.Label, page: "Clock", actionText: "Restart",
+            action: () => Restart(t), durationMs: missed ? 6000 : 20000);
         if (missed) return;
         if (_settings.Current.TimerSound) _ = ChimeAsync();
         WindowFlash.Flash();
@@ -391,7 +395,8 @@ public static class WindowFlash
     public static void Flash()
     {
         var window = Application.Current?.MainWindow;
-        if (window == null || window.IsActive) return;
+        // 2.0.0: nor while you're in a tab's own window
+        if (window == null || window.IsActive || Application.Current!.Windows.OfType<Window>().Any(w => w.IsActive)) return;
         var info = new FlashInfo
         {
             Size = (uint)Marshal.SizeOf<FlashInfo>(),

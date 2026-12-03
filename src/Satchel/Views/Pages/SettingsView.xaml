@@ -409,6 +409,26 @@
                                 <TextBlock Text="Reminders appear while Satchel is open and unlocked." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
+                        <!-- 2.0.0: quiet hours — reminders and news wait in the bell -->
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox x:Name="QuietSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.QuietHours}" />
+                            <StackPanel>
+                                <TextBlock Text="Quiet hours" Style="{StaticResource RowTitle}" />
+                                <TextBlock Style="{StaticResource RowDesc}"
+                                           Text="Reminders and news (mail, GitHub, feeds, videos, price alerts) don't pop up, sound or flash: they wait in the bell at the top and show when quiet hours end. Timers you set still ring." />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource Row}" Visibility="{Binding S.QuietHours, Converter={StaticResource BoolToVis}}">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <c:TimeBox x:Name="QuietFromBox" Time="{Binding QuietFrom, Mode=TwoWay}" Width="120" MinHeight="32" />
+                                <TextBlock Text="to" Style="{StaticResource Muted}" Margin="10,0" VerticalAlignment="Center" />
+                                <c:TimeBox x:Name="QuietToBox" Time="{Binding QuietTo, Mode=TwoWay}" Width="120" MinHeight="32" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Quiet from" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="They can go past midnight, as 22:00 to 07:00." Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
                             <ComboBox DockPanel.Dock="Right" Width="170" ItemsSource="{x:Static vm:SettingsViewModel.ExpiryChoices}" SelectedValuePath="Value" DisplayMemberPath="Label"
                                       SelectedValue="{Binding S.ExpiryRemindDays}" VerticalAlignment="Center" />

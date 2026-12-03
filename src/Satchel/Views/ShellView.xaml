@@ -490,6 +490,131 @@
                     </StackPanel>
                 </Border>
                 </Grid>
+                <!-- 2.0.0: the bell — the last 100 toasts and reminders with their buttons; a moon while quiet hours hold them -->
+                <Grid Margin="4,0,0,0" VerticalAlignment="Center">
+                    <ToggleButton x:Name="Bell" Style="{StaticResource ToolToggle}" Width="32" Height="32" FontSize="14"
+                                  Content="{Binding Notifications.BellGlyph}" ToolTip="{Binding Notifications.BellTooltip}"
+                                  IsChecked="{Binding Notifications.IsBellOpen, Mode=TwoWay}"
+                                  IsHitTestVisible="{Binding IsOpen, ElementName=BellPanel, Converter={StaticResource Not}}" />
+                    <Border x:Name="BellBadge" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,-3,0" MinWidth="16" Height="16"
+                            CornerRadius="8" Padding="4,0" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource BgBrush}" BorderThickness="1.5"
+                            Visibility="{Binding Notifications.HasUnseen, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding Notifications.BadgeText}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Popup x:Name="BellPanel" PlacementTarget="{Binding ElementName=Bell}" Placement="Custom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                           IsOpen="{Binding IsChecked, ElementName=Bell, Mode=TwoWay}">
+                        <!-- room for the shadow as padding (the placement measures this frame), so the list's right edge is the bell's -->
+                        <Border Padding="12,2,8,14">
+                        <Border x:Name="BellCard" Width="400" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource Radius}" Effect="{DynamicResource PopupShadow}"
+                                TextElement.Foreground="{DynamicResource TextBrush}" TextElement.FontFamily="{DynamicResource UiFont}">
+                            <Border.LayoutTransform>
+                                <ScaleTransform ScaleX="{Binding Preferences.UiScale}" ScaleY="{Binding Preferences.UiScale}" />
+                            </Border.LayoutTransform>
+                            <DockPanel x:Name="BellList" DataContext="{Binding Notifications}">
+                                <DockPanel DockPanel.Dock="Top" Margin="16,12,10,6">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Clear all" b:Ui.Icon="{x:Static core:Glyphs.Delete}"
+                                            Command="{Binding ClearAllCommand}" MinHeight="28" Padding="10,0" ToolTip="Empty the list"
+                                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                    <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Border DockPanel.Dock="Top" Margin="12,0,12,6" Padding="10,7" CornerRadius="6" Background="{DynamicResource AccentSubtleBrush}"
+                                        Visibility="{Binding HasHeld, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{x:Static core:Glyphs.Moon}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding HeldText}" Margin="8,0,0,0" Foreground="{DynamicResource AccentTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                                <!-- quiet hours: on or off here, the times in Settings -->
+                                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="16,8,12,8">
+                                    <DockPanel>
+                                        <CheckBox x:Name="BellQuiet" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DataContext.Preferences.QuietHours, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Change" Command="{Binding OpenQuietSettingsCommand}" Margin="0,0,12,0"
+                                                VerticalAlignment="Center" ToolTip="The times, in Settings" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Quiet hours" FontWeight="SemiBold" />
+                                            <TextBlock Style="{StaticResource Muted}" FontSize="12" Text="{Binding QuietText, StringFormat='{}{0} · reminders and news wait here'}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Grid>
+                                    <TextBlock Margin="16,14,16,18" Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                               Text="Nothing yet. Messages and reminders stay here — the last 100 — with their buttons."
+                                               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                                    <ScrollViewer MaxHeight="440" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                        <ItemsControl x:Name="BellItems" ItemsSource="{Binding View}" Margin="6,0,6,6" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="row" Padding="8,8,6,8" CornerRadius="6" Margin="0,0,0,1" Background="Transparent">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border x:Name="iconBg" Width="28" Height="28" CornerRadius="14" VerticalAlignment="Top" Background="{DynamicResource InfoSubtleBrush}">
+                                                                <TextBlock x:Name="icon" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12.5"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource InfoBrush}" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Margin="10,0,6,0">
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,1"
+                                                                           Visibility="{Binding HasTitle, Converter={StaticResource BoolToVis}}" />
+                                                                <TextBlock x:Name="message" Text="{Binding Message}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="60" />
+                                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                                    <TextBlock x:Name="when" Text="{Binding TimeText}" Style="{StaticResource Muted}" FontSize="11.5" VerticalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding TimesText}" Style="{StaticResource Muted}" FontSize="11.5" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                               Visibility="{Binding HasTimes, Converter={StaticResource BoolToVis}}" ToolTip="The same message, this many times" />
+                                                                    <Button Style="{StaticResource LinkButton}" Content="{Binding ButtonText}" Command="{Binding RunCommand}" Margin="12,0,0,0"
+                                                                            VerticalAlignment="Center" Visibility="{Binding HasButton, Converter={StaticResource BoolToVis}}" />
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                            <Button x:Name="remove" Grid.Column="2" Style="{StaticResource IconButtonSmall}" Width="24" Height="24" FontSize="9"
+                                                                    Content="{x:Static core:Glyphs.Close}" Command="{Binding RemoveCommand}" ToolTip="Remove" VerticalAlignment="Top" Opacity="0" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Success">
+                                                            <Setter TargetName="iconBg" Property="Background" Value="{DynamicResource SuccessSubtleBrush}" />
+                                                            <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Warning">
+                                                            <Setter TargetName="iconBg" Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                                                            <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Error">
+                                                            <Setter TargetName="iconBg" Property="Background" Value="{DynamicResource DangerSubtleBrush}" />
+                                                            <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Sort}" Value="Reminder">
+                                                            <Setter TargetName="iconBg" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                            <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                        </DataTrigger>
+                                                        <!-- what you just did is quieter -->
+                                                        <DataTrigger Binding="{Binding IsYours}" Value="True">
+                                                            <Setter TargetName="message" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsHeld}" Value="True">
+                                                            <Setter TargetName="when" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsNew}" Value="True">
+                                                            <Setter TargetName="row" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                        </DataTrigger>
+                                                        <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="remove" Property="Opacity" Value="1" />
+                                                        </Trigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                        </Border>
+                    </Popup>
+                </Grid>
             </StackPanel>
 
             <Button Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32" MinHeight="0"

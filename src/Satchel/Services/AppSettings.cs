@@ -99,6 +99,11 @@ public partial class AppSettings : ObservableObject
     /// </summary>
     [ObservableProperty] private string _calendarLayers = "";
     [ObservableProperty] private bool _reminderSound = true;
+    /// <summary>2.0.0: quiet hours — reminders and news wait in the bell until they end (no pop-up, sound or flash).</summary>
+    [ObservableProperty] private bool _quietHours;
+    /// <summary>"22:00" (invariant HH:mm); they can go past midnight.</summary>
+    [ObservableProperty] private string _quietFrom = "22:00";
+    [ObservableProperty] private string _quietTo = "07:00";
     /// <summary>Remind me this many days before a file, card or token expires (also a week before and on the day); 0 = never.</summary>
     [ObservableProperty] private int _expiryRemindDays = 30;
 

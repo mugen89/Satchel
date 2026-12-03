@@ -818,10 +818,10 @@ public sealed partial class GitHubService
         const string title = "GitHub · following";
         if (changes.Count <= 3)
             foreach (var c in changes)
-                _toasts.Show(c.Text, ToastKind.Info, "Open", () => OpenRequested?.Invoke(FollowPrefix + c.Repo), durationMs: 9000, title: title);
+                _notifications.Notify(NotificationSort.News, c.Text, title, page: "GitHub", parameter: FollowPrefix + c.Repo, durationMs: 9000);
         else
-            _toasts.Show($"{changes.Count} projects you follow have news: " + string.Join(" · ", changes.Take(3).Select(c => c.Text)) + " …", ToastKind.Info, "Open",
-                () => OpenRequested?.Invoke(FollowPrefix), durationMs: 12000, title: title);
+            _notifications.Notify(NotificationSort.News, $"{changes.Count} projects you follow have news: " + string.Join(" · ", changes.Take(3).Select(c => c.Text)) + " …",
+                title, page: "GitHub", parameter: FollowPrefix, durationMs: 12000);
     }
 
     // ----- finding projects to follow -----

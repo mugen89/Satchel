@@ -71,6 +71,20 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Music's player stays in the main window; Music's own window shows the song's picture instead. A full-screen video
     fills the monitor of the window it's in.
   - Settings stays in the main window.
+- **Notifications in a bell** — a bell at the top right keeps the last 100 messages and reminders, with their buttons.
+  - A number on the bell counts what you may have missed: a reminder, a timer or news (mail, GitHub, feeds, videos, a
+    price alert, an update) whose message went by itself. Opening the bell clears the number, and what was new stands
+    out. Closing a message with its × counts as seen.
+  - Each line keeps its button. **Open** goes where it says, as often as you like, also after a restart. A message's
+    own button (Undo, Taken, Restart…) works once, from the message or from the bell, until Satchel locks.
+  - What you just did (Saved, Deleted…) is kept too, but isn't counted. The same message again adds up (×3). When the
+    bell is full, these go first.
+  - **Quiet hours** (Settings → General, or the switch at the bottom of the bell): reminders and news don't pop up,
+    sound or flash. They wait in the bell, and the moon on the bell says so. When quiet hours end they show, or as one
+    message if there are more than three. Timers you set still ring, and messages about what you do still show. Quiet
+    hours can go past midnight, as 22:00 to 07:00.
+  - The bell is kept encrypted with your data, and none of it stays in memory while Satchel is locked. Lines from a
+    private tab, or made while private items were shown, are hidden with them.
 
 ### Fixed
 

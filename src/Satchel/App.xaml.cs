@@ -67,6 +67,7 @@ public partial class App : Application
         services.AddSingleton<SessionService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<ToastService>();
+        services.AddSingleton<NotificationService>();
         services.AddSingleton<BackupService>();
         services.AddSingleton<ReminderService>();
         services.AddSingleton<SeedService>();

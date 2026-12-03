@@ -25,15 +25,17 @@ public sealed partial class VideoFeedService
     private readonly WebService _web;
     private readonly SettingsService _settings;
     private readonly ToastService _toasts;
+    private readonly NotificationService _notifications;
     private DispatcherTimer? _timer;
     private bool _busy;
 
-    public VideoFeedService(DataStore store, WebService web, SettingsService settings, ToastService toasts)
+    public VideoFeedService(DataStore store, WebService web, SettingsService settings, ToastService toasts, NotificationService notifications)
     {
         _store = store;
         _web = web;
         _settings = settings;
         _toasts = toasts;
+        _notifications = notifications;
         _settings.Changed += name => { if (name == nameof(AppSettings.VideoCheckMinutes) && _started) Start(); };
     }
 
@@ -49,8 +51,6 @@ public sealed partial class VideoFeedService
     /// <summary>A check of every channel finished, whatever it found (the page's "Checked …" line).</summary>
     public event Action? Checked;
     private int _storedThisRun;
-    /// <summary>The user chose "Show" on a new-videos notification.</summary>
-    public event Action? OpenRequested;
 
     public bool IsChecking => _busy;
     public DateTime? LastRun { get; private set; }
@@ -122,8 +122,8 @@ public sealed partial class VideoFeedService
                 {
                     var names = string.Join(", ", notifying.Take(3).Select(x => x.Channel.Title));
                     var total = notifying.Sum(x => x.Count);
-                    _toasts.Show($"{names}{(notifying.Count > 3 ? " and more" : "")}", ToastKind.Info, "Show", () => OpenRequested?.Invoke(), 6000,
-                        title: total == 1 ? "1 new video" : $"{total} new videos");
+                    _notifications.Notify(NotificationSort.News, $"{names}{(notifying.Count > 3 ? " and more" : "")}", total == 1 ? "1 new video" : $"{total} new videos",
+                        page: "Videos", parameter: "New", openText: "Show", durationMs: 6000);
                 }
             }
         }

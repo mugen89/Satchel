@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Satchel.Core;
@@ -17,6 +18,9 @@ public partial class ShellView : UserControl
     public ShellView()
     {
         InitializeComponent();
+        // 2.0.0: the bell's list opens below the bell, right edges together (the bell is at the window's right)
+        BellPanel.CustomPopupPlacementCallback = (popup, target, _) =>
+            [new CustomPopupPlacement(new Point(target.Width - popup.Width + 8, target.Height), PopupPrimaryAxis.Horizontal)];
         // the mouse wheel over the music pill is the volume
         MusicPill.PreviewMouseWheel += (_, e) =>
         {

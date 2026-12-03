@@ -26,17 +26,19 @@ public sealed class MailService
     private readonly DataStore _store;
     private readonly SettingsService _settings;
     private readonly ToastService _toasts;
+    private readonly NotificationService _notifications;
     private readonly WebService _web;
     private readonly Dictionary<int, (string Token, DateTime Expires)> _access = [];
     private readonly SemaphoreSlim _syncGate = new(1, 1);
     private DispatcherTimer? _timer;
     private GoogleApp? _app;
 
-    public MailService(DataStore store, SettingsService settings, ToastService toasts, WebService web)
+    public MailService(DataStore store, SettingsService settings, ToastService toasts, NotificationService notifications, WebService web)
     {
         _store = store;
         _settings = settings;
         _toasts = toasts;
+        _notifications = notifications;
         _web = web;
         _settings.Changed += name => { if (name == nameof(AppSettings.MailCheckMinutes) && _started) Start(); };
     }
@@ -343,11 +345,11 @@ public sealed class MailService
         if (fresh.Count == 1)
         {
             var m = fresh[0];
-            _toasts.Show($"{m.FromName}: {m.DisplaySubject}", ToastKind.Info, "Open", () => OpenRequested?.Invoke(new MailTarget(account.Id, m.RemoteId)),
-                durationMs: 7000, title: "New mail · " + account.Email);
+            _notifications.Notify(NotificationSort.News, $"{m.FromName}: {m.DisplaySubject}", "New mail · " + account.Email, page: "Mail",
+                parameter: new MailTarget(account.Id, m.RemoteId), durationMs: 7000);
         }
         else
-            _toasts.Show($"{fresh.Count} new messages in {account.Email}", ToastKind.Info, "Open", () => OpenRequested?.Invoke(null), durationMs: 7000);
+            _notifications.Notify(NotificationSort.News, $"{fresh.Count} new messages in {account.Email}", page: "Mail", durationMs: 7000);
     }
 
     public async Task PublishUnreadAsync()

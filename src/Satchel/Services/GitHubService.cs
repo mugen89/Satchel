@@ -230,13 +230,15 @@ public sealed partial class GitHubService
     private readonly DataStore _store;
     private readonly WebService _web;
     private readonly ToastService _toasts;
+    private readonly NotificationService _notifications;
     private readonly DispatcherTimer _timer;
 
-    public GitHubService(DataStore store, WebService web, ToastService toasts, SessionService session)
+    public GitHubService(DataStore store, WebService web, ToastService toasts, NotificationService notifications, SessionService session)
     {
         _store = store;
         _web = web;
         _toasts = toasts;
+        _notifications = notifications;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
         _timer.Tick += async (_, _) => await CheckDueAsync();
         // 1.5.3: other people's projects you follow are checked on a timer of their own
@@ -271,8 +273,6 @@ public sealed partial class GitHubService
 
     /// <summary>Something new was fetched (pages follow).</summary>
     public event Action? Changed;
-    /// <summary>A toast's button asks for the GitHub tab (with a repository's full name).</summary>
-    public event Action<string?>? OpenRequested;
 
     private Task? _loading;
 
@@ -623,10 +623,10 @@ public sealed partial class GitHubService
         var title = Accounts.Count > 1 ? "GitHub · @" + account.Login : "GitHub";
         if (changes.Count <= 3)
             foreach (var c in changes)
-                _toasts.Show(c.Text, ToastKind.Info, "Open", () => OpenRequested?.Invoke(c.Repo), durationMs: 9000, title: title);
+                _notifications.Notify(NotificationSort.News, c.Text, title, page: "GitHub", parameter: c.Repo, durationMs: 9000);
         else
-            _toasts.Show($"{changes.Count} new things: " + string.Join(" · ", changes.Take(3).Select(c => c.Text)) + " …", ToastKind.Info, "Open",
-                () => OpenRequested?.Invoke(null), durationMs: 12000, title: title);
+            _notifications.Notify(NotificationSort.News, $"{changes.Count} new things: " + string.Join(" · ", changes.Take(3).Select(c => c.Text)) + " …", title,
+                page: "GitHub", durationMs: 12000);
     }
 
     // ----- the requests -----

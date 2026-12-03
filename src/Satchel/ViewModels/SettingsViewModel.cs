@@ -245,6 +245,27 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
 
     public override string Title => "Settings";
     public AppSettings S => _settings.Current;
+
+    /// <summary>2.0.0: when quiet hours start and end (kept as "22:00").</summary>
+    public TimeSpan QuietFrom
+    {
+        get => NotificationService.ParseTime(S.QuietFrom, 22);
+        set
+        {
+            S.QuietFrom = NotificationService.TimeText(value);
+            OnPropertyChanged();
+        }
+    }
+
+    public TimeSpan QuietTo
+    {
+        get => NotificationService.ParseTime(S.QuietTo, 7);
+        set
+        {
+            S.QuietTo = NotificationService.TimeText(value);
+            OnPropertyChanged();
+        }
+    }
     public IReadOnlyList<ThemeDefinition> Themes => ThemeService.Themes;
     public ObservableCollection<AccentChoice> Accents { get; } = [];
     public ObservableCollection<BackupInfo> Backups { get; } = [];

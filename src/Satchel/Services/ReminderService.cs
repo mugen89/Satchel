@@ -1,7 +1,3 @@
-using System.Media;
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Threading;
 using Satchel.Core;
 using Satchel.Data;
@@ -20,6 +16,7 @@ public sealed class ReminderService
     private readonly DataStore _store;
     private readonly SettingsService _settings;
     private readonly ToastService _toasts;
+    private readonly NotificationService _notifications;
     private readonly HealthService _health;
     private readonly EpisodeService _episodes;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -27,13 +24,12 @@ public sealed class ReminderService
     private bool _checking;
     private DateTime _slowCheckAt = DateTime.MinValue;
 
-    public event Action<ReminderInfo>? OpenRequested;
-
-    public ReminderService(DataStore store, SettingsService settings, ToastService toasts, HealthService health, EpisodeService episodes)
+    public ReminderService(DataStore store, SettingsService settings, ToastService toasts, NotificationService notifications, HealthService health, EpisodeService episodes)
     {
         _store = store;
         _settings = settings;
         _toasts = toasts;
+        _notifications = notifications;
         _health = health;
         _episodes = episodes;
         _timer.Tick += async (_, _) => await CheckAsync();
@@ -344,39 +340,11 @@ public sealed class ReminderService
         }
     }
 
-    private void Raise(ReminderInfo info, string? actionText = null, Func<Task>? action = null)
-    {
-        Action act = action != null ? () => _ = action() : () => OpenRequested?.Invoke(info);
-        _toasts.Show(info.Message, ToastKind.Info, actionText ?? "Open", act, durationMs: 15000, title: (info.Title.StartsWith("💊") ? "" : "🔔 ") + info.Title);
-        if (_settings.Current.ReminderSound) SystemSounds.Asterisk.Play();
-        Flash();
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FlashInfo
-    {
-        public uint Size;
-        public IntPtr Hwnd;
-        public uint Flags;
-        public uint Count;
-        public uint Timeout;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool FlashWindowEx(ref FlashInfo info);
-
-    private static void Flash()
-    {
-        var window = Application.Current?.MainWindow;
-        if (window == null || window.IsActive) return;
-        var info = new FlashInfo
-        {
-            Size = (uint)Marshal.SizeOf<FlashInfo>(),
-            Hwnd = new WindowInteropHelper(window).Handle,
-            Flags = 3 | 12, // FLASHW_ALL | FLASHW_TIMERNOFG
-            Count = 5,
-            Timeout = 0
-        };
-        FlashWindowEx(ref info);
-    }
+    /// <summary>
+    /// A toast for 15 seconds, the reminder sound and the taskbar flash — or, in quiet hours, it waits in the bell until they
+    /// end (2.0.0). Open goes to the item, also later from the bell; <paramref name="action"/> (Taken…) is a button of its own.
+    /// </summary>
+    private void Raise(ReminderInfo info, string? actionText = null, Func<Task>? action = null) =>
+        _notifications.Notify(NotificationSort.Reminder, info.Message, (info.Title.StartsWith("💊") ? "" : "🔔 ") + info.Title,
+            page: info.Page, parameter: info.Parameter, actionText: actionText, action: action != null ? () => _ = action() : null, durationMs: 15000);
 }

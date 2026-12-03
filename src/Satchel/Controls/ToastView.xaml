@@ -27,7 +27,7 @@
                 <Button Grid.Column="2" Style="{StaticResource LinkButton}" Content="{Binding ActionText}" Command="{Binding ActCommand}"
                         Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding HasAction, Converter={StaticResource BoolToVis}}" />
                 <Button Grid.Column="3" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" FontSize="9"
-                        Command="{Binding DismissCommand}" VerticalAlignment="Center" />
+                        Command="{Binding CloseCommand}" VerticalAlignment="Center" />
             </Grid>
         </Border>
     </Grid>

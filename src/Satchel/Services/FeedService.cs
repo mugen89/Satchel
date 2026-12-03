@@ -29,20 +29,21 @@ public sealed partial class FeedService
     private readonly WebService _web;
     private readonly SettingsService _settings;
     private readonly ToastService _toasts;
+    private readonly NotificationService _notifications;
     private DispatcherTimer? _timer;
     private bool _busy;
 
-    public FeedService(DataStore store, WebService web, SettingsService settings, ToastService toasts)
+    public FeedService(DataStore store, WebService web, SettingsService settings, ToastService toasts, NotificationService notifications)
     {
         _store = store;
         _web = web;
         _settings = settings;
         _toasts = toasts;
+        _notifications = notifications;
     }
 
     public event Action<int>? UnreadChanged;
     public event Action? Updated;
-    public event Action? OpenRequested;
     public bool IsChecking => _busy;
 
     public void Start()
@@ -155,8 +156,8 @@ public sealed partial class FeedService
         if (notify && notifyFeeds.Count > 0 && _settings.Current.FeedNotify)
         {
             var count = added;
-            _toasts.Show(notifyFeeds.Count == 1 ? $"{count} new from {notifyFeeds[0]}" : $"{count} new posts and episodes from {notifyFeeds.Count} feeds",
-                ToastKind.Info, "Show", () => OpenRequested?.Invoke(), durationMs: 8000, title: "📰 Feeds");
+            _notifications.Notify(NotificationSort.News, notifyFeeds.Count == 1 ? $"{count} new from {notifyFeeds[0]}" : $"{count} new posts and episodes from {notifyFeeds.Count} feeds",
+                "📰 Feeds", page: "Feeds", openText: "Show", durationMs: 8000);
         }
         return added;
     }

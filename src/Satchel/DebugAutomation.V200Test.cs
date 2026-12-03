@@ -26,7 +26,8 @@ namespace Satchel;
 /// Several GitHub accounts: 1.5.19's one account moved into the list; two accounts, each read with its own token from a made-up
 /// GitHub; one or all of them shown; pins, notes, checks, news, hourly limits and disconnecting, each per account; the
 /// dashboard's widget. Invoicing (DebugAutomation.V200Invoices.cs): Words, Ids, Sums, Invoices, InvoiceLook. Any tab in its own
-/// window (DebugAutomation.V200TabWindows.cs): TabWindows, TabLock, TabMusic. Made-up names;
+/// window (DebugAutomation.V200TabWindows.cs): TabWindows, TabLock, TabMusic. Notification history and quiet hours
+/// (DebugAutomation.V200Notifications.cs): Bell, Quiet, BellKeep, BellLook. Made-up names;
 /// nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -69,6 +70,11 @@ internal static partial class DebugAutomation
                          ("TabWindows", () => TabWindows200Async(window, vm, dir, log)),
                          ("TabLock", () => TabLock200Async(vm, log)),
                          ("TabMusic", () => TabMusic200Async(vm, dir, log)),
+                         // Notification history and quiet hours
+                         ("Bell", () => Bell200Async(window, vm, log)),
+                         ("Quiet", () => Quiet200Async(window, vm, log)),
+                         ("BellKeep", () => BellKeep200Async(vm, log)),
+                         ("BellLook", () => BellLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

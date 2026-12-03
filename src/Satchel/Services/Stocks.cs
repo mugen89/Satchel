@@ -198,17 +198,19 @@ public sealed class StockService
     private readonly MarketData _market;
     private readonly SettingsService _app;
     private readonly ToastService _toasts;
+    private readonly NotificationService _notifications;
     private readonly Ledger _ledger;
     private DispatcherTimer? _quoteTimer, _newsTimer;
     private bool _refreshing, _newsBusy, _settingsLoaded;
     private DateTime? _newsAt;
 
-    public StockService(DataStore store, MarketData market, SettingsService app, ToastService toasts, Ledger ledger)
+    public StockService(DataStore store, MarketData market, SettingsService app, ToastService toasts, NotificationService notifications, Ledger ledger)
     {
         _store = store;
         _market = market;
         _app = app;
         _toasts = toasts;
+        _notifications = notifications;
         _ledger = ledger;
     }
 
@@ -218,8 +220,6 @@ public sealed class StockService
     public event Action? TradesChanged;
     /// <summary>A price update started or finished.</summary>
     public event Action? RefreshingChanged;
-    /// <summary>A toast's "Open" for a stock (the shell navigates).</summary>
-    public event Action<object?>? OpenRequested;
 
     public StockSettings Settings { get; private set; } = new();
     public FxBook Fx { get; private set; } = new();
@@ -711,7 +711,7 @@ public sealed class StockService
             return list;
         });
         foreach (var (text, id) in said)
-            _toasts.Show(text, ToastKind.Info, "Open", () => OpenRequested?.Invoke(new ViewModels.StockTarget("", id)), durationMs: 12000, title: "Price alert");
+            _notifications.Notify(NotificationSort.News, text, "Price alert", page: "Stocks", parameter: new ViewModels.StockTarget("", id), durationMs: 12000);
     }
 
     /// <summary>

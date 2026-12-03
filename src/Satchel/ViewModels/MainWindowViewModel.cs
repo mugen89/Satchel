@@ -16,6 +16,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ReminderService _reminders;
+    private readonly NotificationService _notifications;
     private readonly BackupService _backups;
     private readonly VideoFeedService _videos;
     private readonly PrivacyService _privacy;
@@ -27,8 +28,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(IServiceProvider services, SessionService session, SettingsService settings,
         DialogService dialogs, ToastService toasts, ReminderService reminders, BackupService backups, VideoFeedService videos,
         PrivacyService privacy, MusicService music, TimerService timers, FeedService feeds, MiniPlayerService mini, MailService mail, StockService stocks, LedgerLinks links,
-        GitHubService github, LinkService linkService, ScriptRunner scripts, MusicWindowService musicWindow)
+        GitHubService github, LinkService linkService, ScriptRunner scripts, MusicWindowService musicWindow, NotificationService notifications)
     {
+        // 2.0.0: Open on news, a reminder or a timer — in its toast or later in the bell
+        _notifications = notifications;
+        notifications.OpenRequested += (page, parameter) => Shell?.NavigateTo(page, parameter);
+        notifications.BellRequested += OpenBell;
         // 1.5.15: the detached music player's "Open Music"
         MusicWindow = musicWindow;
         musicWindow.OpenRequested += () =>
@@ -40,13 +45,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         linkService.OpenRequested += (page, id) => Shell?.NavigateTo(page, id);
         // 1.5.11: a finished script's "Show" (from the dashboard too) opens it in Software, with its output
         scripts.OpenRequested += id => Shell?.NavigateTo("Software", id);
-        // GitHub (1.4.9): a toast's Open goes to the repository
-        github.OpenRequested += repo => Shell?.NavigateTo("GitHub", repo);
         // 1.5.3: the projects you follow with news since you last looked — a badge on GitHub
         _github = github;
         github.FollowingChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(BadgeGitHub);
         _stocks = stocks;
-        _stocks.OpenRequested += target => Shell?.NavigateTo("Stocks", target);
         _links = links;
         _links.OpenRequested += (page, parameter) => Shell?.NavigateTo(page, parameter);
         _mail = mail;
@@ -61,7 +63,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Shell?.NavigateTo("Videos", new VideoResume(video.Id, at));
         };
         _feeds = feeds;
-        _feeds.OpenRequested += () => Shell?.NavigateTo("Feeds");
         _feeds.UnreadChanged += count => Shell?.SetBadge("Feeds", count);
         Music = music;
         Timers = timers;
@@ -73,14 +74,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _reminders = reminders;
         _backups = backups;
         _videos = videos;
-        _videos.OpenRequested += () => Shell?.NavigateTo("Videos", "New");
 
         MainDialogs = new ListCollectionView(_dialogs.Dialogs) { Filter = o => o is DialogViewModel { Place: null } };
         MainToasts = new ListCollectionView(_toasts.Toasts) { Filter = o => o is ToastViewModel { Place: null } };
         _session.Unlocked += OnUnlocked;
         _session.Locked += OnLocked;
         SecureClipboard.Copied += message => _toasts.Show(message, ToastKind.Success, durationMs: 1800);
-        _reminders.OpenRequested += info => Shell?.NavigateTo(info.Page, info.Parameter);
         _currentView = CreateLock();
     }
 
@@ -170,14 +169,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (found != null && Shell != null && _notifiedVersion != found.VersionText)
             {
                 _notifiedVersion = found.VersionText;
-                _toasts.Show($"{Core.AppInfo.Name} {found.VersionText} is available.", ToastKind.Info, "See what's new",
-                    () => Shell?.NavigateTo("Settings", "Updates"), durationMs: 10000);
+                _notifications.Notify(NotificationSort.News, $"{Core.AppInfo.Name} {found.VersionText} is available.", page: "Settings", parameter: "Updates",
+                    openText: "See what's new", durationMs: 10000);
             }
         }
         catch (Exception ex)
         {
             App.Log("Update check after unlock", ex);
         }
+    }
+
+    /// <summary>"Show" on the toast after quiet hours: the main window comes forward with the bell open (2.0.0).</summary>
+    private void OpenBell()
+    {
+        if (Shell == null) return;
+        TabWindowService.ShowMain();
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => _notifications.IsBellOpen = true, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private void OnLocked()
@@ -236,6 +243,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (Mini.IsOpen) await Mini.CloseAsync();
         MusicWindow.CloseForExit();
         if (Shell != null) await Shell.FlushAsync();
+        await _notifications.FlushAsync();
         // tabs in their own windows: their places are kept, and they open again next time
         _services.GetRequiredService<TabWindowService>().CloseForExit();
     }
