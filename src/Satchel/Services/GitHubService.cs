@@ -216,9 +216,11 @@ public sealed record GitHubChange(string Repo, string Text, string Url);
 /// With a personal access token (read-only is enough): private repositories too, the contribution calendar, Actions,
 /// traffic, 5,000 requests an hour. The token is kept encrypted and only ever sent to api.github.com. While Satchel is open
 /// it checks every so often and says when something new happens — stars, forks, issues, pull requests, releases, failed runs.
+/// 2.0.0: several accounts (<see cref="Accounts"/>), each with its own token, pins, notes, choices and what was fetched.
 /// </summary>
 public sealed partial class GitHubService
 {
+    /// <summary>Where 1.4.9–1.5.19 kept the one account and what was fetched for it (moved into the list of accounts when read).</summary>
     private const string AccountKey = "github.account";
     private const string SnapshotKey = "github.snapshot";
     private const string Api = "https://api.github.com";
@@ -229,7 +231,6 @@ public sealed partial class GitHubService
     private readonly WebService _web;
     private readonly ToastService _toasts;
     private readonly DispatcherTimer _timer;
-    private bool _busy;
 
     public GitHubService(DataStore store, WebService web, ToastService toasts, SessionService session)
     {
@@ -237,7 +238,7 @@ public sealed partial class GitHubService
         _web = web;
         _toasts = toasts;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
-        _timer.Tick += async (_, _) => await CheckAsync(quiet: false);
+        _timer.Tick += async (_, _) => await CheckDueAsync();
         // 1.5.3: other people's projects you follow are checked on a timer of their own
         _followTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(60) };
         _followTimer.Tick += async (_, _) => await CheckFollowingAsync(quiet: false);
@@ -246,8 +247,7 @@ public sealed partial class GitHubService
         {
             _timer.Stop();
             _followTimer.Stop();
-            Account = new GitHubAccount();
-            Snapshot = new GitHubSnapshot();
+            ForgetAccounts();
             Following = new GitHubFollowing();
             _loaded = false;
             _loading = null;
@@ -267,16 +267,12 @@ public sealed partial class GitHubService
         return http;
     }
 
-    public GitHubAccount Account { get; private set; } = new();
-    public GitHubSnapshot Snapshot { get; private set; } = new();
     private bool _loaded;
 
     /// <summary>Something new was fetched (pages follow).</summary>
     public event Action? Changed;
     /// <summary>A toast's button asks for the GitHub tab (with a repository's full name).</summary>
     public event Action<string?>? OpenRequested;
-
-    public bool IsBusy => _busy;
 
     private Task? _loading;
 
@@ -297,56 +293,54 @@ public sealed partial class GitHubService
 
     private async Task ReadSavedAsync()
     {
-        try
-        {
-            var a = await _store.GetSecureAsync(AccountKey);
-            Account = string.IsNullOrWhiteSpace(a) ? new GitHubAccount() : JsonSerializer.Deserialize<GitHubAccount>(a, Json) ?? new GitHubAccount();
-            Account.Notes = new Dictionary<string, string>(Account.Notes ?? [], StringComparer.OrdinalIgnoreCase);
-            var s = await _store.GetSecureAsync(SnapshotKey);
-            Snapshot = string.IsNullOrWhiteSpace(s) ? new GitHubSnapshot() : JsonSerializer.Deserialize<GitHubSnapshot>(s, Json) ?? new GitHubSnapshot();
-            Snapshot.Details = new Dictionary<string, GitHubRepoDetails>(Snapshot.Details ?? [], StringComparer.OrdinalIgnoreCase);
-            Snapshot.ReleaseLists = new Dictionary<string, GitHubReleaseList>(Snapshot.ReleaseLists ?? [], StringComparer.OrdinalIgnoreCase);
-        }
-        catch (JsonException)
-        {
-            Account = new GitHubAccount();
-            Snapshot = new GitHubSnapshot();
-        }
+        await ReadAccountsAsync();
         await LoadFollowingAsync();
     }
 
-    public Task SaveAccountAsync() => _store.SetSecureAsync(AccountKey, JsonSerializer.Serialize(Account, Json));
-    private Task SaveSnapshotAsync() => _store.SetSecureAsync(SnapshotKey, JsonSerializer.Serialize(Snapshot, Json));
-
-    /// <summary>On unlock: the saved state, then a check a little later (when it's been a while), and the timer.</summary>
+    /// <summary>On unlock: the saved state, then a check a little later of the accounts not checked for a while, and the timer.</summary>
     public async Task StartAsync()
     {
         if (!Crypto.IsUnlocked) return;
         await LoadAsync();
         _ = StartFollowingAsync();
-        if (!Account.IsConnected) return;
-        _timer.Interval = TimeSpan.FromMinutes(Math.Max(5, Account.EveryMinutes > 0 ? Account.EveryMinutes : 30));
-        if (Account.EveryMinutes > 0) _timer.Start();
-        if (Snapshot.FetchedAt is not { } at || DateTime.Now - at > _timer.Interval)
-        {
-            await Task.Delay(TimeSpan.FromSeconds(8));
-            await CheckAsync(quiet: false);
-        }
+        if (Accounts.Count == 0) return;
+        ApplyTimer();
+        var stale = Accounts.Where(a => SnapshotOf(a).FetchedAt is not { } at || DateTime.Now - at > Interval(a)).ToList();
+        if (stale.Count == 0) return;
+        await Task.Delay(TimeSpan.FromSeconds(8));
+        foreach (var a in stale) await CheckAccountAsync(a, quiet: false);
     }
 
+    /// <summary>An account's time between checks (at least 5 minutes; "only when I refresh" counts as 30 for the check after unlocking).</summary>
+    private static TimeSpan Interval(GitHubAccount a) => TimeSpan.FromMinutes(Math.Max(5, a.EveryMinutes > 0 ? a.EveryMinutes : 30));
+
+    /// <summary>The timer runs as often as the account checked most often wants.</summary>
     public void ApplyTimer()
     {
         _timer.Stop();
-        if (!Account.IsConnected || Account.EveryMinutes <= 0) return;
-        _timer.Interval = TimeSpan.FromMinutes(Math.Max(5, Account.EveryMinutes));
+        var every = Accounts.Where(a => a.EveryMinutes > 0).Select(a => a.EveryMinutes).DefaultIfEmpty(0).Min();
+        if (every <= 0) return;
+        _timer.Interval = TimeSpan.FromMinutes(Math.Max(5, every));
         _timer.Start();
+    }
+
+    /// <summary>The timer: each account whose own time between checks has (about) passed.</summary>
+    private async Task CheckDueAsync()
+    {
+        foreach (var a in Accounts.ToList())
+            if (a.EveryMinutes > 0 && (SnapshotOf(a).FetchedAt is not { } at || DateTime.Now - at >= Interval(a) - TimeSpan.FromMinutes(1)))
+                await CheckAccountAsync(a, quiet: false);
     }
 
     // ----- connecting -----
 
-    /// <summary>Checks the username (and the token, when given) and keeps them; null when it worked, else what went wrong.</summary>
-    public async Task<string?> ConnectAsync(string login, string token)
+    /// <summary>
+    /// Checks the username (and the token, when given) and keeps them: a new account, or (2.0.0) <paramref name="editing"/> with a new
+    /// token or profile. Null when it worked, else what went wrong.
+    /// </summary>
+    public async Task<string?> ConnectAsync(string login, string token, GitHubAccount? editing = null)
     {
+        await LoadAsync();
         login = login.Trim().TrimStart('@');
         if (login.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(login, UriKind.Absolute, out var u)) login = u.AbsolutePath.Trim('/').Split('/')[0];
         token = token.Trim();
@@ -367,56 +361,71 @@ public sealed partial class GitHubService
         if (st == HttpStatusCode.Forbidden && token.Length == 0) return "GitHub's limit for requests without a token is used up for now (60 an hour) — try again later, or add a token.";
         if (userBody == null) return "Couldn't reach GitHub.";
         using (var doc = JsonDocument.Parse(userBody)) login = Str(doc.RootElement, "login") is { Length: > 0 } l ? l : login;
-        var keepPins = string.Equals(Account.Login, login, StringComparison.OrdinalIgnoreCase);
-        Account = new GitHubAccount
+        // 2.0.0: one account per profile
+        if (Find(login) is { } other && !ReferenceEquals(other, editing))
+            return editing == null ? $"@{other.Login} is connected already — pick it above (its token is changed from its ⋯ menu)." : $"@{other.Login} is connected already.";
+        // the same profile keeps its pins, notes, choices and what was fetched; another profile starts afresh
+        var keep = editing != null && string.Equals(editing.Login, login, StringComparison.OrdinalIgnoreCase) ? editing : null;
+        var account = new GitHubAccount
         {
             Login = login, Token = token, TokenLogin = tokenLogin, ConnectedAt = DateTime.Now,
-            Notify = keepPins ? Account.Notify : true, EveryMinutes = keepPins ? Account.EveryMinutes : 30,
-            Pinned = keepPins ? Account.Pinned : [], Notes = keepPins ? Account.Notes : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            Notify = keep?.Notify ?? true, EveryMinutes = keep?.EveryMinutes ?? 30,
+            Pinned = keep?.Pinned ?? [], Notes = keep?.Notes ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         };
-        if (!keepPins) Snapshot = new GitHubSnapshot();
-        await SaveAccountAsync();
+        await PutAccountAsync(account, editing, keepSnapshot: keep != null);
         ApplyTimer();
-        await CheckAsync(quiet: true);
+        await CheckAccountAsync(account, quiet: true);
         return null;
     }
 
-    public async Task DisconnectAsync()
+    /// <summary>Takes an account out (the one shown, unless another is given): its token, what was fetched, its pins and notes.</summary>
+    public async Task DisconnectAsync(GitHubAccount? account = null)
     {
-        _timer.Stop();
-        Account = new GitHubAccount();
-        Snapshot = new GitHubSnapshot();
-        await SaveAccountAsync();
-        await SaveSnapshotAsync();
+        await LoadAsync();
+        account ??= Account;
+        if (!account.IsConnected) return;
+        await RemoveAccountAsync(account);
+        ApplyTimer();
         Changed?.Invoke();
     }
 
     // ----- checking -----
 
-    /// <summary>
-    /// Fetches the profile, the repositories, the latest events (and the contribution calendar with a token), plus the
-    /// details of the pinned repositories (and with a token, of those pushed to since last time). Compares with the last
-    /// check and, unless <paramref name="quiet"/>, says what's new.
-    /// </summary>
+    /// <summary>Every account, one after another (F5, the dashboard, Refresh while all are shown): what changed.</summary>
     public async Task<List<GitHubChange>> CheckAsync(bool quiet)
     {
         var changes = new List<GitHubChange>();
-        if (_busy || !Crypto.IsUnlocked) return changes;
+        if (!Crypto.IsUnlocked) return changes;
         await LoadAsync();
-        if (!Account.IsConnected || !_web.IsAvailable) return changes;
-        _busy = true;
+        foreach (var a in Accounts.ToList()) changes.AddRange(await CheckAccountAsync(a, quiet));
+        return changes;
+    }
+
+    /// <summary>
+    /// Fetches an account's profile, its repositories, the latest events (and the contribution calendar with a token), plus the
+    /// details of the pinned repositories (and with a token, of those pushed to since last time). Compares with the last
+    /// check and, unless <paramref name="quiet"/>, says what's new.
+    /// </summary>
+    public async Task<List<GitHubChange>> CheckAccountAsync(GitHubAccount account, bool quiet)
+    {
+        var changes = new List<GitHubChange>();
+        if (!Crypto.IsUnlocked) return changes;
+        await LoadAsync();
+        if (!account.IsConnected || !IsListed(account) || !_web.IsAvailable) return changes;
+        // the same account being checked already (the timer's check, say): this one isn't needed
+        if (!BeginCheck(account)) return changes;
         Changed?.Invoke();
         try
         {
-            var before = Snapshot;
+            var before = SnapshotOf(account);
             var next = new GitHubSnapshot
             {
                 Details = new Dictionary<string, GitHubRepoDetails>(before.Details, StringComparer.OrdinalIgnoreCase), Profile = before.Profile,
                 ReleaseLists = new Dictionary<string, GitHubReleaseList>(before.ReleaseLists, StringComparer.OrdinalIgnoreCase)
             };
-            var token = Account.Token;
+            var token = account.Token;
             // the profile (the avatar only when it changed)
-            var (_, user, _) = await SendAsync(HttpMethod.Get, Account.OwnToken ? "/user" : "/users/" + Uri.EscapeDataString(Account.Login), token);
+            var (_, user, _) = await SendAsync(HttpMethod.Get, account.OwnToken ? "/user" : "/users/" + Uri.EscapeDataString(account.Login), token);
             if (user != null)
             {
                 var p = ReadProfile(user);
@@ -429,9 +438,9 @@ public sealed partial class GitHubService
             var repos = new List<GitHubRepo>();
             for (int page = 1; page <= 10; page++)
             {
-                var path = Account.OwnToken
+                var path = account.OwnToken
                     ? $"/user/repos?per_page=100&page={page}&sort=pushed&affiliation=owner,collaborator,organization_member"
-                    : $"/users/{Uri.EscapeDataString(Account.Login)}/repos?per_page=100&page={page}&sort=pushed&type=owner";
+                    : $"/users/{Uri.EscapeDataString(account.Login)}/repos?per_page=100&page={page}&sort=pushed&type=owner";
                 var (status, body, _) = await SendAsync(HttpMethod.Get, path, token);
                 if (body == null) { if (status == HttpStatusCode.Forbidden) next.LastError = "GitHub's hourly limit is used up — the rest comes at the next check."; break; }
                 var list = ReadRepos(body);
@@ -440,50 +449,56 @@ public sealed partial class GitHubService
             }
             next.Repos = repos.Count > 0 || user != null ? repos : before.Repos;
             // what happened lately
-            var (_, events, _) = await SendAsync(HttpMethod.Get, $"/users/{Uri.EscapeDataString(Account.Login)}/events{(Account.OwnToken ? "" : "/public")}?per_page=100", token);
+            var (_, events, _) = await SendAsync(HttpMethod.Get, $"/users/{Uri.EscapeDataString(account.Login)}/events{(account.OwnToken ? "" : "/public")}?per_page=100", token);
             next.Events = events != null ? ReadEvents(events) : before.Events;
             // the contribution calendar (GitHub only gives it to signed-in requests)
-            if (Account.HasToken)
+            if (account.HasToken)
             {
-                var (days, total) = await ContributionsAsync(token);
+                var (days, total) = await ContributionsAsync(account);
                 next.Contributions = days.Count > 0 ? days : before.Contributions;
                 next.ContributionsTotal = days.Count > 0 ? total : before.ContributionsTotal;
             }
             next.FetchedAt = DateTime.Now;
-            Snapshot = next;
+            // taken out (or changed) while this ran: what was fetched isn't kept
+            if (!IsListed(account)) return changes;
+            SetSnapshot(account, next);
             // details: the pinned ones, and (with a token) every repository pushed to since the last check
-            var wanted = next.Repos.Where(r => Account.Pinned.Contains(r.FullName, StringComparer.OrdinalIgnoreCase)
-                    || (Account.HasToken && (!before.Details.ContainsKey(r.FullName) || before.Repos.FirstOrDefault(o => o.FullName == r.FullName)?.PushedAt != r.PushedAt) && next.Repos.IndexOf(r) < 30))
-                .Take(Account.HasToken ? 30 : 4).ToList();
+            var wanted = next.Repos.Where(r => account.Pinned.Contains(r.FullName, StringComparer.OrdinalIgnoreCase)
+                    || (account.HasToken && (!before.Details.ContainsKey(r.FullName) || before.Repos.FirstOrDefault(o => o.FullName == r.FullName)?.PushedAt != r.PushedAt) && next.Repos.IndexOf(r) < 30))
+                .Take(account.HasToken ? 30 : 4).ToList();
             foreach (var r in wanted)
-                if (await FetchDetailsAsync(r, save: false) is null) break;
-            await FetchReleaseListsAsync();
-            changes = Compare(before, Snapshot);
-            await SaveSnapshotAsync();
-            if (!quiet && Account.Notify && before.FetchedAt != null) Announce(changes);
+                if (await FetchDetailsAsync(account, r, save: false) is null) break;
+            await FetchReleaseListsAsync(account);
+            if (!IsListed(account)) return changes;
+            changes = Compare(before, next);
+            await SaveSnapshotAsync(account);
+            if (!quiet && account.Notify && before.FetchedAt != null) Announce(account, changes);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            Snapshot.LastError = "The check stopped: " + ex.Message;
+            SnapshotOf(account).LastError = "The check stopped: " + ex.Message;
         }
         catch (Exception ex)
         {
             App.Log("GitHub check", ex);
-            Snapshot.LastError = "The check stopped: " + ex.Message;
+            SnapshotOf(account).LastError = "The check stopped: " + ex.Message;
         }
         finally
         {
-            _busy = false;
+            EndCheck(account);
             Changed?.Invoke();
         }
         return changes;
     }
 
-    /// <summary>A repository's details (commits, releases, issues, runs, languages, traffic); null when GitHub said no.</summary>
-    public async Task<GitHubRepoDetails?> FetchDetailsAsync(GitHubRepo r, bool save = true)
+    /// <summary>A repository's details (commits, releases, issues, runs, languages, traffic), read with the account that sees it; null when GitHub said no.</summary>
+    public Task<GitHubRepoDetails?> FetchDetailsAsync(GitHubRepo r, bool save = true) =>
+        AccountOfRepo(r.FullName) is { } a ? FetchDetailsAsync(a, r, save) : Task.FromResult<GitHubRepoDetails?>(null);
+
+    private async Task<GitHubRepoDetails?> FetchDetailsAsync(GitHubAccount account, GitHubRepo r, bool save)
     {
         if (!_web.IsAvailable) return null;
-        var token = Account.Token;
+        var token = account.Token;
         var path = "/repos/" + r.FullName;
         var d = new GitHubRepoDetails { FetchedAt = DateTime.Now };
         var (status, commits, _) = await SendAsync(HttpMethod.Get, path + "/commits?per_page=20", token);
@@ -495,12 +510,13 @@ public sealed partial class GitHubService
         if (issues != null) d.Issues = ReadIssues(issues);
         var (_, langs, _) = await SendAsync(HttpMethod.Get, path + "/languages", token);
         if (langs != null) d.Languages = ReadLanguages(langs);
+        var snapshot = SnapshotOf(account);
         // Actions and traffic cost requests: with a token (traffic only for repositories you can push to)
-        if (Account.HasToken)
+        if (account.HasToken)
         {
             var (_, runs, _) = await SendAsync(HttpMethod.Get, path + "/actions/runs?per_page=15", token);
             if (runs != null) d.Runs = ReadRuns(runs);
-            if (Account.OwnToken && string.Equals(r.Owner, Account.Login, StringComparison.OrdinalIgnoreCase))
+            if (account.OwnToken && string.Equals(r.Owner, account.Login, StringComparison.OrdinalIgnoreCase))
             {
                 var (sv, views, _) = await SendAsync(HttpMethod.Get, path + "/traffic/views", token);
                 var (_, clones, _) = await SendAsync(HttpMethod.Get, path + "/traffic/clones", token);
@@ -508,24 +524,24 @@ public sealed partial class GitHubService
                 _ = sv;
             }
         }
-        else if (Snapshot.Details.TryGetValue(r.FullName, out var old)) d.Runs = old.Runs;
-        Snapshot.Details[r.FullName] = d;
+        else if (snapshot.Details.TryGetValue(r.FullName, out var old)) d.Runs = old.Runs;
+        snapshot.Details[r.FullName] = d;
         if (save)
         {
-            await SaveSnapshotAsync();
+            await SaveSnapshotAsync(account);
             Changed?.Invoke();
         }
         return d;
     }
 
     /// <summary>
-    /// The latest releases of your repositories (1.5.1), one request each: ones not read yet, ones pushed to since, and the rest
-    /// twice a day — a few per check without a token (60 requests an hour), more with one. Repositories whose details were just
+    /// The latest releases of an account's repositories (1.5.1), one request each: ones not read yet, ones pushed to since, and the
+    /// rest twice a day — a few per check without a token (60 requests an hour), more with one. Repositories whose details were just
     /// read have their releases in those.
     /// </summary>
-    private async Task FetchReleaseListsAsync()
+    private async Task FetchReleaseListsAsync(GitHubAccount account)
     {
-        var s = Snapshot;
+        var s = SnapshotOf(account);
         var now = DateTime.Now;
         foreach (var gone in s.ReleaseLists.Keys.Where(k => !s.Repos.Any(r => string.Equals(r.FullName, k, StringComparison.OrdinalIgnoreCase))).ToList())
             s.ReleaseLists.Remove(gone);
@@ -533,10 +549,10 @@ public sealed partial class GitHubService
             .Where(r => !(s.Details.TryGetValue(r.FullName, out var d) && now - d.FetchedAt < TimeSpan.FromMinutes(10)))
             .Where(r => !s.ReleaseLists.TryGetValue(r.FullName, out var l) || l.Pushed != r.PushedAt || now - l.At > TimeSpan.FromHours(12))
             .OrderBy(r => s.ReleaseLists.ContainsKey(r.FullName)).ThenByDescending(r => r.PushedAt)
-            .Take(Account.HasToken ? 40 : 6).ToList();
+            .Take(account.HasToken ? 40 : 6).ToList();
         foreach (var r in due)
         {
-            var (status, body, _) = await SendAsync(HttpMethod.Get, $"/repos/{r.FullName}/releases?per_page=6", Account.Token);
+            var (status, body, _) = await SendAsync(HttpMethod.Get, $"/repos/{r.FullName}/releases?per_page=6", account.Token);
             if (body == null)
             {
                 if (status == HttpStatusCode.Forbidden) break; // the hourly limit: the rest next time
@@ -546,10 +562,12 @@ public sealed partial class GitHubService
         }
     }
 
-    /// <summary>A repository's releases (not drafts), newest first — from its details or its release list, whichever was read last.</summary>
-    public List<GitHubRelease> ReleasesOf(string fullName)
+    /// <summary>A repository's releases (not drafts), newest first — from its details or its release list, whichever was read last (with the account that sees it).</summary>
+    public List<GitHubRelease> ReleasesOf(string fullName) => ReleasesOf(AccountOfRepo(fullName) is { } a ? SnapshotOf(a) : Snapshot, fullName);
+
+    /// <summary>A repository's releases in one account's snapshot.</summary>
+    public static List<GitHubRelease> ReleasesOf(GitHubSnapshot s, string fullName)
     {
-        var s = Snapshot;
         s.Details.TryGetValue(fullName, out var d);
         s.ReleaseLists.TryGetValue(fullName, out var l);
         var list = d != null && (l == null || d.FetchedAt >= l.At) ? d.Releases : l?.Items ?? [];
@@ -597,21 +615,23 @@ public sealed partial class GitHubService
         return list.GroupBy(c => c.Text).Select(g => g.First()).ToList();
     }
 
-    private void Announce(List<GitHubChange> changes)
+    private void Announce(GitHubAccount account, List<GitHubChange> changes)
     {
         // a private tab that's hidden says nothing (the toasts would show its repositories)
         if (changes.Count == 0 || Core.PrivacyState.IsTabHidden("GitHub")) return;
+        // 2.0.0: with several accounts the toast says whose news it is
+        var title = Accounts.Count > 1 ? "GitHub · @" + account.Login : "GitHub";
         if (changes.Count <= 3)
             foreach (var c in changes)
-                _toasts.Show(c.Text, ToastKind.Info, "Open", () => OpenRequested?.Invoke(c.Repo), durationMs: 9000, title: "GitHub");
+                _toasts.Show(c.Text, ToastKind.Info, "Open", () => OpenRequested?.Invoke(c.Repo), durationMs: 9000, title: title);
         else
             _toasts.Show($"{changes.Count} new things: " + string.Join(" · ", changes.Take(3).Select(c => c.Text)) + " …", ToastKind.Info, "Open",
-                () => OpenRequested?.Invoke(null), durationMs: 12000, title: "GitHub");
+                () => OpenRequested?.Invoke(null), durationMs: 12000, title: title);
     }
 
     // ----- the requests -----
 
-    /// <summary>A request to the API: (status, body when it worked, the rate limit left). Keeps the rate limit seen last.</summary>
+    /// <summary>A request to the API: (status, body when it worked, the rate limit left). Keeps the token's rate limit seen last.</summary>
     private async Task<(HttpStatusCode Status, string? Body, int Remaining)> SendAsync(HttpMethod method, string path, string token, string? json = null)
     {
         if (!_web.IsAvailable) return (0, null, -1);
@@ -621,7 +641,7 @@ public sealed partial class GitHubService
             if (token.Length > 0) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (json != null) request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
             using var response = await SendRawAsync(request).ConfigureAwait(false);
-            int remaining = ReadRate(response);
+            int remaining = ReadRate(response, token);
             if (!response.IsSuccessStatusCode) return (response.StatusCode, null, remaining);
             return (response.StatusCode, await response.Content.ReadAsStringAsync().ConfigureAwait(false), remaining);
         }
@@ -631,14 +651,16 @@ public sealed partial class GitHubService
         }
     }
 
-    /// <summary>Notes the rate limit GitHub says is left; the requests left (-1 when it didn't say).</summary>
-    private int ReadRate(HttpResponseMessage response)
+    /// <summary>Notes the rate limit GitHub says is left for this token (2.0.0: each token has its own); the requests left (-1 when it didn't say).</summary>
+    private int ReadRate(HttpResponseMessage response, string token)
     {
-        int remaining = -1;
-        if (response.Headers.TryGetValues("X-RateLimit-Remaining", out var rem) && int.TryParse(rem.FirstOrDefault(), out var r)) { remaining = r; Snapshot.RateRemaining = r; }
-        if (response.Headers.TryGetValues("X-RateLimit-Limit", out var lim) && int.TryParse(lim.FirstOrDefault(), out var l)) Snapshot.RateLimit = l;
-        if (response.Headers.TryGetValues("X-RateLimit-Reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out var unix))
-            Snapshot.RateReset = DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime;
+        int remaining = -1, limit = -1;
+        DateTime? reset = null;
+        if (response.Headers.TryGetValues("X-RateLimit-Remaining", out var rem) && int.TryParse(rem.FirstOrDefault(), out var r)) remaining = r;
+        if (response.Headers.TryGetValues("X-RateLimit-Limit", out var lim) && int.TryParse(lim.FirstOrDefault(), out var l)) limit = l;
+        if (response.Headers.TryGetValues("X-RateLimit-Reset", out var rs) && long.TryParse(rs.FirstOrDefault(), out var unix))
+            reset = DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime;
+        if (remaining >= 0 || limit >= 0 || reset != null) NoteRate(token, limit, remaining, reset);
         return remaining;
     }
 
@@ -650,14 +672,14 @@ public sealed partial class GitHubService
     private static Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request) => Http.SendAsync(request);
 #endif
 
-    private async Task<(List<GitHubDay> Days, int Total)> ContributionsAsync(string token)
+    private async Task<(List<GitHubDay> Days, int Total)> ContributionsAsync(GitHubAccount account)
     {
         var query = JsonSerializer.Serialize(new
         {
             query = "query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}",
-            variables = new { login = Account.Login }
+            variables = new { login = account.Login }
         });
-        var (_, body, _) = await SendAsync(HttpMethod.Post, "/graphql", token, query);
+        var (_, body, _) = await SendAsync(HttpMethod.Post, "/graphql", account.Token, query);
         var days = new List<GitHubDay>();
         if (body == null) return (days, 0);
         try

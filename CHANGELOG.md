@@ -5,6 +5,30 @@ What changed in each version of Satchel, newest first. The section of a version 
 
 Write each version as `## <version> — <date>`, with plain lists under `###` headings.
 
+## 2.0.0 — not released yet
+
+### New
+
+- **GitHub: several accounts** — connect more than one GitHub account, say a work one beside your own. In GitHub →
+  Yours, open the ⋯ menu and pick **Add another GitHub account…** (with two or more accounts, the **+** above the list
+  does the same).
+  - Above the list, pick one account, or **All accounts** to see every account's repositories together. A repository
+    that two accounts can both see (an organization's) shows once.
+  - Each account keeps its own token, pins and notes, and has its own hourly limit. A pin or a note added in the
+    shared list belongs to that repository's account.
+  - Each account is checked on its own schedule and tells you what's new. With several accounts, the note says whose
+    news it is.
+  - While all accounts are shown, the ⋯ menu's choices (how often to check, whether to tell you) apply to every
+    account.
+  - **Token or profile…** and **Disconnect** act on the account shown. Disconnecting one leaves the others.
+  - The dashboard's GitHub widget lists every account's repositories and releases.
+  - The projects you follow are read with the shown account's token, or with another account's if it has none.
+  - Your account from 1.5.19 moves into the list by itself, with its token, pins, notes and what was fetched.
+
+### Fixed
+
+- GitHub: the Repositories tile no longer says "1 forks".
+
 ## 1.5.19 — 2026-12-03
 
 ### New

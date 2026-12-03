@@ -419,7 +419,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     public bool IsChecking => _github.IsCheckingFollowing;
     /// <summary>"Pick from your stars" needs a connected profile.</summary>
     public bool CanUseStars => _github.Account.IsConnected;
-    public string HintText => _github.Account.HasToken
+    public string HintText => _github.HasFollowToken
         ? "With your token every project is checked each time — an unchanged one costs GitHub nothing."
         : "Without a token GitHub allows 60 requests an hour (your own repositories use them too), so each project is checked every couple of hours. A token (under Yours) checks them all each time.";
 
@@ -565,7 +565,9 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         }.Where(s => s.Length > 0));
         OnPropertyChanged(nameof(IsChipOn));
         OnPropertyChanged(nameof(NoMatches));
-        var rate = _github.Snapshot.RateLimit > 0 && _github.Snapshot.RateRemaining >= 0 ? $" · {_github.Snapshot.RateRemaining:#,0} of {_github.Snapshot.RateLimit:#,0} requests left this hour" : "";
+        // 2.0.0: the limit of the token these are read with (each account has its own)
+        var r = _github.FollowRate;
+        var rate = r.Limit > 0 && r.Remaining >= 0 ? $" · {r.Remaining:#,0} of {r.Limit:#,0} requests left this hour" : "";
         StatusText = items.Count == 0 ? "" : _github.IsCheckingFollowing ? "Checking the projects you follow…"
             : (following.CheckedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet") + rate + (following.LastError.Length > 0 ? " · " + following.LastError : "");
         Notify = following.Notify;

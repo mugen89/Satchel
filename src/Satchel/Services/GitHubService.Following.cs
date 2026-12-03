@@ -525,7 +525,7 @@ public sealed partial class GitHubService
         if (!_web.IsAvailable) return (null, _web.Enabled ? "Satchel is offline." : "Online features are off (Settings → Sidebar & online).");
         var item = new GitHubFollow { FullName = name, AddedAt = DateTime.Now };
         var r = await CheckOneAsync(item, force: true);
-        if (r.Limited) return (null, "GitHub's limit is used up for now — try again in a while" + (Account.HasToken ? "." : " (a token raises it: connect with one under Yours)."));
+        if (r.Limited) return (null, "GitHub's limit is used up for now — try again in a while" + (HasFollowToken ? "." : " (a token raises it: connect with one under Yours)."));
         if (r.NotFound) return (null, $"GitHub doesn't have a project called “{name}” — or it's private.");
         if (item.Repo == null) return (null, "Couldn't reach GitHub.");
         if (FindFollowed(item.FullName) is { } renamed) return (renamed, null);
@@ -605,8 +605,8 @@ public sealed partial class GitHubService
         try
         {
             var now = DateTime.Now;
-            int budget = Account.HasToken ? 400 : force || only != null ? 24 : 10;
-            var minAge = Account.HasToken ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(2);
+            int budget = HasFollowToken ? 400 : force || only != null ? 24 : 10;
+            var minAge = HasFollowToken ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(2);
             var due = following.Items
                 .Where(f => only != null ? string.Equals(f.FullName, only, StringComparison.OrdinalIgnoreCase) : force || f.CheckedAt is not { } at || now - at >= minAge)
                 .OrderBy(f => f.CheckedAt ?? DateTime.MinValue).ToList();
@@ -620,7 +620,7 @@ public sealed partial class GitHubService
             }
             if (only == null) following.CheckedAt = now;
             following.LastError = limited
-                ? Account.HasToken ? "GitHub's hourly limit is used up — the rest at the next check." : "GitHub's limit for requests without a token is used up for now (60 an hour) — the rest at the next check. A token raises it."
+                ? HasFollowToken ? "GitHub's hourly limit is used up — the rest at the next check." : "GitHub's limit for requests without a token is used up for now (60 an hour) — the rest at the next check. A token raises it."
                 : "";
             await SaveFollowingAsync();
             if (!quiet && following.Notify) AnnounceFollowing(changes);
@@ -650,7 +650,8 @@ public sealed partial class GitHubService
     {
         int spent = 0;
         var now = DateTime.Now;
-        var token = Account.Token;
+        // 2.0.0: read with the token of the account shown, else of any account that has one
+        var token = FollowToken;
         var before = f.LastKey;
         var beforeAt = f.CheckedAt;
         var path = "/repos/" + f.FullName;
@@ -793,7 +794,7 @@ public sealed partial class GitHubService
             if (token.Length > 0) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (!string.IsNullOrEmpty(etag)) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
             using var response = await SendRawAsync(request).ConfigureAwait(false);
-            int remaining = ReadRate(response);
+            int remaining = ReadRate(response, token);
             var tag = response.Headers.ETag?.ToString();
             if (response.StatusCode == HttpStatusCode.NotModified) return (response.StatusCode, null, etag, false);
             if (!response.IsSuccessStatusCode)

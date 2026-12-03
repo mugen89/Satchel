@@ -1441,7 +1441,7 @@
             <StackPanel>
                 <StackPanel Visibility="{Binding IsConnected, Converter={StaticResource BoolToVis}}">
                     <DockPanel Margin="0,0,0,10">
-                        <Button DockPanel.Dock="Left" Style="{StaticResource RowButton}" Padding="0" Margin="0,0,10,0" Command="{Binding OpenProfileCommand}" ToolTip="Your profile on GitHub">
+                        <Button DockPanel.Dock="Left" Style="{StaticResource RowButton}" Padding="0" Margin="0,0,10,0" Command="{Binding OpenProfileCommand}" ToolTip="{Binding ProfileTip}">
                             <c:Avatar Image="{Binding Avatar}" Text="{Binding Login}" ColorKey="slate" Size="34" Roundness="-1" />
                         </Button>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">

@@ -307,6 +307,7 @@ internal static partial class DebugAutomation
             if (Arg("--debug-v1519-test") is { } v1519Dir) await V1519TestAsync(window, vm, v1519Dir);
             if (Arg("--debug-v1519-before") is { } v1519BeforeDir) await V1519BeforeAsync(vm, v1519BeforeDir);
             if (Arg("--debug-v1519-upgrade") is { } v1519UpgradeDir) await V1519UpgradeAsync(window, vm, v1519UpgradeDir);
+            if (Arg("--debug-v200-test") is { } v200Dir) await V200TestAsync(window, vm, v200Dir);
             if (Arg("--debug-v1517-perf") is { } v1517PerfDir) await V1517PerfAsync(window, vm, v1517PerfDir);
             if (Arg("--debug-v1517-look") is { } v1517LookDir) await V1517LookAsync(window, vm, v1517LookDir);
             if (Arg("--debug-v1517-test") is { } v1517Dir) await V1517TestAsync(window, vm, v1517Dir);

@@ -45,6 +45,9 @@ public sealed class GitHubRepoRow
 /// <summary>A line of the activity feed.</summary>
 public sealed record GitHubEventRow(string Glyph, string Color, string Repo, string Text, string When, string Url);
 
+/// <summary>An account above the list (2.0.0): one account, or all of them together (<see cref="IsAll"/>).</summary>
+public sealed record GitHubAccountChip(string Login, string Text, byte[]? Avatar, bool IsOn, bool IsAll, string Tip);
+
 /// <summary>A language's share of a repository's code.</summary>
 public sealed record GitHubLanguageShare(string Name, double Share, string Color, string Text);
 
@@ -300,25 +303,67 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
     [ObservableProperty] private bool _notify = true;
     [ObservableProperty] private string _tokenText = "";
 
+    // ----- 2.0.0: several accounts -----
+
+    /// <summary>"All accounts" and each account, above the list (with two or more accounts).</summary>
+    [ObservableProperty] private IReadOnlyList<GitHubAccountChip> _accountChips = [];
+    /// <summary>The pictures of the accounts shown together.</summary>
+    [ObservableProperty] private IReadOnlyList<byte[]?> _accountAvatars = [];
+    /// <summary>Every account's repositories together.</summary>
+    [ObservableProperty] private bool _isAllView;
+    [ObservableProperty] private string _connectTitle = "Connect GitHub";
+    [ObservableProperty] private string _connectText = FirstConnectText;
+    [ObservableProperty] private string _connectButton = "Connect";
+    /// <summary>No account yet (the card says Following works without one).</summary>
+    [ObservableProperty] private bool _isFirstConnect = true;
+
+    private const string FirstConnectText = "Watch your repositories from here: stars, forks, issues and pull requests, releases and their downloads, Actions runs, the latest commits and what happened lately — with a note when something new comes in.";
+
+    /// <summary>The account whose token or profile the connect card changes (null: a new account).</summary>
+    private GitHubAccount? _editing;
+    /// <summary>The connect card is open over the connected page (adding an account, or changing one).</summary>
+    private bool _cardOpen;
+    /// <summary>The repositories shown, each with the account it's read with.</summary>
+    private List<(GitHubRepo Repo, GitHubAccount Account)> _items = [];
+    private bool _filling;
+
+    public bool ShowAccountChips => AccountChips.Count > 0;
+    /// <summary>"Disconnect", or with several accounts "Disconnect @login".</summary>
+    public string DisconnectText => _github.Accounts.Count > 1 ? $"Disconnect @{_github.Account.Login}" : "Disconnect";
+    public bool IsOneView => !IsAllView;
+    partial void OnAccountChipsChanged(IReadOnlyList<GitHubAccountChip> value) => OnPropertyChanged(nameof(ShowAccountChips));
+    partial void OnIsAllViewChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsOneView));
+        OnPropertyChanged(nameof(LatelyNote));
+    }
+
+    public string LatelyNote => (IsAllView ? "What happened on your profiles" : "What happened on your profile") + " — click one to open it. Click a repository for everything about it.";
+
+    /// <summary>The accounts the page shows: all of them together, or the one picked.</summary>
+    private List<GitHubAccount> ShownAccounts() => _github.ShowAll ? _github.Accounts.ToList() : _github.Account.IsConnected ? [_github.Account] : [];
+
     public bool HasSelected => Selected != null;
     public bool HasEvents => Events.Count > 0;
     public bool HasCalendar => Calendar.Count > 0;
-    public bool HasToken => _github.Account.HasToken;
+    public bool HasToken => ShownAccounts().Any(x => x.HasToken);
     public bool IsChecking => _github.IsBusy;
 
     public IReadOnlyList<Choice<string>> Sorts { get; } = [new("pushed", "Latest push"), new("stars", "Stars"), new("issues", "Open issues"), new("name", "Name")];
     public IReadOnlyList<Choice<string>> Filters { get; } = [new("all", "All"), new("pinned", "Pinned"), new("own", "Not forks"), new("forks", "Forks"), new("private", "Private"), new("archived", "Archived")];
     public IReadOnlyList<Choice<int>> Intervals { get; } = [new(15, "Every 15 minutes"), new(30, "Every 30 minutes"), new(60, "Every hour"), new(180, "Every 3 hours"), new(0, "Only when I refresh")];
 
+    /// <summary>Minutes between checks of the account shown (all of them, while all are shown).</summary>
     public int Every
     {
         get => _github.Account.EveryMinutes;
         set
         {
-            if (_github.Account.EveryMinutes == value) return;
-            _github.Account.EveryMinutes = value;
+            var accounts = ShownAccounts().Where(a => a.EveryMinutes != value).ToList();
+            if (accounts.Count == 0) return;
+            foreach (var a in accounts) a.EveryMinutes = value;
             OnPropertyChanged();
-            _ = _github.SaveAccountAsync();
+            _ = _github.SaveAccountsAsync();
             _github.ApplyTimer();
         }
     }
@@ -338,9 +383,11 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
 
     partial void OnNotifyChanged(bool value)
     {
-        if (_github.Account.Notify == value) return;
-        _github.Account.Notify = value;
-        _ = _github.SaveAccountAsync();
+        if (_filling) return;
+        var accounts = ShownAccounts().Where(a => a.Notify != value).ToList();
+        if (accounts.Count == 0) return;
+        foreach (var a in accounts) a.Notify = value;
+        _ = _github.SaveAccountsAsync();
     }
 
     [RelayCommand] private void SetEvery(string? minutes) => Every = int.TryParse(minutes, out var m) ? m : 30;
@@ -362,6 +409,9 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         await _github.LoadAsync();
+        // coming back closes a connect card left open for another account (as before 2.0.0)
+        _cardOpen = false;
+        _editing = null;
         Fill();
         Following.Fill();
         // 1.5.3: "following" or "following:owner/name" (a toast's Open), or a project you follow by its name
@@ -373,9 +423,12 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
         }
         else if (parameter is string fullName && fullName.Contains('/'))
         {
-            if (_github.Snapshot.Repos.Any(r => string.Equals(r.FullName, fullName, StringComparison.OrdinalIgnoreCase)) || _github.FindFollowed(fullName) == null)
+            var owner = _github.AccountOfRepo(fullName);
+            if (owner != null || _github.FindFollowed(fullName) == null)
             {
                 Section = "mine";
+                // 2.0.0: a repository of an account that isn't shown brings that account up (all of them stay, while all are shown)
+                if (owner != null && !_github.ShowAll && !ReferenceEquals(owner, _github.Account)) await _github.ShowAsync(owner.Login);
                 await OpenRepoAsync(fullName);
             }
             else
@@ -384,11 +437,17 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
                 await Following.OpenAsync(fullName);
             }
         }
-        else if (parameter is "connect") { Section = "mine"; IsConnected = false; }
+        else if (parameter is "connect")
+        {
+            Section = "mine";
+            if (_github.Accounts.Count > 0) AddAccount();
+            else IsConnected = false;
+        }
         if (IsFollowingView) CheckFollowingIfStale();
-        // a first look (or a stale one) checks by itself
-        if (_github.Account.IsConnected && (_github.Snapshot.FetchedAt is not { } at || DateTime.Now - at > TimeSpan.FromMinutes(10)) && !_github.IsBusy)
-            _ = _github.CheckAsync(quiet: true);
+        // a first look (or a stale one) checks by itself — each account shown
+        foreach (var a in ShownAccounts())
+            if (_github.SnapshotOf(a).FetchedAt is not { } at || DateTime.Now - at > TimeSpan.FromMinutes(10))
+                _ = _github.CheckAccountAsync(a, quiet: true);
     }
 
     public override void OnNewShortcut()
@@ -423,48 +482,100 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
         IsWorking = true;
         try
         {
-            var problem = await _github.ConnectAsync(LoginInput, TokenInput);
+            var problem = await _github.ConnectAsync(LoginInput, TokenInput, _editing);
             if (problem != null) { ConnectError = problem; return; }
             TokenInput = "";
+            _editing = null;
+            _cardOpen = false;
+            Selected = null;
             _toasts.Success($"Connected to {_github.Account.Login}");
             Fill();
         }
         finally { IsWorking = false; }
     }
 
+    /// <summary>Takes the account shown out (its token, pins, notes and what was fetched); the other accounts stay.</summary>
     [RelayCommand]
     private async Task Disconnect()
     {
-        if (!await _dialogs.ConfirmAsync("Disconnect GitHub?", "The profile, the token and what was fetched are removed from Satchel. Your pins and notes go too. The projects you follow stay.", "Disconnect", danger: true)) return;
-        await _github.DisconnectAsync();
+        var a = _github.Account;
+        if (!a.IsConnected || _github.ShowAll) return;
+        bool others = _github.Accounts.Count > 1;
+        if (!await _dialogs.ConfirmAsync(others ? $"Disconnect @{a.Login}?" : "Disconnect GitHub?",
+                others ? $"@{a.Login}'s profile, its token and what was fetched for it are removed from Satchel, with its pins and notes. Your other accounts stay, and so do the projects you follow."
+                       : "The profile, the token and what was fetched are removed from Satchel. Your pins and notes go too. The projects you follow stay.",
+                "Disconnect", danger: true)) return;
+        await _github.DisconnectAsync(a);
         Selected = null;
         LoginInput = "";
         Fill();
     }
 
-    /// <summary>Back to the connect card (to add or change the token, or watch another profile).</summary>
+    /// <summary>Back to the connect card, to change the shown account's token or watch another profile with it.</summary>
     [RelayCommand]
     private void ChangeConnection()
     {
-        LoginInput = _github.Account.Login;
+        var a = _github.Account;
+        if (!a.IsConnected || _github.ShowAll) return;
+        _editing = a;
+        SetConnectMode("edit");
+        LoginInput = a.Login;
         TokenInput = "";
+        ConnectError = a.HasToken ? "Leave the token empty to keep using the profile without one." : "";
+        _cardOpen = true;
         IsConnected = false;
-        ConnectError = _github.Account.HasToken ? "Leave the token empty to keep using the profile without one." : "";
+    }
+
+    /// <summary>The connect card for another account (2.0.0).</summary>
+    [RelayCommand]
+    private void AddAccount()
+    {
+        _editing = null;
+        SetConnectMode("add");
+        LoginInput = "";
+        TokenInput = "";
+        ConnectError = "";
+        Section = "mine";
+        _cardOpen = true;
+        IsConnected = false;
     }
 
     [RelayCommand]
     private void CancelChange()
     {
-        if (_github.Account.IsConnected) IsConnected = true;
+        _editing = null;
+        _cardOpen = false;
+        if (_github.Accounts.Count > 0) IsConnected = true;
     }
 
-    public bool CanCancelChange => _github.Account.IsConnected;
+    public bool CanCancelChange => _github.Accounts.Count > 0;
+
+    private void SetConnectMode(string mode)
+    {
+        IsFirstConnect = mode == "first";
+        ConnectTitle = mode switch { "add" => "Add a GitHub account", "edit" => $"Token or profile of @{_editing?.Login}", _ => "Connect GitHub" };
+        ConnectText = mode switch
+        {
+            "add" => "Another account — a work one, say. Each account keeps its own token, pins and notes, is checked on its own and tells you what's new. Above the list you pick one of them, or all of them together.",
+            "edit" => "Change the token, or watch another profile with this account. The same profile keeps its pins, notes and what was fetched.",
+            _ => FirstConnectText
+        };
+        ConnectButton = mode switch { "add" => "Add", "edit" => "Save", _ => "Connect" };
+    }
+
+    /// <summary>One account above the list, or all of them together ("").</summary>
+    [RelayCommand]
+    private async Task ShowAccount(string? login)
+    {
+        await _github.ShowAsync(login ?? "");
+        Fill();
+    }
 
     [RelayCommand]
     private async Task Refresh()
     {
         if (!_web.IsAvailable) { _toasts.Info(_web.Enabled ? "You're offline" : "Online features are off (Settings → Sidebar & online)"); return; }
-        var changes = await _github.CheckAsync(quiet: true);
+        var changes = _github.ShowAll ? await _github.CheckAsync(quiet: true) : await _github.CheckAccountAsync(_github.Account, quiet: true);
         if (Selected != null) await LoadDetailsAsync(Selected, force: true);
         _toasts.Info(changes.Count == 0 ? "Up to date" : changes.Count == 1 ? changes[0].Text : $"{changes.Count} new things");
     }
@@ -473,85 +584,139 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
 
     private void Fill()
     {
-        var a = _github.Account;
-        var s = _github.Snapshot;
-        if (!a.IsConnected)
+        var accounts = _github.Accounts;
+        if (accounts.Count == 0)
         {
+            _cardOpen = false;
+            _editing = null;
+            SetConnectMode("first");
             IsConnected = false;
+            _items = [];
             Repos = [];
             Events = [];
             Calendar = [];
             Tiles = [];
+            AccountChips = [];
+            AccountAvatars = [];
+            IsAllView = false;
             OnPropertyChanged(nameof(CanCancelChange));
             return;
         }
-        if (LoginInput.Length == 0) LoginInput = a.Login;
-        IsConnected = true;
+        var a = _github.Account;
+        var shown = ShownAccounts();
+        bool all = shown.Count > 1;
+        IsAllView = all;
+        // the connect card stays while it's open for another account (a check finishing meanwhile doesn't close it)
+        IsConnected = !_cardOpen;
         OnPropertyChanged(nameof(CanCancelChange));
+        OnPropertyChanged(nameof(DisconnectText));
         OnPropertyChanged(nameof(HasToken));
         OnPropertyChanged(nameof(IsChecking));
         OnPropertyChanged(nameof(Every));
-        Notify = a.Notify;
-        TokenText = a.HasToken ? (a.OwnToken ? "With your token: private repositories, Actions, traffic and the contribution calendar." : $"With a token of {a.TokenLogin}: more requests an hour, the calendar.")
+        _filling = true;
+        try { Notify = shown.All(x => x.Notify); }
+        finally { _filling = false; }
+        // 2.0.0: the accounts above the list, with two or more
+        AccountChips = accounts.Count < 2 ? [] :
+        [
+            new GitHubAccountChip("", "All accounts", null, all, true, "Every account's repositories together"),
+            .. accounts.Select(x => new GitHubAccountChip(x.Login, x.Login, _github.SnapshotOf(x).Profile?.Avatar, !all && ReferenceEquals(x, a), false,
+                (_github.SnapshotOf(x).Profile?.Name is { Length: > 0 } n ? n + " · " : "") + (x.HasToken ? "with a token" : "without a token")))
+        ];
+        AccountAvatars = all ? shown.Select(x => _github.SnapshotOf(x).Profile?.Avatar).ToList() : [];
+        TokenText = all
+            ? shown.All(x => x.OwnToken) ? "Each with its own token."
+              : string.Join(" · ", shown.Select(x => "@" + x.Login + (x.HasToken ? x.OwnToken ? " with its token" : $" with a token of {x.TokenLogin}" : " without a token")))
+            : a.HasToken ? (a.OwnToken ? "With your token: private repositories, Actions, traffic and the contribution calendar." : $"With a token of {a.TokenLogin}: more requests an hour, the calendar.")
             : "Public repositories only. A read-only token adds private ones, Actions, traffic and the contribution calendar.";
-        var p = s.Profile;
-        Name = p?.Name is { Length: > 0 } n ? n : a.Login;
-        LoginText = "@" + (p?.Login ?? a.Login);
-        Bio = p?.Bio ?? "";
-        Avatar = p?.Avatar;
-        var line = new List<string>();
-        if (p != null)
+        if (all)
         {
-            line.Add($"{p.Followers:#,0} follower{(p.Followers == 1 ? "" : "s")} · {p.Following:#,0} following");
-            if (p.Location.Length > 0) line.Add(p.Location);
-            if (p.Company.Length > 0) line.Add(p.Company);
-            if (p.CreatedAt is { } c) line.Add("on GitHub since " + c.Year);
+            Name = "All accounts";
+            LoginText = string.Join("  ", shown.Select(x => "@" + x.Login));
+            Bio = "";
+            Avatar = null;
+            ProfileLine = string.Join(" · ", shown.Select(x => _github.SnapshotOf(x).Profile is { } p
+                ? $"@{x.Login}: {p.Followers:#,0} follower{(p.Followers == 1 ? "" : "s")}" : "@" + x.Login));
         }
-        ProfileLine = string.Join(" · ", line);
-        var repos = s.Repos;
+        else
+        {
+            var p = _github.SnapshotOf(a).Profile;
+            Name = p?.Name is { Length: > 0 } n ? n : a.Login;
+            LoginText = "@" + (p?.Login ?? a.Login);
+            Bio = p?.Bio ?? "";
+            Avatar = p?.Avatar;
+            var line = new List<string>();
+            if (p != null)
+            {
+                line.Add($"{p.Followers:#,0} follower{(p.Followers == 1 ? "" : "s")} · {p.Following:#,0} following");
+                if (p.Location.Length > 0) line.Add(p.Location);
+                if (p.Company.Length > 0) line.Add(p.Company);
+                if (p.CreatedAt is { } c) line.Add("on GitHub since " + c.Year);
+            }
+            ProfileLine = string.Join(" · ", line);
+        }
+        _items = all ? _github.AllRepos() : _github.SnapshotOf(a).Repos.Select(r => (r, a)).ToList();
+        var repos = _items.Select(i => i.Repo).ToList();
         var mine = repos.Where(r => !r.Fork).ToList();
         int stars = mine.Sum(r => r.Stars), forks = mine.Sum(r => r.Forks), open = mine.Sum(r => r.OpenIssues);
-        var downloads = s.Details.Values.Sum(d => d.ReleaseDownloads);
+        var details = _items.Select(i => (i.Repo, Details: _github.SnapshotOf(i.Account).Details.GetValueOrDefault(i.Repo.FullName)))
+            .Where(x => x.Details != null).Select(x => (x.Repo, Details: x.Details!)).ToList();
+        var downloads = details.Sum(x => x.Details.ReleaseDownloads);
         var lastPush = repos.Where(r => r.PushedAt != null).MaxBy(r => r.PushedAt);
-        var failed = s.Details.Where(kv => kv.Value.Runs.FirstOrDefault()?.Failed == true).Select(kv => kv.Key.Split('/').Last()).ToList();
+        var failed = details.Where(x => x.Details.Runs.FirstOrDefault()?.Failed == true).Select(x => x.Repo.Name).ToList();
         var tiles = new List<MoneyStat>
         {
-            new("Repositories", repos.Count.ToString("#,0", CultureInfo.CurrentCulture), $"{repos.Count(r => r.Private):#,0} private · {repos.Count(r => r.Fork):#,0} forks · {repos.Count(r => r.Archived):#,0} archived"),
+            new("Repositories", repos.Count.ToString("#,0", CultureInfo.CurrentCulture), $"{repos.Count(r => r.Private):#,0} private · {Plural(repos.Count(r => r.Fork), "fork", "forks")} · {repos.Count(r => r.Archived):#,0} archived"),
             new("Stars", stars.ToString("#,0", CultureInfo.CurrentCulture), mine.Count > 0 ? $"most: {mine.MaxBy(r => r.Stars)!.Name} ({mine.Max(r => r.Stars):#,0})" : "", stars > 0 ? 1 : 0),
             new("Forks", forks.ToString("#,0", CultureInfo.CurrentCulture), "of your own repositories"),
             new("Open issues and pull requests", open.ToString("#,0", CultureInfo.CurrentCulture), repos.Count(r => r.OpenIssues > 0) is > 0 and var with ? $"in {Plural(with, "repository", "repositories")}" : "nothing open"),
             new("Last push", lastPush?.PushedAt is { } lp ? Format.Relative(lp) : "—", lastPush?.Name ?? ""),
         };
-        if (s.Details.Count > 0) tiles.Add(new MoneyStat("Release downloads", downloads.ToString("#,0", CultureInfo.CurrentCulture), $"of the {Plural(s.Details.Count, "repository", "repositories")} looked at closely"));
+        if (details.Count > 0) tiles.Add(new MoneyStat("Release downloads", downloads.ToString("#,0", CultureInfo.CurrentCulture), $"of the {Plural(details.Count, "repository", "repositories")} looked at closely"));
         if (failed.Count > 0) tiles.Add(new MoneyStat("Failing Actions", failed.Count.ToString(CultureInfo.CurrentCulture), string.Join(", ", failed), -1));
-        if (s.ContributionsTotal > 0) tiles.Add(new MoneyStat("Contributions", s.ContributionsTotal.ToString("#,0", CultureInfo.CurrentCulture), "in the last year", 1));
+        int contributions = shown.Sum(x => _github.SnapshotOf(x).ContributionsTotal);
+        if (contributions > 0) tiles.Add(new MoneyStat("Contributions", contributions.ToString("#,0", CultureInfo.CurrentCulture), all ? "in the last year, the accounts together" : "in the last year", 1));
         Tiles = tiles;
-        FillCalendar(s);
-        Events = s.Events.Take(40).Select(e => new GitHubEventRow(EventGlyph(e.Type), EventColor(e.Type), e.Repo, e.Text, Format.Relative(e.At), e.Url)).ToList();
-        var rate = s.RateLimit > 0 ? $" · {s.RateRemaining:#,0} of {s.RateLimit:#,0} requests left this hour" : "";
-        StatusText = _github.IsBusy ? "Checking GitHub…"
-            : (s.FetchedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet") + rate + (s.LastError.Length > 0 ? " · " + s.LastError : "");
-        FillRepos();
-        if (Selected != null && repos.FirstOrDefault(r => r.FullName == Selected.FullName) is { } again)
+        FillCalendar(shown);
+        // what happened lately: every account shown, newest first (an event two accounts saw counts once)
+        Events = shown.SelectMany(x => _github.SnapshotOf(x).Events)
+            .GroupBy(e => (e.Type, e.Repo, e.At, e.Text)).Select(g => g.First())
+            .OrderByDescending(e => e.At).Take(40)
+            .Select(e => new GitHubEventRow(EventGlyph(e.Type), EventColor(e.Type), e.Repo, e.Text, Format.Relative(e.At), e.Url)).ToList();
+        string Status(GitHubAccount x)
         {
-            s.Details.TryGetValue(again.FullName, out var det);
-            Selected.Fill(det);
+            var s = _github.SnapshotOf(x);
+            var r = _github.RateOf(x);
+            var rate = r.Limit > 0 && r.Remaining >= 0 ? $" · {r.Remaining:#,0} of {r.Limit:#,0} requests left this hour" : "";
+            return (s.FetchedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet") + rate + (s.LastError.Length > 0 ? " · " + s.LastError : "");
+        }
+        StatusText = _github.IsBusy ? "Checking GitHub…" : all ? string.Join("   ·   ", shown.Select(x => "@" + x.Login + ": " + Status(x))) : Status(a);
+        FillRepos();
+        if (Selected != null)
+        {
+            // still shown: its details again; an account that isn't shown any more takes it along
+            if (_items.Any(i => string.Equals(i.Repo.FullName, Selected.FullName, StringComparison.OrdinalIgnoreCase))) Selected.Fill(DetailsOf(Selected.FullName));
+            else Selected = null;
         }
     }
 
-    /// <summary>The contribution calendar (with a token), else pushes from the latest events (the last 90 days or so).</summary>
-    private void FillCalendar(GitHubSnapshot s)
+    /// <summary>The contribution calendar (with a token), else pushes from the latest events (the last 90 days or so) — of every account shown.</summary>
+    private void FillCalendar(IReadOnlyList<GitHubAccount> shown)
     {
         var counts = new Dictionary<DateTime, int>();
-        if (s.Contributions.Count > 0)
+        var snaps = shown.Select(_github.SnapshotOf).ToList();
+        if (snaps.Any(s => s.Contributions.Count > 0))
         {
-            foreach (var d in s.Contributions) counts[d.Date] = d.Count;
+            foreach (var s in snaps)
+                foreach (var d in s.Contributions) counts[d.Date] = counts.GetValueOrDefault(d.Date) + d.Count;
             CalendarTitle = "Contributions";
-            CalendarNote = $"{s.ContributionsTotal:#,0} in the last year — commits, pull requests, issues and reviews, as GitHub counts them.";
+            CalendarNote = $"{snaps.Sum(s => s.ContributionsTotal):#,0} in the last year — commits, pull requests, issues and reviews, as GitHub counts them"
+                           + (shown.Count > 1 ? " (the accounts with a token, together)." : ".");
         }
         else
         {
-            foreach (var e in s.Events.Where(e => e.Type == "PushEvent")) counts[e.At.Date] = counts.GetValueOrDefault(e.At.Date) + Math.Max(1, e.Commits);
+            foreach (var s in snaps)
+                foreach (var e in s.Events.Where(e => e.Type == "PushEvent")) counts[e.At.Date] = counts.GetValueOrDefault(e.At.Date) + Math.Max(1, e.Commits);
             CalendarTitle = "Commits pushed lately";
             CalendarNote = counts.Count == 0 ? "No pushes in the latest public activity." : "From the latest public activity (GitHub keeps about 90 days). A token shows the whole year of contributions.";
         }
@@ -584,67 +749,76 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
 
     private void FillRepos()
     {
-        var a = _github.Account;
-        var s = _github.Snapshot;
         var q = Search.Trim();
-        IEnumerable<GitHubRepo> list = s.Repos;
+        IEnumerable<(GitHubRepo Repo, GitHubAccount Account)> list = _items;
         list = Filter switch
         {
-            "pinned" => list.Where(r => IsPinned(r.FullName)),
-            "own" => list.Where(r => !r.Fork),
-            "forks" => list.Where(r => r.Fork),
-            "private" => list.Where(r => r.Private),
-            "archived" => list.Where(r => r.Archived),
+            "pinned" => list.Where(i => IsPinned(i.Account, i.Repo.FullName)),
+            "own" => list.Where(i => !i.Repo.Fork),
+            "forks" => list.Where(i => i.Repo.Fork),
+            "private" => list.Where(i => i.Repo.Private),
+            "archived" => list.Where(i => i.Repo.Archived),
             _ => list
         };
         if (q.Length > 0)
-            list = list.Where(r => r.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || r.Description.Contains(q, StringComparison.OrdinalIgnoreCase)
-                                   || r.Language.Contains(q, StringComparison.OrdinalIgnoreCase) || r.Topics.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase))
-                                   || (a.Notes.TryGetValue(r.FullName, out var note) && note.Contains(q, StringComparison.OrdinalIgnoreCase)));
+            list = list.Where(i => i.Repo.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Repo.Description.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                   || i.Repo.Language.Contains(q, StringComparison.OrdinalIgnoreCase) || i.Repo.Topics.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase))
+                                   || (i.Account.Notes.TryGetValue(i.Repo.FullName, out var note) && note.Contains(q, StringComparison.OrdinalIgnoreCase)));
         list = Sort switch
         {
-            "stars" => list.OrderByDescending(r => r.Stars).ThenByDescending(r => r.PushedAt),
-            "issues" => list.OrderByDescending(r => r.OpenIssues).ThenByDescending(r => r.PushedAt),
-            "name" => list.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase),
-            _ => list.OrderByDescending(r => r.PushedAt)
+            "stars" => list.OrderByDescending(i => i.Repo.Stars).ThenByDescending(i => i.Repo.PushedAt),
+            "issues" => list.OrderByDescending(i => i.Repo.OpenIssues).ThenByDescending(i => i.Repo.PushedAt),
+            "name" => list.OrderBy(i => i.Repo.Name, StringComparer.OrdinalIgnoreCase),
+            _ => list.OrderByDescending(i => i.Repo.PushedAt)
         };
-        var rows = list.OrderByDescending(r => IsPinned(r.FullName)).Select(r =>
+        var rows = list.OrderByDescending(i => IsPinned(i.Account, i.Repo.FullName)).Select(i =>
         {
+            var r = i.Repo;
+            var s = _github.SnapshotOf(i.Account);
             s.Details.TryGetValue(r.FullName, out var d);
             // 1.5.1: every repository's releases are read now, not only the ones with details
-            var latest = _github.ReleasesOf(r.FullName).FirstOrDefault();
+            var latest = GitHubService.ReleasesOf(s, r.FullName).FirstOrDefault();
             var run = d?.Runs.FirstOrDefault();
             return new GitHubRepoRow
             {
-                Repo = r, IsPinned = IsPinned(r.FullName), IsSelected = Selected?.FullName == r.FullName,
-                ShowOwner = !string.Equals(r.Owner, a.Login, StringComparison.OrdinalIgnoreCase),
+                Repo = r, IsPinned = IsPinned(i.Account, r.FullName), IsSelected = Selected?.FullName == r.FullName,
+                // all accounts together: every row says whose it is
+                ShowOwner = IsAllView || !string.Equals(r.Owner, i.Account.Login, StringComparison.OrdinalIgnoreCase),
                 ReleaseText = latest != null ? $"{latest.Tag} · {latest.Downloads:#,0} download{(latest.Downloads == 1 ? "" : "s")}" : "",
                 RunState = run == null ? 0 : run.Running ? 2 : run.Failed ? -1 : run.Conclusion == "success" ? 1 : 0
             };
         }).ToList();
         Repos = rows;
-        RepoCountText = rows.Count == s.Repos.Count ? Plural(rows.Count, "repository", "repositories") : $"{rows.Count:#,0} of {s.Repos.Count:#,0}";
+        RepoCountText = rows.Count == _items.Count ? Plural(rows.Count, "repository", "repositories") : $"{rows.Count:#,0} of {_items.Count:#,0}";
     }
 
-    public bool IsPinned(string fullName) => _github.Account.Pinned.Contains(fullName, StringComparer.OrdinalIgnoreCase);
+    private static bool IsPinned(GitHubAccount a, string fullName) => a.Pinned.Contains(fullName, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Pinned by the account the repository is read with.</summary>
+    public bool IsPinned(string fullName) => _github.AccountOfRepo(fullName) is { } a && IsPinned(a, fullName);
+
+    private GitHubRepoDetails? DetailsOf(string fullName) => _github.AccountOfRepo(fullName) is { } a ? _github.SnapshotOf(a).Details.GetValueOrDefault(fullName) : null;
 
     public async Task TogglePinAsync(string fullName)
     {
-        var a = _github.Account;
-        if (IsPinned(fullName)) a.Pinned.RemoveAll(x => string.Equals(x, fullName, StringComparison.OrdinalIgnoreCase));
+        if (_github.AccountOfRepo(fullName) is not { } a) return;
+        if (IsPinned(a, fullName)) a.Pinned.RemoveAll(x => string.Equals(x, fullName, StringComparison.OrdinalIgnoreCase));
         else a.Pinned.Add(fullName);
-        await _github.SaveAccountAsync();
+        await _github.SaveAccountsAsync();
         FillRepos();
-        Selected?.Fill(_github.Snapshot.Details.GetValueOrDefault(Selected.FullName));
-        if (IsPinned(fullName) && !_github.Snapshot.Details.ContainsKey(fullName) && _github.Snapshot.Repos.FirstOrDefault(r => r.FullName == fullName) is { } repo)
+        if (Selected != null) Selected.Fill(DetailsOf(Selected.FullName));
+        var s = _github.SnapshotOf(a);
+        if (IsPinned(a, fullName) && !s.Details.ContainsKey(fullName) && s.Repos.FirstOrDefault(r => string.Equals(r.FullName, fullName, StringComparison.OrdinalIgnoreCase)) is { } repo)
             await _github.FetchDetailsAsync(repo);
     }
 
+    /// <summary>A note of your own about a repository, kept with the account it's read with.</summary>
     public async Task SaveNoteAsync(string fullName, string note)
     {
-        if (note.Trim().Length == 0) _github.Account.Notes.Remove(fullName);
-        else _github.Account.Notes[fullName] = note;
-        await _github.SaveAccountAsync();
+        if (_github.AccountOfRepo(fullName) is not { } a) return;
+        if (note.Trim().Length == 0) a.Notes.Remove(fullName);
+        else a.Notes[fullName] = note;
+        await _github.SaveAccountsAsync();
     }
 
     [RelayCommand]
@@ -661,10 +835,12 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
 
     public async Task OpenRepoAsync(string fullName)
     {
-        var repo = _github.Snapshot.Repos.FirstOrDefault(r => string.Equals(r.FullName, fullName, StringComparison.OrdinalIgnoreCase));
+        if (_github.AccountOfRepo(fullName) is not { } owner) return;
+        var s = _github.SnapshotOf(owner);
+        var repo = s.Repos.FirstOrDefault(r => string.Equals(r.FullName, fullName, StringComparison.OrdinalIgnoreCase));
         if (repo == null) return;
-        _github.Snapshot.Details.TryGetValue(repo.FullName, out var d);
-        Selected = new GitHubRepoDetail(this, repo, d, _github.Account.Notes.GetValueOrDefault(repo.FullName) ?? "");
+        s.Details.TryGetValue(repo.FullName, out var d);
+        Selected = new GitHubRepoDetail(this, repo, d, owner.Notes.GetValueOrDefault(repo.FullName) ?? "");
         if (d == null || DateTime.Now - d.FetchedAt > TimeSpan.FromMinutes(15)) await LoadDetailsAsync(Selected, force: false);
     }
 
@@ -677,7 +853,7 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
             var d = await _github.FetchDetailsAsync(detail.Repo);
             if (d == null)
             {
-                if (force) _toasts.Warning("GitHub said no for now (the hourly limit may be used up" + (_github.Account.HasToken ? ")" : " — a token raises it)"));
+                if (force) _toasts.Warning("GitHub said no for now (the hourly limit may be used up" + (_github.AccountOfRepo(detail.FullName)?.HasToken == true ? ")" : " — a token raises it)"));
                 return;
             }
             if (ReferenceEquals(Selected, detail)) detail.Fill(d);

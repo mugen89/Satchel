@@ -748,6 +748,7 @@ public sealed partial class GitHubWidget : WidgetViewModel
     [ObservableProperty] private bool _isConnected;
     [ObservableProperty] private byte[]? _avatar;
     [ObservableProperty] private string _login = "";
+    [ObservableProperty] private string _profileTip = "Your profile on GitHub";
     [ObservableProperty] private string _caption = "";
     [ObservableProperty] private string _warningText = "";
     [ObservableProperty] private bool _isChecking;
@@ -768,7 +769,7 @@ public sealed partial class GitHubWidget : WidgetViewModel
         Repos.Clear();
         Releases.Clear();
         var github = data.Get<GitHubService>(Key);
-        IsConnected = github?.Account.IsConnected == true;
+        IsConnected = github?.Accounts.Count > 0;
         if (github == null || !IsConnected)
         {
             WarningText = Caption = "";
@@ -776,25 +777,34 @@ public sealed partial class GitHubWidget : WidgetViewModel
             IsEmpty = true;
             return;
         }
-        var s = github.Snapshot;
+        // 2.0.0: every account's repositories together (one that two accounts see counts once)
+        var accounts = github.Accounts;
         var a = github.Account;
-        Login = a.Login;
-        Avatar = s.Profile?.Avatar;
-        var own = s.Repos.Where(r => !r.Fork).ToList();
-        var shown = own.Count > 0 ? own : s.Repos;
-        int stars = s.Repos.Sum(r => r.Stars);
-        Caption = string.Join(" · ", shown.Count == 1 ? "1 repository" : $"{shown.Count:#,0} repositories", stars == 1 ? "1 star" : $"{stars:#,0} stars",
-            s.FetchedAt is { } at ? "checked " + Format.Relative(at) : "not checked yet");
-        bool Pinned(string name) => a.Pinned.Contains(name, StringComparer.OrdinalIgnoreCase);
-        foreach (var r in shown.OrderByDescending(r => Pinned(r.FullName)).ThenByDescending(r => r.PushedAt ?? DateTime.MinValue).Take(Capacity))
-            Repos.Add(new GitHubRepoLine(r, github.ReleasesOf(r.FullName).FirstOrDefault(), Pinned(r.FullName)));
-        foreach (var line in shown.SelectMany(r => github.ReleasesOf(r.FullName).Take(4).Select(rel => new GitHubReleaseLine(r.Name, r.HtmlUrl, rel)))
+        var items = github.AllRepos();
+        Login = accounts.Count == 1 ? a.Login : string.Join(" · ", accounts.Select(x => x.Login));
+        ProfileTip = accounts.Count == 1 ? "Your profile on GitHub" : "Your accounts, in the GitHub tab";
+        Avatar = github.SnapshotOf(a).Profile?.Avatar;
+        var own = items.Where(i => !i.Repo.Fork).ToList();
+        var shown = own.Count > 0 ? own : items;
+        int stars = items.Sum(i => i.Repo.Stars);
+        var checkedAt = accounts.Select(x => github.SnapshotOf(x).FetchedAt).OfType<DateTime>().ToList();
+        Caption = string.Join(" · ", new[]
+        {
+            accounts.Count > 1 ? $"{accounts.Count} accounts" : "", shown.Count == 1 ? "1 repository" : $"{shown.Count:#,0} repositories", stars == 1 ? "1 star" : $"{stars:#,0} stars",
+            checkedAt.Count > 0 ? "checked " + Format.Relative(checkedAt.Min()) : "not checked yet"
+        }.Where(x => x.Length > 0));
+        static bool Pinned((GitHubRepo Repo, GitHubAccount Account) i) => i.Account.Pinned.Contains(i.Repo.FullName, StringComparer.OrdinalIgnoreCase);
+        List<GitHubRelease> ReleasesOf((GitHubRepo Repo, GitHubAccount Account) i) => GitHubService.ReleasesOf(github.SnapshotOf(i.Account), i.Repo.FullName);
+        foreach (var i in shown.OrderByDescending(Pinned).ThenByDescending(i => i.Repo.PushedAt ?? DateTime.MinValue).Take(Capacity))
+            Repos.Add(new GitHubRepoLine(i.Repo, ReleasesOf(i).FirstOrDefault(), Pinned(i)));
+        foreach (var line in shown.SelectMany(i => ReleasesOf(i).Take(4).Select(rel => new GitHubReleaseLine(i.Repo.Name, i.Repo.HtmlUrl, rel)))
                      .OrderByDescending(l => l.Release.PublishedAt ?? DateTime.MinValue).Take(ReleaseCapacity))
             Releases.Add(line);
         OnPropertyChanged(nameof(HasReleases));
         // A repository whose latest Actions run failed.
-        int failed = s.Details.Values.Count(d => d.Runs.OrderByDescending(r => r.At).FirstOrDefault() is { Failed: true });
-        WarningText = s.LastError.Length > 0 ? s.LastError
+        int failed = items.Count(i => github.SnapshotOf(i.Account).Details.TryGetValue(i.Repo.FullName, out var d) && d.Runs.OrderByDescending(r => r.At).FirstOrDefault() is { Failed: true });
+        var errors = accounts.Where(x => github.SnapshotOf(x).LastError.Length > 0).ToList();
+        WarningText = errors.Count > 0 ? string.Join(" · ", errors.Select(x => (accounts.Count > 1 ? "@" + x.Login + ": " : "") + github.SnapshotOf(x).LastError))
             : failed switch { 0 => "", 1 => "1 repository's last Actions run failed", _ => $"{failed} repositories' last Actions runs failed" };
         IsEmpty = false;
     }
@@ -836,6 +846,12 @@ public sealed partial class GitHubWidget : WidgetViewModel
     private void OpenProfile()
     {
         if (_github == null) return;
+        // 2.0.0: several accounts — the GitHub tab, with all of them
+        if (_github.Accounts.Count > 1)
+        {
+            Owner.Navigator.NavigateTo("GitHub");
+            return;
+        }
         var url = _github.Snapshot.Profile?.HtmlUrl is { Length: > 0 } u ? u : "https://github.com/" + Uri.EscapeDataString(_github.Account.Login);
         UiCommands.OpenUrl.Execute(url);
     }

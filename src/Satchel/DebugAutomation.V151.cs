@@ -289,8 +289,8 @@ internal static partial class DebugAutomation
         // newer than the details: v1.1 came out since
         snap.ReleaseLists["harbour-dev/alpha"] = new GitHubReleaseList { At = DateTime.Now.AddMinutes(-4), Pushed = snap.Repos[0].PushedAt, Items = [Release151("v1.1", 1, 7), Release151("v1.0", 10, 3)] };
         snap.ReleaseLists["harbour-dev/beta"] = new GitHubReleaseList { At = DateTime.Now.AddMinutes(-4), Pushed = snap.Repos[1].PushedAt, Items = [Release151("v0.3-beta", 5, 0, pre: true)] };
-        typeof(GitHubService).GetProperty(nameof(GitHubService.Account))!.SetValue(github, account);
-        typeof(GitHubService).GetProperty(nameof(GitHubService.Snapshot))!.SetValue(github, snap);
+        // 2.0.0: the accounts are a list now
+        github.SetAccountsForTest([(account, snap)], account.Login);
     }
 
     // ===== the widgets =====
@@ -327,9 +327,20 @@ internal static partial class DebugAutomation
             $"by kind: {string.Join(", ", subs.Slices.Select(s => $"{s.Label} {s.ValueText}"))} · {subs.SoonText}");
         Check(log, subs.Items.First(r => r.Name == "PixelSuite").AutoPay && subs.Items[2].PriceText.Contains("/ mo", StringComparison.Ordinal), "auto-pay and the price per cycle");
 
-        var net = W<NetWorthWidget>();
-        // The made-up Spin & Go games are in Money too (their results go to the default account, locked).
+        // The made-up Spin & Go games are in Money too (their results go to the default account, locked). They're posted there a
+        // moment after they're played: on a slow disk that moment can come after the dashboard was read, so wait for both
+        // sessions (one before the 3rd of the month) and read the dashboard again.
+        int sessions = DateTime.Today.Day > 2 ? 2 : 1;
         var books = await Svc<Ledger>().LoadAsync();
+        for (int wait = 0; wait < 40 && books.Entries.Count(e => e.Kind == EntryKind.Gamble) < sessions; wait++)
+        {
+            await Task.Delay(250);
+            await Svc<DataStore>().WaitIdleAsync();
+            books = await Svc<Ledger>().LoadAsync();
+        }
+        await dash.RefreshAsync();
+        await Task.Delay(300);
+        var net = W<NetWorthWidget>();
         var fromGames = books.Entries.Where(e => e.Kind == EntryKind.Gamble).Sum(e => e.Signed);
         var worth = books.NetWorth(books.Balances());
         Check(log, !net.IsEmpty && worth == 6080 + fromGames && net.NetWorthText == books.Exact(worth) && net.Items.Count == 3 && net.ChangeDown && net.Trend.Count == 7

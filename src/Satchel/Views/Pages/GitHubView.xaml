@@ -367,9 +367,8 @@
                                        Foreground="{DynamicResource AccentTextBrush}" />
                         </Border>
                         <StackPanel>
-                            <TextBlock Text="Connect GitHub" Style="{StaticResource Title}" FontSize="21" />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                       Text="Watch your repositories from here: stars, forks, issues and pull requests, releases and their downloads, Actions runs, the latest commits and what happened lately — with a note when something new comes in." />
+                            <TextBlock Text="{Binding ConnectTitle}" Style="{StaticResource Title}" FontSize="21" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding ConnectText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
                         </StackPanel>
                     </DockPanel>
                     <TextBlock Text="Your GitHub username" Style="{StaticResource FieldLabel}" />
@@ -384,11 +383,11 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
                         <c:Spinner Width="18" Height="18" Margin="0,0,12,0" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}" />
                         <Button Content="Cancel" Command="{Binding CancelChangeCommand}" MinWidth="88" Margin="0,0,10,0" Visibility="{Binding CanCancelChange, Converter={StaticResource BoolToVis}}" />
-                        <Button Style="{StaticResource AccentButton}" Content="Connect" Command="{Binding ConnectCommand}" MinWidth="110" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" />
+                        <Button Style="{StaticResource AccentButton}" Content="{Binding ConnectButton}" Command="{Binding ConnectCommand}" MinWidth="110" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
-            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="640" TextAlignment="Center"
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="640" TextAlignment="Center" Visibility="{Binding IsFirstConnect, Converter={StaticResource BoolToVis}}"
                        Text="Only want to keep an eye on other people's projects? Following works without connecting." />
             </StackPanel>
         </ScrollViewer>
@@ -397,15 +396,76 @@
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowMine, Converter={StaticResource BoolToVis}}">
             <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SectionSwitch}" Focusable="False" IsTabStop="False" HorizontalAlignment="Left" />
+                <!-- 2.0.0: the accounts — one of them, or all of them together -->
+                <WrapPanel Margin="0,-4,0,8" Visibility="{Binding ShowAccountChips, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding AccountChips}" Focusable="False" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:GitHubAccountChip}">
+                                <RadioButton Style="{StaticResource ChipRadio}" IsChecked="{Binding IsOn, Mode=OneWay}" Margin="0,0,6,6" Padding="5,0,12,0" ToolTip="{Binding Tip}"
+                                             Command="{Binding DataContext.ShowAccountCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Login}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid Width="20" Height="20" Margin="0,0,7,0">
+                                            <Ellipse Fill="{DynamicResource AccentSubtleBrush}" />
+                                            <Ellipse x:Name="pic">
+                                                <Ellipse.Fill>
+                                                    <ImageBrush ImageSource="{Binding Avatar, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                            <TextBlock x:Name="all" Text="{x:Static core:Glyphs.People}" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" Visibility="Collapsed" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsAll}" Value="True">
+                                        <Setter TargetName="pic" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="all" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Add}" Command="{Binding AddAccountCommand}" Margin="0,0,0,6" VerticalAlignment="Top"
+                            ToolTip="Add another GitHub account" />
+                </WrapPanel>
                 <c:HeaderBar Margin="0,4,0,12" MinTitleWidth="300">
                     <DockPanel>
-                        <Grid DockPanel.Dock="Left" Width="58" Height="58" Margin="0,0,14,0" VerticalAlignment="Top">
-                            <Ellipse Fill="{DynamicResource AccentSubtleBrush}" />
-                            <Ellipse>
-                                <Ellipse.Fill>
-                                    <ImageBrush ImageSource="{Binding Avatar, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
-                                </Ellipse.Fill>
-                            </Ellipse>
+                        <Grid DockPanel.Dock="Left" Margin="0,0,14,0" VerticalAlignment="Top">
+                            <Grid Width="58" Height="58" Visibility="{Binding IsOneView, Converter={StaticResource BoolToVis}}">
+                                <Ellipse Fill="{DynamicResource AccentSubtleBrush}" />
+                                <Ellipse>
+                                    <Ellipse.Fill>
+                                        <ImageBrush ImageSource="{Binding Avatar, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                            </Grid>
+                            <!-- 2.0.0: all accounts together -->
+                            <ItemsControl ItemsSource="{Binding AccountAvatars}" Focusable="False" Margin="0,0,16,0" VerticalAlignment="Center"
+                                          Visibility="{Binding IsAllView, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Width="46" Height="46" Margin="0,0,-16,0">
+                                            <Ellipse Fill="{DynamicResource AccentSubtleBrush}" Stroke="{DynamicResource BgBrush}" StrokeThickness="3" />
+                                            <Ellipse Margin="3">
+                                                <Ellipse.Fill>
+                                                    <ImageBrush ImageSource="{Binding Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </Grid>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding LoginText, Mode=OneWay}" FontSize="15" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
@@ -416,8 +476,9 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <c:Spinner Width="18" Height="18" Margin="0,0,10,0" Visibility="{Binding IsChecking, Converter={StaticResource BoolToVis}}" />
                         <Button Style="{StaticResource AccentButton}" Content="Refresh" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding RefreshCommand}" Margin="0,0,8,0" ToolTip="Check GitHub now (Ctrl+N)" />
-                        <Button Content="Profile" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenProfileCommand}" Margin="0,0,8,0" ToolTip="Open your profile on GitHub" />
-                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Tag="{Binding}" ToolTip="Notes, checks, the token">
+                        <Button Content="Profile" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenProfileCommand}" Margin="0,0,8,0" ToolTip="Open the profile on GitHub"
+                                Visibility="{Binding IsOneView, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Tag="{Binding}" ToolTip="Notes, checks, accounts">
                             <Button.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="Tell me when something new happens" IsCheckable="True" IsChecked="{Binding PlacementTarget.Tag.Notify, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -426,8 +487,12 @@
                                     <MenuItem Header="Check every hour" Command="{Binding PlacementTarget.Tag.SetEveryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="60" />
                                     <MenuItem Header="Check only when I refresh" Command="{Binding PlacementTarget.Tag.SetEveryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="0" />
                                     <Separator />
-                                    <MenuItem Header="Token or profile…" Icon="{x:Static core:Glyphs.Key}" Command="{Binding PlacementTarget.Tag.ChangeConnectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                    <MenuItem Header="Disconnect" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding PlacementTarget.Tag.DisconnectCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <MenuItem Header="Add another GitHub account…" Icon="{x:Static core:Glyphs.Add}" Command="{Binding PlacementTarget.Tag.AddAccountCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    <MenuItem Header="Token or profile…" Icon="{x:Static core:Glyphs.Key}" Command="{Binding PlacementTarget.Tag.ChangeConnectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              Visibility="{Binding PlacementTarget.Tag.IsOneView, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}}" />
+                                    <MenuItem Header="{Binding PlacementTarget.Tag.DisconnectText, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                              Command="{Binding PlacementTarget.Tag.DisconnectCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              Visibility="{Binding PlacementTarget.Tag.IsOneView, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}}" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
@@ -565,7 +630,7 @@
                         <Border Style="{StaticResource Card}" Padding="18,14" Visibility="{Binding HasSelected, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                             <StackPanel>
                                 <TextBlock Text="Lately" Style="{StaticResource Subtitle}" FontSize="15" />
-                                <TextBlock Text="What happened on your profile — click one to open it. Click a repository for everything about it." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,10" />
+                                <TextBlock Text="{Binding LatelyNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,10" />
                                 <TextBlock Text="Nothing lately." Style="{StaticResource Muted}" Visibility="{Binding HasEvents, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                                 <ItemsControl ItemsSource="{Binding Events}" ItemTemplate="{StaticResource EventRow}" Focusable="False" />
                             </StackPanel>
