@@ -27,11 +27,19 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     private readonly DashboardProfileService _dashboards;
     private readonly KeyBindingService _keys;
     private readonly SidePaneService _panes;
+    private readonly TabWindowService _tabWindows;
+    private bool _disposed;
 
     public ShellViewModel(IServiceProvider services, SessionService session, SettingsService settings, VideoFeedService videos, PrivacyService privacy,
-        MusicService music, TimerService timers, PodcastService podcast, DashboardProfileService dashboards, KeyBindingService keys, SidePaneService panes, MusicWindowService musicWindow)
+        MusicService music, TimerService timers, PodcastService podcast, DashboardProfileService dashboards, KeyBindingService keys, SidePaneService panes, MusicWindowService musicWindow,
+        TabWindowService tabWindows)
     {
         MusicWindow = musicWindow;
+        // 2.0.0: tabs in their own windows
+        _tabWindows = tabWindows;
+        _tabWindows.ClosedByYou += OnTabWindowClosed;
+        DataChanges.Changed += OnDataChanged;
+        Behaviors.DnD.DroppedOutside = OnDroppedOutside;
         _services = services;
         _session = session;
         _settings = settings;
@@ -152,8 +160,10 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     /// <summary>Narrower still (1.5.15): the music player's Previous and Own window step aside (they're in its panel) — the volume stays.</summary>
     [ObservableProperty] private bool _isTopBarTight;
 
-    /// <summary>A video is full screen: the sidebar and the top bar step aside.</summary>
-    public bool IsImmersive => Immersive.IsOn;
+    /// <summary>A video is full screen: the sidebar and the top bar step aside (not for a video in a tab's own window).</summary>
+    public bool IsImmersive => Immersive.IsOn && _immersiveHere;
+
+    private bool _immersiveHere;
 
     private bool _narrow;
     private bool? _narrowOverride;
@@ -193,7 +203,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         OnPropertyChanged(nameof(IsSidebarCollapsed));
     }
 
-    private void OnImmersiveChanged() => OnPropertyChanged(nameof(IsImmersive));
+    private void OnImmersiveChanged()
+    {
+        if (Immersive.IsOn) _immersiveHere = WindowPlaces.Current == null;
+        OnPropertyChanged(nameof(IsImmersive));
+    }
 
     // ----- the open tab's own side panel (1.5.9) -----
 
@@ -339,7 +353,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     }
 
     /// <summary>Runs your own key binding for these keys (a tab, showing / hiding private items, folding the side panel). False when the keys aren't bound.</summary>
-    public bool TryRunKeyBinding(KeyChord chord)
+    /// <param name="paneOf">Pressed in a tab's own window (2.0.0): its side panel is the one that folds.</param>
+    public bool TryRunKeyBinding(KeyChord chord, string? paneOf = null)
     {
         if (_keys.ActionFor(chord) is not { } action) return false;
         if (action == KeyBindingService.PrivacyAction)
@@ -349,7 +364,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         }
         if (action == KeyBindingService.SidePaneAction)
         {
-            ToggleSidePane();
+            if (paneOf == null) ToggleSidePane();
+            else if (_panes.HasPane(paneOf)) _panes.Toggle(paneOf);
             return true;
         }
         if (KeyBindingService.PageOf(action) is not { } page || (page != SettingsItem.Key && FindNav(page) == null)) return false;
@@ -602,7 +618,16 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     {
         var start = _settings.Current.StartPage;
         if (!NavItems.Any(n => n.Key == start) && start != "Settings") start = "Dashboard";
-        await NavigateAsync(start, null);
+        // 2.0.0: the tabs that were in their own windows when Satchel was locked or closed are there again
+        var again = _tabWindows.RememberedOpen.Where(k => FindNav(k) is { CanPopOut: true } && CanOpen(k)).ToList();
+        if (again.Contains(start)) start = MainFallback(start, again);
+        var main = NavigateAsync(start, null);
+        foreach (var key in again)
+        {
+            try { await PopOutAsync(key, activate: false); }
+            catch (Exception ex) { App.Log($"Opening {key} in its own window", ex); }
+        }
+        await main;
     }
 
     [RelayCommand]
@@ -619,6 +644,21 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
 
     private async Task NavigateCoreAsync(string key, object? parameter, bool history)
     {
+        // 2.0.0: a tab in its own window comes forward there (and opens what was asked for); the main window stays as it is
+        if (_tabWindows.WindowOf(key) is { } window && CanOpen(key))
+        {
+            window.BringForward();
+            ResyncSidebar();
+            if (parameter != null && _pages.TryGetValue(key, out var outPage))
+            {
+                // as if you'd gone to it: it leaves what it was showing, then opens what was asked for
+                try { await outPage.OnNavigatedFromAsync(); } catch (Exception ex) { App.Log($"Leaving {key}", ex); }
+                await LoadAsync(outPage, parameter, key);
+            }
+            return;
+        }
+        // something opened from a tab's own window opens in the main window, which comes forward
+        if (WindowPlaces.Current != null && history && !_disposed) TabWindowService.ShowMain();
         if (_navigating)
         {
             // Another switch is in progress: remember the latest request instead of dropping it.
@@ -627,6 +667,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         }
         _navigating = true;
         PageViewModel? shown = null;
+        HashSet<string>? missed = null;
         try
         {
             var item = key == SettingsItem.Key ? SettingsItem : AllNavItems.FirstOrDefault(n => n.Key == key);
@@ -636,7 +677,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
 
             if (CurrentPage != null && !ReferenceEquals(SelectedItem, item))
             {
-                await CurrentPage.OnNavigatedFromAsync();
+                // (a page moving into its own window leaves once it's off screen here: PopOutAsync)
+                if (!ReferenceEquals(CurrentPage, _moving)) await CurrentPage.OnNavigatedFromAsync();
                 if (history && SelectedItem != null)
                 {
                     _back.Add(SelectedItem.Key);
@@ -650,9 +692,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             SelectedItem = item;
             ApplyFolding();
 
+            // 2.0.0: kept since you were last here, and something it shows changed in another window meanwhile
+            if (_pages.TryGetValue(key, out var kept) && !ReferenceEquals(kept, CurrentPage)) missed = await CatchUpAsync(key, kept);
             if (!_pages.TryGetValue(key, out var page))
             {
-                page = (PageViewModel)ActivatorUtilities.CreateInstance(_services, item.PageType, this);
+                page = CreatePage(item);
                 _pages[key] = page;
             }
             if (!ReferenceEquals(CurrentPage, page)) CurrentPage = page;
@@ -667,21 +711,23 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (_queued is { } next)
         {
             _queued = null;
+            // (gone past before it was shown: it catches up next time)
+            if (missed != null && shown != null) _behind[shown] = missed;
             await NavigateCoreAsync(next.Key, next.Parameter, next.History);
             return;
         }
         // Loading happens outside the lock, so a slow page never blocks the next click.
         // (NavigateTo doesn't wait for this, so a failure is written to the log here instead of vanishing.)
-        if (shown != null)
-        {
-            try { await shown.OnNavigatedToAsync(parameter); }
-            catch (Exception ex) { App.Log($"Opening {key}", ex); }
-        }
+        if (shown == null) return;
+        await LoadAsync(shown, parameter, key);
+        if (missed != null && !_disposed) await RefreshInStepAsync(shown, key, missed);
     }
 
     [RelayCommand]
     public async Task GoBack()
     {
+        // (a tab in its own window isn't somewhere to go back to)
+        while (_back.Count > 0 && _tabWindows.IsOut(_back[^1])) _back.RemoveAt(_back.Count - 1);
         if (_back.Count == 0 || SelectedItem == null) return;
         var target = _back[^1];
         _back.RemoveAt(_back.Count - 1);
@@ -692,6 +738,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     [RelayCommand]
     public async Task GoForward()
     {
+        while (_forward.Count > 0 && _tabWindows.IsOut(_forward[^1])) _forward.RemoveAt(_forward.Count - 1);
         if (_forward.Count == 0 || SelectedItem == null) return;
         var target = _forward[^1];
         _forward.RemoveAt(_forward.Count - 1);
@@ -705,7 +752,13 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (NavItems.Count == 0) return;
         int i = SelectedItem == null ? -1 : NavItems.IndexOf(SelectedItem);
         if (i < 0) i = delta > 0 ? -1 : 0;
-        NavigateTo(NavItems[(i + delta + NavItems.Count) % NavItems.Count].Key);
+        // (tabs in their own windows are skipped: this goes round the main window's)
+        for (int n = 0; n < NavItems.Count; n++)
+        {
+            i = (i + delta + NavItems.Count) % NavItems.Count;
+            if (!_tabWindows.IsOut(NavItems[i].Key)) break;
+        }
+        NavigateTo(NavItems[i].Key);
     }
 
     public T? GetPage<T>(string key) where T : PageViewModel => _pages.TryGetValue(key, out var p) ? p as T : null;
@@ -713,12 +766,15 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     /// <inheritdoc />
     public async Task ForgetPageAsync(string pageKey)
     {
+        // a tab in its own window is on screen: it keeps in step by itself (OnDataChanged)
+        if (_tabWindows.IsOut(pageKey)) return;
         if (!_pages.TryGetValue(pageKey, out var page) || ReferenceEquals(page, CurrentPage) || page.KeepOnRefresh) return;
         try { await page.FlushAsync(); } catch (Exception ex) { App.Log($"Saving {pageKey} before it reloads", ex); }
         // It may have been opened again meanwhile.
         if (ReferenceEquals(page, CurrentPage) || !_pages.TryGetValue(pageKey, out var still) || !ReferenceEquals(still, page)) return;
         (page as IDisposable)?.Dispose();
         _pages.Remove(pageKey);
+        _behind.Remove(page);
     }
 
     public NavItem? FindNav(string key) => AllNavItems.FirstOrDefault(n => n.Key == key);
@@ -803,7 +859,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (!CanOpen(key))
         {
             var start = _settings.Current.StartPage;
-            key = start != key && CanOpen(start) && (NavItems.Any(n => n.Key == start) || start == SettingsItem.Key) ? start : "Dashboard";
+            key = start != key && CanOpen(start) && !_tabWindows.IsOut(start) && (NavItems.Any(n => n.Key == start) || start == SettingsItem.Key) ? start
+                : !_tabWindows.IsOut("Dashboard") ? "Dashboard" : MainFallback(key);
         }
         else if (CurrentPage is { } current)
         {
@@ -812,13 +869,37 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         // Back / forward never lead into a hidden tab.
         _back.RemoveAll(k => !CanOpen(k));
         _forward.RemoveAll(k => !CanOpen(k));
+        var outside = new List<(string Key, object? Parameter)>();
         foreach (var (k, page) in _pages.ToList())
         {
-            if (!all && k != SelectedItem.Key) continue;
+            // tabs in their own windows always: what changed may be on them too
+            bool isOut = _tabWindows.IsOut(k);
+            if (!all && k != SelectedItem.Key && !isOut) continue;
             if (refresh && page.KeepOnRefresh) continue;
+            object? again = null;
+            if (isOut)
+            {
+                try { again = page.ReloadParameter; } catch { /* reload without it */ }
+            }
             try { await page.FlushAsync(); } catch { /* reload anyway */ }
             (page as IDisposable)?.Dispose();
             _pages.Remove(k);
+            if (isOut) outside.Add((k, again));
+        }
+        foreach (var (k, again) in outside)
+        {
+            if (_tabWindows.WindowOf(k) is not { } window) continue;
+            if (!CanOpen(k) || FindNav(k) is not { } item)
+            {
+                // a private tab, hidden now: nothing of it stays on screen
+                _tabWindows.Close(k, remember: false);
+                if (FindNav(k) is { } gone) gone.IsOut = false;
+                continue;
+            }
+            var fresh = CreatePage(item);
+            _pages[k] = fresh;
+            window.SetPage(fresh);
+            _ = LoadAsync(fresh, again, k);
         }
         if (key != SelectedItem.Key)
         {
@@ -853,6 +934,22 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             again.Remove(item.Key);
             _settings.Current.HiddenTabs = string.Join(",", again);
         }, durationMs: 5000);
+    }
+
+    /// <summary>The tab menu's "Open in its own window" / "Back into the main window".</summary>
+    [RelayCommand]
+    private async Task ToggleTabWindow(NavItem? item)
+    {
+        if (item == null || !item.CanPopOut) return;
+        if (item.IsOut) await DockBackAsync(item.Key);
+        else await PopOutAsync(item.Key);
+    }
+
+    /// <summary>The top bar's button: the open tab in its own window.</summary>
+    [RelayCommand]
+    private async Task PopOutCurrent()
+    {
+        if (SelectedItem is { CanPopOut: true } item) await PopOutAsync(item.Key);
     }
 
     [RelayCommand]
@@ -975,6 +1072,15 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
 
     public void Dispose()
     {
+        _disposed = true;
+        // tabs in their own windows close while Satchel is locked, and open again when it's unlocked
+        _tabWindows.ClosedByYou -= OnTabWindowClosed;
+        _tabWindows.CloseAll(remember: true);
+        foreach (var item in AllNavItems) item.IsOut = false;
+        DataChanges.Changed -= OnDataChanged;
+        if (Behaviors.DnD.DroppedOutside == OnDroppedOutside) Behaviors.DnD.DroppedOutside = null;
+        _stale.Clear();
+        _behind.Clear();
         _session.Locking -= FlushAllAsync;
         _settings.Changed -= OnSettingChanged;
         _videos.UnseenChanged -= OnUnseenVideos;

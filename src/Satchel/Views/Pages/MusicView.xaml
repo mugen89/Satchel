@@ -604,7 +604,7 @@
         </c:SidePane>
 
         <!-- ===== Main ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <!-- now playing -->
             <Grid DockPanel.Dock="Top" Margin="0,4,0,14" Visibility="{Binding Player.HasTrack, Converter={StaticResource BoolToVis}}">
                 <!-- the whole card -->

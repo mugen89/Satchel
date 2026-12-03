@@ -13,7 +13,7 @@
         </Grid.ColumnDefinitions>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <c:HeaderBar Margin="0,4,0,4" MinTitleWidth="200">
                     <TextBlock Text="Loans" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" />
                     <Button Style="{StaticResource AccentButton}" Content="New loan" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCommand}" ToolTip="Ctrl+N" VerticalAlignment="Center" />
@@ -80,7 +80,7 @@
         </ScrollViewer>
 
         <!-- ===== the selected loan: payments and schedule ===== -->
-        <Border Grid.Column="1" Width="{Binding DetailPanelWidth, Source={x:Static core:LayoutState.Current}}" Style="{StaticResource DetailPanel}"
+        <Border Grid.Column="1" Width="{Binding (core:LayoutState.Of).DetailPanelWidth, RelativeSource={RelativeSource Self}}" Style="{StaticResource DetailPanel}"
                 Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="20,14,14,0">

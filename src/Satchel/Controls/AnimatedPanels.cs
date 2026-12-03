@@ -337,10 +337,34 @@ public sealed class PageHost : Grid
     private readonly ContentPresenter _presenter = new();
     private readonly Dictionary<object, FrameworkElement> _kept = [];
 
+    /// <summary>
+    /// Which host shows (or keeps) each page (2.0.0: a tab moves into its own window and back). Weak, so a page that's let go
+    /// — on locking, say — isn't held here.
+    /// </summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, PageHost> Owners = new();
+
     public PageHost() => Children.Add(_presenter);
+
+    /// <summary>Lets every page go (the window is closing).</summary>
+    public void Clear()
+    {
+        foreach (var page in _kept.Keys.ToList()) Release(page);
+        if (_presenter.Content is { } shown) Release(shown);
+        Page = null;
+    }
+
+    /// <summary>Lets a page's view go: it's shown in another window now.</summary>
+    private void Release(object page)
+    {
+        if (_kept.Remove(page, out var view)) Children.Remove(view);
+        if (ReferenceEquals(_presenter.Content, page)) _presenter.Content = null;
+        if (Owners.TryGetValue(page, out var owner) && ReferenceEquals(owner, this)) Owners.Remove(page);
+    }
 
     private void Show(object? page)
     {
+        if (page != null && Owners.TryGetValue(page, out var other) && !ReferenceEquals(other, this)) other.Release(page);
+        if (page != null) Owners.AddOrUpdate(page, this);
         // Views of pages that were replaced or closed go.
         foreach (var stale in _kept.Keys.Where(k => (k as IKeepAlivePage)?.IsDisposed == true || (page != null && k.GetType() == page.GetType() && !ReferenceEquals(k, page))).ToList())
         {

@@ -75,7 +75,7 @@
     <!-- Page side panel (filters) -->
     <Style x:Key="SidePanel" TargetType="Border">
         <!-- narrower on small windows, a little wider on big monitors -->
-        <Setter Property="Width" Value="{Binding SidePanelWidth, Source={x:Static core:LayoutState.Current}}" />
+        <Setter Property="Width" Value="{Binding (core:LayoutState.Of).SidePanelWidth, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Padding" Value="16,0,12,16" />
         <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
         <Setter Property="BorderThickness" Value="0,0,1,0" />
@@ -86,7 +86,7 @@
       folded, the rail is one big button (its icon at the top, where the panel's title was) that unfolds it again.
     -->
     <Style TargetType="c:SidePane">
-        <Setter Property="PaneWidth" Value="{Binding SidePanelWidth, Source={x:Static core:LayoutState.Current}}" />
+        <Setter Property="PaneWidth" Value="{Binding (core:LayoutState.Of).SidePanelWidth, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Padding" Value="16,0,12,16" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />

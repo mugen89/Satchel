@@ -24,6 +24,8 @@ public sealed partial class ToastViewModel : ObservableObject
 
     public string Message { get; }
     public string? Title { get; }
+    /// <summary>The window it shows in: null = the main window, or a tab in its own window (2.0.0).</summary>
+    internal object? Place { get; init; }
     public ToastKind Kind { get; }
     public string? ActionText { get; }
     public bool HasAction => !string.IsNullOrEmpty(ActionText);
@@ -56,7 +58,7 @@ public sealed class ToastService
 
     public ToastViewModel Show(string message, ToastKind kind = ToastKind.Info, string? actionText = null, Action? action = null, int durationMs = 3600, string? title = null)
     {
-        var toast = new ToastViewModel(this, message, kind, actionText, action, title);
+        var toast = new ToastViewModel(this, message, kind, actionText, action, title) { Place = WindowPlaces.Current };
         Toasts.Add(toast);
         while (Toasts.Count(t => !t.IsClosing) > 4)
             Remove(Toasts.First(t => !t.IsClosing));
@@ -68,6 +70,12 @@ public sealed class ToastService
     public void Info(string message) => Show(message);
     public void Warning(string message) => Show(message, ToastKind.Warning, durationMs: 5000);
     public void Error(string message) => Show(message, ToastKind.Error, durationMs: 7000);
+
+    /// <summary>A tab's window closes: its toasts go.</summary>
+    public void DismissIn(object place)
+    {
+        foreach (var toast in Toasts.Where(t => ReferenceEquals(t.Place, place)).ToList()) Remove(toast);
+    }
 
     private async void AutoDismiss(ToastViewModel toast, int ms)
     {

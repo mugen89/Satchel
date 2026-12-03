@@ -27,7 +27,20 @@ public static class Immersive
 /// </summary>
 public sealed partial class LayoutState : ObservableObject
 {
+    /// <summary>The main window's.</summary>
     public static LayoutState Current { get; } = new();
+
+    /// <summary>
+    /// 2.0.0: each window lays out for its own width. The main window's is <see cref="Current"/> (the default); a tab's own window
+    /// sets its own on itself, and everything in it inherits that. Bind with
+    /// <c>{Binding (core:LayoutState.Of).X, RelativeSource={RelativeSource Self}}</c>; in code, <see cref="GetOf"/> once it's loaded.
+    /// </summary>
+    public static readonly DependencyProperty OfProperty = DependencyProperty.RegisterAttached("Of", typeof(LayoutState), typeof(LayoutState),
+        new FrameworkPropertyMetadata(Current, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static LayoutState GetOf(DependencyObject d) => (LayoutState)d.GetValue(OfProperty);
+
+    public static void SetOf(DependencyObject d, LayoutState value) => d.SetValue(OfProperty, value);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCompact), nameof(IsWide), nameof(SidePanelWidth), nameof(DetailPanelWidth), nameof(PageMargin))]

@@ -5,7 +5,7 @@
              xmlns:b="clr-namespace:Satchel.Behaviors"
              xmlns:core="clr-namespace:Satchel.Core">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" MaxWidth="820" HorizontalAlignment="Left">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" MaxWidth="820" HorizontalAlignment="Left">
             <StackPanel Margin="0,4,0,14">
                 <TextBlock Text="Limits and breaks" Style="{StaticResource Title}" FontSize="22" />
                 <TextBlock Text="Rules you set for yourself while your head is clear." Style="{StaticResource Caption}" />

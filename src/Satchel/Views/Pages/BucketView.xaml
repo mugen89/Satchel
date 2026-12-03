@@ -13,7 +13,7 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <DockPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <!-- title and progress -->
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,12" MinTitleWidth="260">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -167,7 +167,7 @@
         </DockPanel>
 
         <!-- ===== One item ===== -->
-        <Border Grid.Column="1" Width="{Binding DetailPanelWidth, Source={x:Static core:LayoutState.Current}}" Style="{StaticResource DetailPanel}"
+        <Border Grid.Column="1" Width="{Binding (core:LayoutState.Of).DetailPanelWidth, RelativeSource={RelativeSource Self}}" Style="{StaticResource DetailPanel}"
                 Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="20,14,14,0">

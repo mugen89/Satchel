@@ -50,6 +50,27 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
     yourself, say.
   - Ctrl+N starts a new invoice and Esc goes back to the list. In a narrow window, a switch at the top shows the
     editor or the page.
+- **Any tab in its own window** — put a tab on your second monitor: the Calendar beside your work, a cheat sheet, Music.
+  Right-click a tab in the sidebar and pick **Open in its own window**, drag the tab out of the sidebar and let go
+  outside Satchel, or use the new button at the top (beside Refresh) for the tab you're on.
+  - The first time, the window opens on your other monitor, if you have one. After that it opens where you left it, at
+    its size. Each window lays out for its own width.
+  - The tab moves there as it was: the open note, the month, a video where it got to. The main window goes back to the
+    tab before it. The sidebar marks the tab, and clicking it, a link to it or search brings its window forward.
+  - **In step**: what you change in one window shows in the others. Add a task in the main window and it's on the
+    Calendar in its window; rename it and the Tasks window shows the new name (the list you're in and the open task
+    stay). Tabs kept in the main window catch up when you open them again. A song's play count or where a video got to
+    doesn't count as a change, and a playing video isn't interrupted.
+  - Dialogs and messages open in the window you're using, and Esc closes them there. The keys work in each window: F5,
+    Ctrl+N, Ctrl+F, Ctrl+1–9, the interface size and your own key bindings. Ctrl+K opens search in the main window.
+  - **Back into the main window**: the button at the top of the tab's window, Ctrl+W, or the tab's menu. Closing its
+    window puts the tab back in the sidebar too, and the main window stays where it is.
+  - Locking Satchel closes the windows and unlocking opens them again; so does starting Satchel, if they were open when
+    it closed. *Lock when minimized* waits until every Satchel window is minimized. A private tab's window closes when
+    private items are hidden.
+  - Music's player stays in the main window; Music's own window shows the song's picture instead. A full-screen video
+    fills the monitor of the window it's in.
+  - Settings stays in the main window.
 
 ### Fixed
 

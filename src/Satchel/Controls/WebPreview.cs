@@ -99,7 +99,8 @@ public sealed class WebPreview : Grid
 
     private void UpdateVisibility()
     {
-        bool covered = HideUnderOverlays && (_dialogs.Dialogs.Count > 0 || _main.Palette != null);
+        var window = Window.GetWindow(this);
+        bool covered = HideUnderOverlays && (_dialogs.Covers(window) || (_main.Palette != null && Satchel.Core.WindowPlaces.IsMain(window)));
         _view.Visibility = _wanted && !covered && !_failed ? Visibility.Visible : Visibility.Hidden;
     }
 

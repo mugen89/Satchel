@@ -6,7 +6,7 @@
              xmlns:core="clr-namespace:Satchel.Core"
              xmlns:vm="clr-namespace:Satchel.ViewModels"
              xmlns:svc="clr-namespace:Satchel.Services">
-    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+    <DockPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
         <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="200">
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="News" Style="{StaticResource Title}" FontSize="22" />

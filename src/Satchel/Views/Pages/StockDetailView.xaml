@@ -6,7 +6,7 @@
              xmlns:core="clr-namespace:Satchel.Core"
              xmlns:vm="clr-namespace:Satchel.ViewModels">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" b:Motion.Enter="True">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" b:Motion.Enter="True">
             <!-- header -->
             <DockPanel Margin="0,2,0,14">
                 <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" Command="{Binding BackCommand}" ToolTip="Back (Esc)"

@@ -66,6 +66,9 @@ public static class Glyphs
     public const string Back = "";
     public const string Forward = "";
     public const string Save = "";
+    /// <summary>2.0.0: a tab in its own window, and back into the main window.</summary>
+    public const string OpenInWindow = "\uE8A7";
+    public const string BackToWindow = "\uE73F";
     public const string Refresh = "";
     public const string Sync = "";
     public const string Info = "";

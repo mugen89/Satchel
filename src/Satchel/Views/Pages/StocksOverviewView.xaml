@@ -5,7 +5,7 @@
              xmlns:b="clr-namespace:Satchel.Behaviors"
              xmlns:core="clr-namespace:Satchel.Core">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar Margin="0,4,0,8" MinTitleWidth="220">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis"><Run Text="Overview" /><Run Text="  " /><Run Text="{Binding Owner.ActiveName, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="17" /></TextBlock>

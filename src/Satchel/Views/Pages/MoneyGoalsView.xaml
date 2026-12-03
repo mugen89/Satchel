@@ -55,7 +55,7 @@
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar Margin="0,4,0,4" MinTitleWidth="200">
                 <TextBlock Text="Goals" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" />
                 <Button Style="{StaticResource AccentButton}" Content="New goal" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddCommand}" ToolTip="Ctrl+N" VerticalAlignment="Center" />

@@ -57,7 +57,7 @@
         </c:SidePane>
 
         <!-- ===== The book ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" Visibility="{Binding IsReading, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" Visibility="{Binding IsReading, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="220">
                 <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" MinHeight="34" MaxWidth="420" HorizontalAlignment="Left"
                          b:Ui.Placeholder="Search recipes and ingredients" b:Ui.EscapeCommand="{Binding ClearSearchCommand}" />
@@ -131,7 +131,7 @@
         </DockPanel>
 
         <!-- ===== A recipe ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" Visibility="{Binding IsReading, Converter={StaticResource BoolToVis}}">
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" Visibility="{Binding IsReading, Converter={StaticResource BoolToVis}}">
             <DockPanel DockPanel.Dock="Top" Margin="0,4,0,12">
                 <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" Command="{Binding CloseCommand}" ToolTip="Back to the book (Esc)" Margin="0,0,8,0" />
                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">

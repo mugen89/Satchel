@@ -17,17 +17,21 @@ public partial class MailView : UserControl
 {
     private MailViewModel? _vm;
 
+    private LayoutState _layout = LayoutState.Current;
+
     public MailView()
     {
         InitializeComponent();
         PreviewKeyDown += OnPreviewKeyDown;
         Loaded += (_, _) =>
         {
-            LayoutState.Current.PropertyChanged -= OnLayoutChanged;
-            LayoutState.Current.PropertyChanged += OnLayoutChanged;
+            // (the layout of the window it's in: the main one, or its own)
+            _layout.PropertyChanged -= OnLayoutChanged;
+            _layout = LayoutState.GetOf(this);
+            _layout.PropertyChanged += OnLayoutChanged;
             UpdateColumns();
         };
-        Unloaded += (_, _) => LayoutState.Current.PropertyChanged -= OnLayoutChanged;
+        Unloaded += (_, _) => _layout.PropertyChanged -= OnLayoutChanged;
         DataContextChanged += (_, e) =>
         {
             if (_vm != null)
@@ -95,7 +99,7 @@ public partial class MailView : UserControl
     private void UpdateColumns()
     {
         if (_vm == null) return;
-        double width = LayoutState.Current.Width;
+        double width = _layout.Width;
         bool narrow = width < 1150;
         bool open = _vm.HasSelection || _vm.IsComposing;
         if (!narrow)

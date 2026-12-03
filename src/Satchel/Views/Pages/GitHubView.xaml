@@ -357,7 +357,7 @@
     <Grid>
         <!-- ===== connect ===== -->
         <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowConnect, Converter={StaticResource BoolToVis}}">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SectionSwitch}" Focusable="False" IsTabStop="False" HorizontalAlignment="Left" />
             <Border Style="{StaticResource Card}" Padding="28,24" Margin="0,16,0,24" MaxWidth="640" VerticalAlignment="Top" b:Motion.Enter="True">
                 <StackPanel>
@@ -394,7 +394,7 @@
 
         <!-- ===== connected ===== -->
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowMine, Converter={StaticResource BoolToVis}}">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SectionSwitch}" Focusable="False" IsTabStop="False" HorizontalAlignment="Left" />
                 <!-- 2.0.0: the accounts — one of them, or all of them together -->
                 <WrapPanel Margin="0,-4,0,8" Visibility="{Binding ShowAccountChips, Converter={StaticResource BoolToVis}}">
@@ -642,7 +642,7 @@
 
         <!-- ===== following (1.5.3): other people's projects ===== -->
         <ScrollViewer x:Name="FollowScroll" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsFollowingView, Converter={StaticResource BoolToVis}}">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SectionSwitch}" Focusable="False" IsTabStop="False" HorizontalAlignment="Left" />
                 <StackPanel DataContext="{Binding Following}">
                     <c:HeaderBar Margin="0,4,0,12" MinTitleWidth="300">

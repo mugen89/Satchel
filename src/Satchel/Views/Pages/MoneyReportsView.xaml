@@ -48,7 +48,7 @@
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar Margin="0,4,0,8" MinTitleWidth="200">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronLeft}" Command="{Binding StepCommand}" CommandParameter="-1" ToolTip="The same length before" />

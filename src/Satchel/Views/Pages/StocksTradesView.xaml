@@ -6,7 +6,7 @@
              xmlns:core="clr-namespace:Satchel.Core"
              xmlns:vm="clr-namespace:Satchel.ViewModels">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar Margin="0,4,0,10" MinTitleWidth="220">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource Title}" FontSize="22" TextTrimming="CharacterEllipsis"><Run Text="Trades" /><Run Text="  " /><Run Text="{Binding PortfolioName, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="17" /></TextBlock>

@@ -17,6 +17,7 @@ namespace Satchel.Views.Pages;
 public partial class VideosView : UserControl
 {
     private VideosViewModel? _vm;
+    private LayoutState _layout = LayoutState.Current;
 
     public VideosView()
     {
@@ -38,12 +39,13 @@ public partial class VideosView : UserControl
         Player.FullScreenChanged += on => _vm?.OnPlayerFullScreen(on);
         Player.RateChanged += rate => _vm?.OnPlayerRateChanged(rate);
         PreviewKeyDown += OnPreviewKeyDown;
-        LayoutState.Current.PropertyChanged += OnLayoutChanged;
-        Unloaded += (_, _) => LayoutState.Current.PropertyChanged -= OnLayoutChanged;
+        Unloaded += (_, _) => _layout.PropertyChanged -= OnLayoutChanged;
         Loaded += (_, _) =>
         {
-            LayoutState.Current.PropertyChanged -= OnLayoutChanged;
-            LayoutState.Current.PropertyChanged += OnLayoutChanged;
+            // (the layout of the window it's in: the main one, or its own)
+            _layout.PropertyChanged -= OnLayoutChanged;
+            _layout = LayoutState.GetOf(this);
+            _layout.PropertyChanged += OnLayoutChanged;
             UpdateColumns();
         };
         DataContextChanged += (_, e) =>
@@ -105,7 +107,7 @@ public partial class VideosView : UserControl
     {
         if (_vm == null) return;
         bool notes = _vm.ShowNotesPanel;
-        double width = LayoutState.Current.Width;
+        double width = _layout.Width;
         NotesGap.Width = new GridLength(notes ? (width < 1100 ? 14 : 20) : 0);
         NotesColumn.Width = new GridLength(notes ? (width < 1100 ? 280 : width >= 1800 ? 380 : 330) : 0);
         bool full = _vm.IsFullscreen;

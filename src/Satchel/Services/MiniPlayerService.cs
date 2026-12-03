@@ -134,6 +134,7 @@ public sealed partial class MiniPlayerService : ObservableObject
     {
         if (v.Id <= 0) return;
         _lastSave = DateTime.Now;
+        using var quiet = DataChanges.Quiet();
         try { await _store.UpdateAsync(v); }
         catch (Exception ex) { App.Log("Mini player save", ex); }
     }

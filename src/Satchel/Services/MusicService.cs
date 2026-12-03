@@ -770,6 +770,7 @@ public sealed partial class MusicService : ObservableObject
         if (t.Id == 0) return;
         int id = t.Id;
         TrackPlayed?.Invoke(t);
+        using var quiet = DataChanges.Quiet();
         try { await _store.RunAsync(db => { db.MusicTracks.IgnoreQueryFilters().Where(x => x.Id == id).ExecuteUpdate(set); }); }
         catch { /* best effort: the music goes on */ }
     }
@@ -781,6 +782,7 @@ public sealed partial class MusicService : ObservableObject
         TrackPlayed?.Invoke(t);
         int id = t.Id;
         var (title, artist) = (t.Title, t.Artist);
+        using var quiet = DataChanges.Quiet();
         try
         {
             await _store.RunAsync(db =>

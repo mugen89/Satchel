@@ -469,7 +469,7 @@
         </c:SidePane>
 
         <!-- ===== Files ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="260">
                 <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Search names, notes, tags, folders"
                          b:Ui.EscapeCommand="{Binding ClearSearchCommand}" MinHeight="34" MaxWidth="440" HorizontalAlignment="Stretch" x:Name="SearchBox" />
@@ -975,7 +975,7 @@
 
         <!-- ===== The viewer: the file, inside Satchel ===== -->
         <Border Grid.Column="1" Grid.ColumnSpan="2" Background="{DynamicResource BgBrush}" Visibility="{Binding IsPreviewOpen, Converter={StaticResource BoolToVis}}">
-            <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <DockPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,12" MinTitleWidth="260">
                     <DockPanel>
                         <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" Command="{Binding ClosePreviewCommand}" ToolTip="Back (Esc)"

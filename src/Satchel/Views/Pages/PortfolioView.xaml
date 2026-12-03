@@ -33,7 +33,7 @@
     <Grid>
         <!-- ===== All the work ===== -->
         <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <!-- you -->
                 <Border Style="{StaticResource Card}" Padding="22,20" Margin="0,8,0,18" b:Motion.Enter="True">
                     <c:HeaderBar MinTitleWidth="320">
@@ -190,7 +190,7 @@
 
         <!-- ===== One piece ===== -->
         <ScrollViewer x:Name="PieceScroller" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" MaxWidth="1180" DataContext="{Binding Open}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" MaxWidth="1180" DataContext="{Binding Open}">
                 <DockPanel Margin="0,8,0,14">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="Edit" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Margin="0,0,8,0"

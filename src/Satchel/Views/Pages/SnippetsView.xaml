@@ -83,7 +83,7 @@
         </c:SidePane>
 
         <!-- ===== Main ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="220">
                 <TextBox Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" b:Ui.Placeholder="Search titles, code, tags"
                          b:Ui.EscapeCommand="{Binding ClearSearchCommand}" MinHeight="34" MaxWidth="420" HorizontalAlignment="Left" x:Name="SearchBox" />
@@ -209,7 +209,7 @@
         </DockPanel>
 
         <!-- ===== The snippet ===== -->
-        <Border Grid.Column="2" Width="{Binding DetailPanelWidth, Source={x:Static core:LayoutState.Current}, Converter={StaticResource Multiply}, ConverterParameter=1.3}"
+        <Border Grid.Column="2" Width="{Binding (core:LayoutState.Of).DetailPanelWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Multiply}, ConverterParameter=1.3}"
                 Style="{StaticResource DetailPanel}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="20,14,14,0">

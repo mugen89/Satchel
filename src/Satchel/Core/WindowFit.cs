@@ -33,6 +33,84 @@ public static class WindowFit
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr hdc, ref RECT rect, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc proc, IntPtr data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize;
+    }
+
+    /// <summary>Every monitor: its work area and its whole area, in pixels (2.0.0).</summary>
+    public static List<(IntPtr Handle, RECT Work, RECT Monitor)> Monitors()
+    {
+        var list = new List<(IntPtr, RECT, RECT)>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr monitor, IntPtr hdc, ref RECT rect, IntPtr data) =>
+        {
+            var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfo(monitor, ref info)) list.Add((monitor, info.Work, info.Monitor));
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    /// <summary>
+    /// Moves a window onto another monitor than the one <paramref name="awayFrom"/> is on (the biggest other one), centred in its
+    /// work area (2.0.0: a tab's own window goes to the second monitor the first time). False when there's only one monitor.
+    /// </summary>
+    /// <param name="steps">Windows already put there: this one goes that many steps lower and to the right, so none hides another.</param>
+    public static bool CentreOnOtherMonitor(Window window, IntPtr awayFrom, int steps = 0)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return false;
+        var mine = MonitorFromWindow(awayFrom != IntPtr.Zero ? awayFrom : hwnd, MonitorDefaultToNearest);
+        var others = Monitors().Where(m => m.Handle != mine).OrderByDescending(m => (long)m.Work.Width * m.Work.Height).ToList();
+        if (others.Count == 0) return false;
+        var work = others[0].Work;
+        const uint noSize = 0x0001;
+        // onto that monitor first (its size follows that monitor's scale), then centred there
+        SetWindowPos(hwnd, IntPtr.Zero, work.Left + 40, work.Top + 40, 0, 0, SwpNoZOrder | SwpNoActivate | noSize);
+        if (!GetWindowRect(hwnd, out var r)) return true;
+        int w = Math.Min(r.Width, work.Width), h = Math.Min(r.Height, work.Height);
+        uint dpi = GetDpiForWindow(hwnd);
+        int step = (int)Math.Round(Math.Max(0, steps) * 32 * (dpi > 0 ? dpi : 96) / 96.0);
+        int x = Math.Min(work.Left + (work.Width - w) / 2 + step, work.Right - w), y = Math.Min(work.Top + (work.Height - h) / 2 + step, work.Bottom - h);
+        SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h, SwpNoZOrder | SwpNoActivate);
+        return true;
+    }
+
+    /// <summary>
+    /// WM_GETMINMAXINFO for a window with its own chrome: maximized, it fills its monitor's work area (or the whole monitor, for
+    /// full-screen video) instead of overflowing it.
+    /// </summary>
+    public static void FillOnMaximize(IntPtr hwnd, IntPtr lParam, bool wholeMonitor)
+    {
+        var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero) return;
+        var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info)) return;
+        var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        var area = wholeMonitor ? info.Monitor : info.Work;
+        mmi.MaxPosition.X = area.Left - info.Monitor.Left;
+        mmi.MaxPosition.Y = area.Top - info.Monitor.Top;
+        mmi.MaxSize.X = area.Right - area.Left;
+        mmi.MaxSize.Y = area.Bottom - area.Top;
+        Marshal.StructureToPtr(mmi, lParam, true);
+    }
+
+    /// <summary>Puts a window exactly over its whole monitor (full-screen video).</summary>
+    public static void CoverMonitor(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || MonitorOf(hwnd) is not { } m) return;
+        SetWindowPos(hwnd, IntPtr.Zero, m.Monitor.Left, m.Monitor.Top, m.Monitor.Width, m.Monitor.Height, 0x0040 /* SWP_SHOWWINDOW */);
+    }
 
     private const uint MonitorDefaultToNearest = 2;
     private const uint SwpNoZOrder = 0x0004, SwpNoActivate = 0x0010;

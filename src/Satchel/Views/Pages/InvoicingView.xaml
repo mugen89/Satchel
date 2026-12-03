@@ -145,7 +145,7 @@
         </Border>
 
         <!-- ===== Your invoices ===== -->
-        <DockPanel Grid.Column="1" Grid.ColumnSpan="2" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" Visibility="{Binding ShowList, Converter={StaticResource BoolToVis}}">
+        <DockPanel Grid.Column="1" Grid.ColumnSpan="2" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" Visibility="{Binding ShowList, Converter={StaticResource BoolToVis}}">
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,8" MinTitleWidth="220">
                 <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" MinHeight="34" MaxWidth="420" HorizontalAlignment="Left"
                          b:Ui.Placeholder="Search numbers, clients and lines" />

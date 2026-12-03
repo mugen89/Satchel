@@ -182,6 +182,13 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         else if (parameter is "holidays") await ManageHolidays(null);
     }
 
+    /// <summary>2.0.0: changed in another window — the days you're looking at are read again (the month or week stays).</summary>
+    public override async Task<bool> RefreshInPlaceAsync()
+    {
+        await LoadAsync();
+        return true;
+    }
+
     public async Task LoadAsync()
     {
         IsLoading = true;

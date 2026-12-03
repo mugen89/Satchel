@@ -197,6 +197,7 @@ public sealed partial class PodcastService : ObservableObject
     {
         if (NowPlaying is not { Id: > 0 } item || !Security.Crypto.IsUnlocked) return;
         _lastSave = DateTime.Now;
+        using var quiet = DataChanges.Quiet();
         try { await _store.UpdateAsync(item); }
         catch (Exception ex) { App.Log("Podcast position", ex); }
     }

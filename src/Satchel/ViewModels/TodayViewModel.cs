@@ -100,6 +100,13 @@ public sealed partial class TodayViewModel : PageViewModel
 
     public override void OnNewShortcut() => NewTask = "";
 
+    /// <summary>2.0.0: changed in another window — the day is read again.</summary>
+    public override async Task<bool> RefreshInPlaceAsync()
+    {
+        await LoadAsync();
+        return true;
+    }
+
     private async Task LoadAsync()
     {
         int version = ++_version;

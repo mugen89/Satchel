@@ -49,6 +49,14 @@ public sealed class StopwatchState
     public List<double> Laps { get; set; } = [];
 }
 
+/// <summary>A tab in its own window (2.0.0): where it was, and whether it's open (it opens again with Satchel).</summary>
+public sealed class TabWindowPlacement
+{
+    public string Key { get; set; } = "";
+    public bool Open { get; set; }
+    public WindowPlacement? Place { get; set; }
+}
+
 public sealed class WindowPlacement
 {
     public double Left { get; set; }
@@ -282,6 +290,8 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _musicWindowQueue;
     [ObservableProperty] private bool _musicWindowOptions;
     public WindowPlacement? MusicWindow { get; set; }
+    /// <summary>2.0.0: tabs in their own windows.</summary>
+    public List<TabWindowPlacement> TabWindows { get; set; } = [];
     /// <summary>1.5.16: pictures on the Music page (lists and card), and in the player (top bar, panel, its window, dashboard, board).</summary>
     [ObservableProperty] private bool _musicPictures = true;
     [ObservableProperty] private bool _musicPlayerPictures = true;

@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using Satchel.Security;
@@ -73,6 +75,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _videos = videos;
         _videos.OpenRequested += () => Shell?.NavigateTo("Videos", "New");
 
+        MainDialogs = new ListCollectionView(_dialogs.Dialogs) { Filter = o => o is DialogViewModel { Place: null } };
+        MainToasts = new ListCollectionView(_toasts.Toasts) { Filter = o => o is ToastViewModel { Place: null } };
         _session.Unlocked += OnUnlocked;
         _session.Locked += OnLocked;
         SecureClipboard.Copied += message => _toasts.Show(message, ToastKind.Success, durationMs: 1800);
@@ -87,6 +91,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public TimerService Timers { get; }
     public ObservableCollection<DialogViewModel> Dialogs => _dialogs.Dialogs;
     public ObservableCollection<ToastViewModel> Toasts => _toasts.Toasts;
+    /// <summary>The main window's own dialogs and toasts (a tab in its own window shows its own, 2.0.0).</summary>
+    public ICollectionView MainDialogs { get; }
+    public ICollectionView MainToasts { get; }
 
     [ObservableProperty] private object? _currentView;
     [ObservableProperty] private CommandPaletteViewModel? _palette;
@@ -229,5 +236,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (Mini.IsOpen) await Mini.CloseAsync();
         MusicWindow.CloseForExit();
         if (Shell != null) await Shell.FlushAsync();
+        // tabs in their own windows: their places are kept, and they open again next time
+        _services.GetRequiredService<TabWindowService>().CloseForExit();
     }
 }

@@ -35,8 +35,20 @@ public partial class MainWindow : Window
         // Maximized on another monitor (or after the screen setup changed): the overhang may differ.
         SizeChanged += (_, _) => { if (WindowState == WindowState.Maximized) UpdateMaximizedMargin(); };
         StateChanged += OnStateChanged;
+        // 2.0.0: what you click or type here is the open page's doing (tabs in their own windows keep in step with it)
+        PreviewMouseDown += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
+        PreviewMouseUp += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
+        PreviewKeyDown += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
+        PreviewTextInput += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
+        Deactivated += (_, _) => Vm.Shell?.ReloadStale();
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewMouseDown += OnPreviewMouseDown;
+        // 2.0.0: dialogs and toasts open in the window you used last (this one, or a tab in its own window)
+        Activated += (_, _) =>
+        {
+            WindowPlaces.Used(this);
+            DataChanges.Input(Vm.Shell?.CurrentPage);
+        };
         Closing += OnClosing;
         Loaded += (_, _) =>
         {
@@ -51,6 +63,7 @@ public partial class MainWindow : Window
     }
 
     private MainWindowViewModel Vm => (MainWindowViewModel)DataContext;
+    private static DialogService Dialogs => App.Services.GetRequiredService<DialogService>();
 
     /// <summary>The background music player (shown over the Music page's video slot when asked).</summary>
     public static Controls.YouTubePlayer? MusicHost { get; private set; }
@@ -74,7 +87,8 @@ public partial class MainWindow : Window
     {
         MaxButton.Content = WindowState == WindowState.Maximized ? Glyphs.ChromeRestore : Glyphs.ChromeMaximize;
         UpdateMaximizedMargin();
-        if (WindowState == WindowState.Minimized && Settings.LockOnMinimize && Vm.IsUnlocked)
+        // (with tabs in their own windows: once they're all minimized too)
+        if (WindowState == WindowState.Minimized && Settings.LockOnMinimize && Vm.IsUnlocked && App.Services.GetRequiredService<TabWindowService>().AllMinimized())
             await Vm.LockAsync();
     }
 
@@ -103,7 +117,7 @@ public partial class MainWindow : Window
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (!Vm.IsUnlocked || Vm.Dialogs.Count > 0 || Vm.Palette != null) return;
+        if (!Vm.IsUnlocked || Dialogs.IsOpenIn(null) || Vm.Palette != null) return;
         if (e.ChangedButton == MouseButton.XButton1) { _ = Vm.Shell?.GoBack(); e.Handled = true; }
         else if (e.ChangedButton == MouseButton.XButton2) { _ = Vm.Shell?.GoForward(); e.Handled = true; }
     }
@@ -132,7 +146,7 @@ public partial class MainWindow : Window
         if (key == Key.Escape)
         {
             if (Vm.Palette != null) { Vm.Palette = null; e.Handled = true; return; }
-            if (App.Services.GetRequiredService<DialogService>().CloseTop()) { e.Handled = true; return; }
+            if (Dialogs.CloseTop()) { e.Handled = true; return; }
             if (Vm.IsUnlocked && !DnD.IsDragging && Vm.Shell?.CurrentPage?.OnEscape() == true) e.Handled = true;
             return;
         }
@@ -170,7 +184,7 @@ public partial class MainWindow : Window
         }
 
         if (!Vm.IsUnlocked) return;
-        bool dialogOpen = Vm.Dialogs.Count > 0;
+        bool dialogOpen = Dialogs.IsOpenIn(null);
         var shell = Vm.Shell;
 
         // Your own key bindings (Settings → Key bindings): a key for any tab, and for showing / hiding private items.
@@ -381,6 +395,8 @@ public partial class MainWindow : Window
     {
         bool on = Immersive.IsOn;
         if (on == _immersive) return;
+        // a video in a tab's own window: that window goes full screen (2.0.0)
+        if (on && WindowPlaces.Current != null) return;
         var chrome = WindowChrome.GetWindowChrome(this);
         var hwnd = new WindowInteropHelper(this).Handle;
         if (on)

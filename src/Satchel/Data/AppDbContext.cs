@@ -208,6 +208,8 @@ public sealed class AppDbContext : DbContext
         else if (_preparing) options.UseSqlite(_connection);
         else options.UseSqlite();
         options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+        // 2.0.0: what's read and written keeps tabs in their own windows in step
+        options.AddInterceptors(Services.DataChanges.Interceptor);
 #if DEBUG
         if (SqlLog is { } log) options.LogTo(log, [DbLoggerCategory.Database.Command.Name], Microsoft.Extensions.Logging.LogLevel.Information);
 #endif

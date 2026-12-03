@@ -120,7 +120,8 @@ public sealed class YouTubePlayer : Grid
 
     private void UpdateVisibility()
     {
-        _covered = HideUnderOverlays && (_dialogs.Dialogs.Count > 0 || _main.Palette != null);
+        var window = Window.GetWindow(this);
+        _covered = HideUnderOverlays && (_dialogs.Covers(window) || (_main.Palette != null && Core.WindowPlaces.IsMain(window)));
         bool show = _wanted && !_covered && !_failed;
         if (!KeepAlive)
         {

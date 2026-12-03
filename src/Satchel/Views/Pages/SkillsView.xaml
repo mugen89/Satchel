@@ -121,7 +121,7 @@
 
         <!-- ===== All skills ===== -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsDetail, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <c:HeaderBar Margin="0,4,0,16" MinTitleWidth="220">
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Your skills" Style="{StaticResource Title}" FontSize="22" />
@@ -194,7 +194,7 @@
 
         <!-- ===== One skill ===== -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsDetail, Converter={StaticResource BoolToVis}}">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" DataContext="{Binding}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" DataContext="{Binding}">
                 <DockPanel Margin="0,4,0,16">
                     <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Back}" FontSize="13" Command="{Binding CloseCommand}" ToolTip="All skills (Esc)"
                             VerticalAlignment="Center" Margin="-6,0,6,0" />

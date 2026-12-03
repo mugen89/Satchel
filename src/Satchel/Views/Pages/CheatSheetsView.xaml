@@ -77,7 +77,7 @@
         </c:SidePane>
 
         <!-- ===== The sheet ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="240">
                 <DockPanel VerticalAlignment="Center">
                     <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Background="{Binding Selected.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}" Margin="0,0,12,0">

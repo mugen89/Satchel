@@ -12,7 +12,7 @@
         </Style>
     </UserControl.Resources>
 
-    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+    <DockPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
         <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="240">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronLeft}" Command="{Binding StepCommand}" CommandParameter="-1" ToolTip="The month before"

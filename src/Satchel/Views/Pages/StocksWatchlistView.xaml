@@ -4,7 +4,7 @@
              xmlns:c="clr-namespace:Satchel.Controls"
              xmlns:b="clr-namespace:Satchel.Behaviors"
              xmlns:core="clr-namespace:Satchel.Core">
-    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+    <DockPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
         <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,10" MinTitleWidth="200">
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="Watchlist" Style="{StaticResource Title}" FontSize="22" />

@@ -7,7 +7,7 @@
              xmlns:svc="clr-namespace:Satchel.Services"
              xmlns:vm="clr-namespace:Satchel.ViewModels">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar Margin="0,4,0,4" MinTitleWidth="240">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource MoneyNav}" Content="{x:Static core:Glyphs.ChevronLeft}" Command="{Binding PrevMonthCommand}" ToolTip="The month before (←)" />

@@ -24,6 +24,12 @@ public enum ReorderMode
     Nearest
 }
 
+/// <summary>A window with its own drag surface (2.0.0: a tab in its own window drags inside that window).</summary>
+public interface IDragSurface
+{
+    FrameworkElement DragSurface { get; }
+}
+
 /// <summary>An items panel that can tell where a dragged child should go (used by <see cref="ReorderMode.Nearest"/>).</summary>
 public interface IReorderPanel
 {
@@ -140,6 +146,12 @@ public static class DnD
     /// <summary>Top-level element inside the window's AdornerDecorator (set by MainWindow).</summary>
     public static FrameworkElement? Root { get; set; }
 
+    /// <summary>
+    /// Something dropped outside its window, nowhere to drop it (2.0.0: a sidebar tab dragged out opens in its own window).
+    /// Gets what was dragged and where on the screen (in device-independent units); true when it was used.
+    /// </summary>
+    public static Func<object, Point, bool>? DroppedOutside { get; set; }
+
     public static bool IsDragging => _session != null;
 
     /// <summary>Diagnostics hook (debug automation only).</summary>
@@ -248,7 +260,9 @@ public static class DnD
 
     private static void Start(Pending p)
     {
-        var root = Root ?? (Window.GetWindow(p.Source)?.Content as FrameworkElement);
+        var window = Window.GetWindow(p.Source);
+        // a tab in its own window drags on that window's surface (2.0.0)
+        var root = (window as IDragSurface)?.DragSurface ?? Root ?? (window?.Content as FrameworkElement);
         if (root == null || !p.Visual.IsVisible) return;
         var layer = AdornerLayer.GetAdornerLayer(root);
 
@@ -548,6 +562,13 @@ public static class DnD
                         if (cmd?.CanExecute(args) == true) cmd.Execute(args);
                     }
                 }
+                else if (DroppedOutside is { } outside && !s.IsList && Outside(s.Root, p))
+                {
+                    Revert(s);
+                    var device = s.Root.PointToScreen(p);
+                    var screen = PresentationSource.FromVisual(s.Root)?.CompositionTarget?.TransformFromDevice.Transform(device) ?? device;
+                    s.Dropped = outside(s.Data, screen);
+                }
             }
             else
             {
@@ -559,6 +580,8 @@ public static class DnD
             Cleanup(s);
         }
     }
+
+    private static bool Outside(FrameworkElement root, Point p) => p.X < 0 || p.Y < 0 || p.X > root.ActualWidth || p.Y > root.ActualHeight;
 
     private static void Revert(Session s)
     {

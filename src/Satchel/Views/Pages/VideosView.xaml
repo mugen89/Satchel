@@ -407,7 +407,7 @@
         </c:SidePane>
 
         <!-- ===== Video grid ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}"
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}"
                    Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
             <!-- the mini player is showing a video -->
             <Border DockPanel.Dock="Top" Margin="0,4,0,10" Padding="12,8" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}"

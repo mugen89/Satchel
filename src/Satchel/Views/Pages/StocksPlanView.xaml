@@ -6,7 +6,7 @@
              xmlns:core="clr-namespace:Satchel.Core"
              xmlns:vm="clr-namespace:Satchel.ViewModels">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" MaxWidth="860" HorizontalAlignment="Left">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" MaxWidth="860" HorizontalAlignment="Left">
             <StackPanel Margin="0,4,0,14">
                 <TextBlock Text="Plan and rules" Style="{StaticResource Title}" FontSize="22" />
                 <TextBlock Text="Decide how you invest while nothing is moving — then let the rules keep you to it." Style="{StaticResource Caption}" />

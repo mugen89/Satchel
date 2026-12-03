@@ -13,6 +13,9 @@ public abstract partial class DialogViewModel : ObservableObject
 
     internal DialogService? Host { get; set; }
 
+    /// <summary>The window it shows in: null = the main window, or a tab in its own window (2.0.0).</summary>
+    internal object? Place { get; set; }
+
     public Task<object?> Completion => _completion.Task;
 
     public virtual double DialogWidth => 460;
@@ -42,6 +45,8 @@ public sealed class DialogService
     public async Task<object?> ShowAsync(DialogViewModel dialog)
     {
         dialog.Host = this;
+        // in the window you're using (a tab in its own window, or the main one)
+        dialog.Place ??= Core.WindowPlaces.Current;
         Dialogs.Add(dialog);
         return await dialog.Completion;
     }
@@ -59,12 +64,25 @@ public sealed class DialogService
         Dialogs.Remove(dialog);
     }
 
-    public bool CloseTop()
+    /// <summary>Esc: the top dialog of that window (null = the main window) goes.</summary>
+    public bool CloseTop(object? place = null)
     {
-        var top = Dialogs.LastOrDefault(d => !d.IsClosing);
+        var top = Dialogs.LastOrDefault(d => !d.IsClosing && ReferenceEquals(d.Place, place));
         if (top == null || !top.CloseOnEscape) return false;
         top.Cancel();
         return true;
+    }
+
+    /// <summary>A dialog is open in that window (null = the main window).</summary>
+    public bool IsOpenIn(object? place) => Dialogs.Any(d => ReferenceEquals(d.Place, place));
+
+    /// <summary>A dialog covers this window (a web view in it steps aside).</summary>
+    public bool Covers(System.Windows.Window? window) => IsOpenIn(Core.WindowPlaces.PlaceOf(window));
+
+    /// <summary>A tab's window closes: its dialogs are cancelled.</summary>
+    public void CancelIn(object place)
+    {
+        foreach (var dialog in Dialogs.Where(d => ReferenceEquals(d.Place, place)).ToList()) dialog.Cancel();
     }
 
     public async Task<bool> ConfirmAsync(string title, string message, string confirmText = "OK", bool danger = false, string cancelText = "Cancel")

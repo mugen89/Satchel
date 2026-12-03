@@ -30,6 +30,10 @@
                                            FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center" />
                                 <ContentPresenter x:Name="label" Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <!-- 2.0.0: in its own window (a click brings that window forward) -->
+                                    <TextBlock x:Name="outMark" Text="{x:Static core:Glyphs.OpenInWindow}" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                               Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed"
+                                               ToolTip="In its own window — click to bring it forward" />
                                     <!-- a private tab (only in the sidebar while private items are shown) -->
                                     <TextBlock x:Name="privateMark" Text="{x:Static core:Glyphs.Hide}" FontFamily="{StaticResource IconFont}" FontSize="11"
                                                Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed"
@@ -50,6 +54,9 @@
                             </Trigger>
                             <DataTrigger Binding="{Binding IsPrivate}" Value="True">
                                 <Setter TargetName="privateMark" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsOut}" Value="True">
+                                <Setter TargetName="outMark" Property="Visibility" Value="Visible" />
                             </DataTrigger>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
@@ -84,6 +91,7 @@
                             <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                                 <Setter TargetName="label" Property="Visibility" Value="Hidden" />
                                 <Setter TargetName="privateMark" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="outMark" Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -93,6 +101,10 @@
 
         <!-- Right-click a tab: make it private, hide it, or open the sidebar settings. -->
         <ContextMenu x:Key="TabMenu" x:Shared="False">
+            <!-- 2.0.0: any tab in its own window (or drag it out of the sidebar) -->
+            <MenuItem Header="{Binding WindowMenuText}" Icon="{Binding WindowMenuGlyph}"
+                      Command="{Binding PlacementTarget.Tag.ToggleTabWindowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding CanPopOut, Converter={StaticResource BoolToVis}}" />
             <MenuItem Header="{Binding PrivateMenuText}" Icon="{x:Static core:Glyphs.Hide}"
                       Command="{Binding PlacementTarget.Tag.ToggleTabPrivateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                       Visibility="{Binding CanBePrivate, Converter={StaticResource BoolToVis}}" />
@@ -502,6 +514,11 @@
                         Visibility="{Binding IsRefreshingAll, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                 <c:Spinner Width="16" Height="16" Visibility="{Binding IsRefreshingAll, Converter={StaticResource BoolToVis}}" ToolTip="Refreshing every tab…" />
             </Grid>
+            <!-- 2.0.0: the open tab in its own window (the second monitor) -->
+            <Button x:Name="PopOutButton" Style="{StaticResource IconButtonSmall}" Width="32" Height="32" FontSize="13" Content="{x:Static core:Glyphs.OpenInWindow}"
+                    Command="{Binding PopOutCurrentCommand}" WindowChrome.IsHitTestVisibleInChrome="True"
+                    ToolTip="This tab in its own window — for the second monitor (or drag a tab out of the sidebar)"
+                    Visibility="{Binding SelectedItem.CanPopOut, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
             <ItemsControl ItemsSource="{Binding DashboardShortcuts}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0"
                           Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True">
                 <ItemsControl.ItemsPanel>

@@ -71,7 +71,7 @@
 
     <Grid>
         <!-- ===== The shelf ===== -->
-        <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}" Visibility="{Binding IsShelf, Converter={StaticResource BoolToVis}}">
+        <DockPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}" Visibility="{Binding IsShelf, Converter={StaticResource BoolToVis}}">
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="300">
                 <StackPanel>
                     <TextBlock Text="Worlds" Style="{StaticResource PageTitle}" />
@@ -155,7 +155,7 @@
             </c:SidePane>
 
             <!-- the world -->
-            <DockPanel Grid.Column="1" Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,12" MinTitleWidth="320">
                     <StackPanel>
                         <TextBox x:Name="WorldName" Style="{StaticResource InlineTextBox}" Text="{Binding World.Name, UpdateSourceTrigger=PropertyChanged}"

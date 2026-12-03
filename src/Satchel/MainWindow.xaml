@@ -66,7 +66,7 @@
 
                 <ContentControl Content="{Binding Palette}" Panel.ZIndex="20" Focusable="False" />
 
-                <ItemsControl ItemsSource="{Binding Dialogs}" Panel.ZIndex="30" Focusable="False">
+                <ItemsControl ItemsSource="{Binding MainDialogs}" Panel.ZIndex="30" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <Grid />
@@ -79,7 +79,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <ItemsControl ItemsSource="{Binding Toasts}" Panel.ZIndex="40" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                <ItemsControl ItemsSource="{Binding MainToasts}" Panel.ZIndex="40" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                               Margin="0,0,22,20" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

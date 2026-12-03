@@ -218,7 +218,7 @@
 
         <!-- ===== The section ===== -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+            <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
                 <c:HeaderBar Margin="0,4,0,14" MinTitleWidth="220">
                     <TextBlock Text="{Binding SectionTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" />
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

@@ -410,6 +410,9 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     /// <summary>After a reload (private items shown or hidden) the same video continues — if it's still visible.</summary>
     public override object? ReloadParameter => Playing is { Id: > 0 } v ? new VideoResume(v.Id, CurrentTime, IsPlayerPlaying) : null;
 
+    /// <summary>2.0.0: a video playing isn't interrupted by a change made in another window.</summary>
+    public override bool IsBusyForInStep => Playing != null && IsPlayerPlaying;
+
     public override bool OnEscape()
     {
         if (IsFullscreen) { ExitFullscreen(); return true; }
@@ -1205,7 +1208,8 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
             v.State = VideoState.Watched;
             v.WatchedAt = DateTime.Now;
             if (v.IsWatchLater) v.IsWatchLater = false;
-            _ = _store.UpdateAsync(v);
+            // (what playing learns is no news to the other windows)
+            using (DataChanges.Quiet()) _ = _store.UpdateAsync(v);
             RefreshCounts();
         }
         else if ((DateTime.Now - _lastProgressSave).TotalSeconds > 15) _ = SaveProgressAsync();
@@ -1232,6 +1236,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     {
         if (Playing is not { Id: > 0 } v) return;
         _lastProgressSave = DateTime.Now;
+        using var quiet = DataChanges.Quiet();
         await _store.UpdateAsync(v);
     }
 

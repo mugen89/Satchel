@@ -51,6 +51,16 @@ public abstract partial class PageViewModel : ObservableObject
     /// </summary>
     public virtual bool KeepOnRefresh => false;
 
+    /// <summary>
+    /// 2.0.0: something this page shows was changed in another window (a tab in its own window, or the main one): load it again
+    /// in place, keeping where you are, and say true. False (the default): it can't — a fresh page opens instead, where you
+    /// were (<see cref="ReloadParameter"/>), as F5 does.
+    /// </summary>
+    public virtual Task<bool> RefreshInPlaceAsync() => Task.FromResult(false);
+
+    /// <summary>2.0.0: busy with something a reload would interrupt (a video playing): changes made elsewhere wait for it.</summary>
+    public virtual bool IsBusyForInStep => false;
+
     public event Action? SearchFocusRequested;
 }
 
@@ -82,7 +92,8 @@ public sealed partial class NavItem : ObservableObject
         get
         {
             var keys = string.Join(" · ", new[] { CustomKeys, Shortcut }.Where(k => !string.IsNullOrEmpty(k)));
-            return keys.Length == 0 ? Title : $"{Title}  ({keys})";
+            var tip = keys.Length == 0 ? Title : $"{Title}  ({keys})";
+            return IsOut ? tip + " — in its own window" : tip;
         }
     }
 
@@ -95,6 +106,23 @@ public sealed partial class NavItem : ObservableObject
     [ObservableProperty] private bool _isFoldedAway;
     /// <summary>A private tab (it's only in the sidebar while private items are shown).</summary>
     [ObservableProperty] private bool _isPrivate;
+    /// <summary>In its own window (2.0.0): its sidebar entry brings that window forward.</summary>
+    [ObservableProperty] private bool _isOut;
+
+    /// <summary>Settings stays in the main window; every other tab can have its own.</summary>
+    public bool CanPopOut => Key != "Settings";
+    public string WindowMenuText => IsOut ? "Back into the main window" : "Open in its own window";
+    public string WindowMenuGlyph => IsOut ? Core.Glyphs.BackToWindow : Core.Glyphs.OpenInWindow;
+
+    /// <summary>Its sidebar button shows it as selected or not again (a click on a tab in its own window doesn't select it).</summary>
+    public void Resync() => OnPropertyChanged(nameof(IsSelected));
+
+    partial void OnIsOutChanged(bool value)
+    {
+        OnPropertyChanged(nameof(WindowMenuText));
+        OnPropertyChanged(nameof(WindowMenuGlyph));
+        OnPropertyChanged(nameof(Tooltip));
+    }
 
     /// <summary>The dashboard is home and Settings is where privacy is switched, so neither can be private.</summary>
     public bool CanBePrivate => Key is not ("Dashboard" or "Settings");

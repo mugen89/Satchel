@@ -7,7 +7,7 @@
              xmlns:svc="clr-namespace:Satchel.Services"
              xmlns:vm="clr-namespace:Satchel.ViewModels">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+        <StackPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
             <c:HeaderBar Margin="0,4,0,8" MinTitleWidth="220">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="Overview" Style="{StaticResource Title}" FontSize="22" />

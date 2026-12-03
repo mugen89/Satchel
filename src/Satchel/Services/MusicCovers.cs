@@ -140,6 +140,7 @@ public sealed class MusicCovers
         Finish(key, w, image);
         if (data == null || w.Track.Id == 0 || !Security.Crypto.IsUnlocked) return;
         int id = w.Track.Id;
+        using var quiet = DataChanges.Quiet();
         try
         {
             await _store.RunAsync(db =>

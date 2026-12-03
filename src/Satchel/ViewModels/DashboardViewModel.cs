@@ -876,6 +876,13 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         await RefreshAsync();
     }
 
+    /// <summary>2.0.0: changed in another window — every widget reads again.</summary>
+    public override async Task<bool> RefreshInPlaceAsync()
+    {
+        await RefreshAsync();
+        return true;
+    }
+
     /// <summary>The Inbox's unread count from an account's saved labels.</summary>
     private static int MailAccountUnread(string json) => new MailAccount { LabelsJson = json }.Labels().FirstOrDefault(l => l.Id == "INBOX")?.Unread ?? 0;
 

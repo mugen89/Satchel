@@ -79,6 +79,8 @@ public partial class App : Application
         // 1.5.15: the tracks' pictures, and the player in a window of its own
         services.AddSingleton<MusicCovers>();
         services.AddSingleton<MusicWindowService>();
+        // 2.0.0: any tab in its own window
+        services.AddSingleton<TabWindowService>();
         services.AddSingleton<PodcastService>();
         services.AddSingleton<WeatherService>();
         services.AddSingleton<FeedService>();

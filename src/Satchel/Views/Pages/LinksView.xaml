@@ -24,7 +24,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <DockPanel Margin="{Binding PageMargin, Source={x:Static core:LayoutState.Current}}">
+    <DockPanel Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
         <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="260">
             <StackPanel>
                 <TextBlock Text="Links" Style="{StaticResource PageTitle}" />

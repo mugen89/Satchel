@@ -376,6 +376,19 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
         if (Detail != null) await Detail.SaveAsync();
     }
 
+    /// <summary>
+    /// 2.0.0: changed in another window (a task moved on the Calendar) — the tasks are read again; the list you're in stays, and
+    /// the task you had open opens again as it is now.
+    /// </summary>
+    public override async Task<bool> RefreshInPlaceAsync()
+    {
+        int? open = Detail?.Task.Id;
+        await CloseDetailAsync();
+        await LoadAsync();
+        if (open is int id && _all.FirstOrDefault(t => t.Id == id) is { } task) await SelectAsync(task);
+        return true;
+    }
+
     [RelayCommand]
     private async Task ToggleDone(TaskItem? task)
     {
