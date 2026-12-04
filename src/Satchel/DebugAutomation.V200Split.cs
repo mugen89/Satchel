@@ -463,6 +463,17 @@ internal static partial class DebugAutomation
             await Unlock200(vm);
             await Until(() => vm.Shell?.SidePage is TasksViewModel, 60);
             await Task.Delay(600);
+            // what the unlock wrote is told now, and the page beside reads it again and is drawn before it closes: closed while
+            // its rows were still being made, it logged binding errors for them (2 runs in 3 since item 8; only a test is that quick)
+            // (not UntilIdle: just after unlocking, with both sides drawing, ApplicationIdle never came — the run hung)
+            DataChanges.FlushNow();
+            for (int i = 0; i < 2; i++)
+            {
+                await Until(() => vm.Shell?.SidePage is TasksViewModel { IsLoading: false }, 30);
+                // what's queued above Background is done: layout, drawing, the bindings' last tries (at most 2 s)
+                await Task.WhenAny(Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background).Task,
+                    Task.Delay(2000));
+            }
             shell = vm.Shell!;
             Check(log, shell.SideItem?.Key == "Tasks" && shell.SelectedItem?.Key is { } left && left != "Tasks", $"the start page (Tasks) is beside: the left shows {shell.SelectedItem?.Key}");
             await shell.CloseSide();

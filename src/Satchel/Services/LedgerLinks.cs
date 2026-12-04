@@ -197,6 +197,8 @@ public sealed class LedgerLinks
 
     public async Task<int> SyncGambleAsync()
     {
+        // 2.0.0: not in Recently changed — what Money keeps in step isn't anybody's edit (the session or trade itself is)
+        using var upkeep = DataChanges.Upkeep();
         if (!Crypto.IsUnlocked) return 0;
         if (_gambleBusy) { _gambleAgain = true; return 0; }
         _gambleBusy = true;
@@ -410,6 +412,8 @@ public sealed class LedgerLinks
 
     public async Task<int> SyncStocksAsync()
     {
+        // 2.0.0: not in Recently changed — what Money keeps in step isn't anybody's edit (the session or trade itself is)
+        using var upkeep = DataChanges.Upkeep();
         if (!Crypto.IsUnlocked) return 0;
         if (_stocksBusy) { _stocksAgain = true; return 0; }
         _stocksBusy = true;

@@ -56,7 +56,11 @@ public sealed partial class DataStore
         using var transaction = db.Database.BeginTransaction();
         var tx = (SqliteTransaction)transaction.GetDbTransaction();
         Bin.Arm(connection, tx);
-        var result = work(db);
+        // (what the delete changes on the way — tasks left in no list — isn't anybody's edit: not in Recently changed)
+        db.Binning = true;
+        T result;
+        try { result = work(db); }
+        finally { db.Binning = false; }
         var (_, deleted, size) = Bin.Measure(connection, tx);
         int? id = null;
         if (deleted > 0)

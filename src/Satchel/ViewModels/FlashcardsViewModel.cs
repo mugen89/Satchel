@@ -411,12 +411,14 @@ public sealed partial class FlashcardsViewModel : PageViewModel, IDisposable
         _queue.Remove(card);
         // Still learning (due within the next 20 minutes): keep it in this session.
         if (due <= DateTime.Now.AddMinutes(20)) _queue.Add(card);
-        await _store.RunAsync(db =>
-        {
-            db.Update(card);
-            db.Add(new ReviewLog { CardId = card.Id, DeckId = card.DeckId, ReviewedAt = DateTime.Now, Grade = grade, IntervalDays = card.IntervalDays, WasNew = wasNew });
-            db.SaveChanges();
-        });
+        // 2.0.0: studying isn't editing the card (not in Recently changed)
+        using (DataChanges.Upkeep())
+            await _store.RunAsync(db =>
+            {
+                db.Update(card);
+                db.Add(new ReviewLog { CardId = card.Id, DeckId = card.DeckId, ReviewedAt = DateTime.Now, Grade = grade, IntervalDays = card.IntervalDays, WasNew = wasNew });
+                db.SaveChanges();
+            });
         NextCard();
     }
 

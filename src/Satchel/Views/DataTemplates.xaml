@@ -157,6 +157,9 @@
     <DataTemplate DataType="{x:Type vm:InsightsViewModel}">
         <vp:InsightsView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RecentViewModel}">
+        <vp:RecentView />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:BinViewModel}">
         <vp:BinView />
     </DataTemplate>

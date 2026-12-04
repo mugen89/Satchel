@@ -467,6 +467,8 @@ public sealed class StockService
     /// </summary>
     public async Task<int> RefreshNewsAsync(bool force = false)
     {
+        // 2.0.0: not in Recently changed — prices and news aren't anybody's edit
+        using var upkeep = DataChanges.Upkeep();
         if (_newsBusy || !_market.IsAvailable || !Security.Crypto.IsUnlocked) return 0;
         if (!force && _newsAt is { } at && DateTime.Now - at < TimeSpan.FromMinutes(30)) return 0;
         if (!_settingsLoaded) await LoadSettingsAsync();
@@ -596,6 +598,8 @@ public sealed class StockService
     /// </summary>
     public async Task<bool> RefreshAsync(bool force = false)
     {
+        // 2.0.0: not in Recently changed — prices and news aren't anybody's edit
+        using var upkeep = DataChanges.Upkeep();
         if (_refreshing) return false;
         if (!_market.IsAvailable || !Security.Crypto.IsUnlocked)
         {

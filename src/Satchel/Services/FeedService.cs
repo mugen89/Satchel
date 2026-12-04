@@ -126,6 +126,8 @@ public sealed partial class FeedService
 
     public async Task<int> RefreshAllAsync(bool notify)
     {
+        // 2.0.0: not in Recently changed — what a feed brings isn't anybody's edit
+        using var upkeep = DataChanges.Upkeep();
         if (_busy || !_web.IsAvailable || !Security.Crypto.IsUnlocked) return 0;
         _busy = true;
         int added = 0;
@@ -165,6 +167,8 @@ public sealed partial class FeedService
     /// <summary>Reads one feed and stores items not seen before. The first import keeps only the latest few unread.</summary>
     public async Task<int> RefreshAsync(Feed feed, HashSet<string> known, bool firstImport, ParsedFeed? already = null)
     {
+        // 2.0.0: not in Recently changed — what a feed brings isn't anybody's edit
+        using var upkeep = DataChanges.Upkeep();
         var parsed = already;
         if (parsed == null)
         {

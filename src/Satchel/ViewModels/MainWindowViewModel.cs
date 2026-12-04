@@ -182,6 +182,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         try { await _services.GetRequiredService<Data.DataStore>().PurgeBinAsync(); }
         catch (Exception ex) { App.Log("Recently deleted: letting old things go", ex); }
+        // 2.0.0: and what's been in Recently changed for 30 days
+        try { await _services.GetRequiredService<Data.DataStore>().PurgeRecentAsync(); }
+        catch (Exception ex) { App.Log("Recently changed: letting old changes go", ex); }
     }
 
     private bool _updateNoticeShown;

@@ -20,12 +20,14 @@ public static partial class DataChanges
     public static readonly object Nobody = new();
 
     /// <summary>A page loading (what it reads is noted), what you do on a page, or quiet writes.</summary>
-    private sealed class Scope(object? page, bool quiet, bool loading)
+    private sealed class Scope(object? page, bool quiet, bool loading, bool upkeep = false, HashSet<string>? read = null)
     {
         public object? Page { get; } = page;
         public bool Quiet { get; } = quiet;
         public bool Loading { get; } = loading;
-        public HashSet<string> Read { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>2.0.0: nobody's edit (<see cref="DataChanges.Upkeep"/>).</summary>
+        public bool Upkeep { get; } = upkeep;
+        public HashSet<string> Read { get; } = read ?? new(StringComparer.OrdinalIgnoreCase);
     }
 
     private static readonly AsyncLocal<Scope?> Current = new();
@@ -108,6 +110,21 @@ public static partial class DataChanges
         Current.Value = new Scope(null, quiet: true, loading: false);
         return new Restore(before);
     }
+
+    /// <summary>
+    /// 2.0.0: writes that aren't anybody's edit — a refresh, a sync, the schedule a study session sets: <c>using var _ =
+    /// DataChanges.Upkeep();</c>. "Recently changed" leaves them out; other windows hear of them as before (whose doing they
+    /// are, and what a loading page reads, stay as they were).
+    /// </summary>
+    public static IDisposable Upkeep()
+    {
+        var before = Current.Value;
+        Current.Value = new Scope(before?.Page, before?.Quiet ?? false, before?.Loading ?? false, upkeep: true, before?.Read);
+        return new Restore(before);
+    }
+
+    /// <summary>2.0.0: what's written just now isn't anybody's edit: upkeep, quiet writes, or a page tidying up as it loads.</summary>
+    public static bool IsUpkeep => Current.Value is { } scope && (scope.Upkeep || scope.Quiet || scope.Loading);
 
     private sealed class Restore(Scope? before) : IDisposable
     {

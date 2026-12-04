@@ -263,6 +263,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Go("Flashcards", Glyphs.Education, "cards decks study learn"),
             Go("Clock", Glyphs.Timer, "timer stopwatch world clocks countdowns"),
             Go("Insights", Glyphs.Pulse, "charts stats statistics activity"),
+            Go("Recent", Glyphs.History, "recently changed edited modified recent history latest last edits what changed", "Recently changed"),
             Go("Bin", Glyphs.Delete, "recently deleted trash bin recycle restore undelete put back", "Recently deleted"),
             Go("Settings", Glyphs.Settings, "preferences options"),
             new() { Title = "Lock now", Glyph = Glyphs.Lock, Kind = "Security", Keywords = "lock sign out", Run = () => _session.LockAsync() },

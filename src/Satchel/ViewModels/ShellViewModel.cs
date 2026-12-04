@@ -108,6 +108,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Clock", "Clock", Glyphs.Timer, typeof(ClockViewModel), "Tools"),
             new NavItem("Insights", "Insights", Glyphs.Pulse, typeof(InsightsViewModel), "Tools"),
             // 2.0.0: what was deleted in any tab, for 30 days
+            new NavItem("Recent", "Recently changed", Glyphs.History, typeof(RecentViewModel), "Tools"),
             new NavItem("Bin", "Recently deleted", Glyphs.Delete, typeof(BinViewModel), "Tools"),
         ];
         SettingsItem = new NavItem("Settings", "Settings", Glyphs.Settings, typeof(SettingsViewModel), shortcut: "Ctrl+,");

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Reflection;
+using Microsoft.EntityFrameworkCore;
 using Satchel.Core;
 using Satchel.Models;
 using Satchel.Services;
@@ -22,6 +24,10 @@ public sealed class BinKind
     internal Func<AppDbContext, int, bool> Visible { get; init; } = (_, _) => true;
     /// <summary>What opens it in its tab, by id (null: the tab alone).</summary>
     public Func<int, object?>? Open { get; init; }
+    /// <summary>2.0.0, Recently changed: these rows as they're stored, private ones too (that context keeps track of them).</summary>
+    internal Func<AppDbContext, List<int>, List<Entity>> Stored { get; init; } = (_, _) => [];
+    /// <summary>… and which of them are still there, out of any trash, and to be seen as things are shown just now.</summary>
+    internal Func<AppDbContext, List<int>, List<int>> Live { get; init; } = (_, _) => [];
 
     /// <summary>"board", "3 boards".</summary>
     public string Text(int count) => count == 1 ? One : $"{count} {Many}";
@@ -45,6 +51,8 @@ public static class BinKinds
 {
     private static readonly Dictionary<Type, BinKind> ByType = [];
     private static readonly Dictionary<string, BinKind> ByName = new(StringComparer.Ordinal);
+    private static readonly Dictionary<Type, BinKind> ListedByType = [];
+    private static readonly Dictionary<string, BinKind> ListedByName = new(StringComparer.Ordinal);
 
     static BinKinds()
     {
@@ -141,9 +149,14 @@ public static class BinKinds
         K<SoftwarePlace>("Software", "place", "places");
         K<SoftwareList>("Software", "list", "lists", open: id => "list:" + id);
         K<SoftwareCategory>("Software", "category", "categories");
+
+        // 2.0.0, Recently changed lists these too (they aren't the bin's: deleted, they wait in trashes of their own)
+        K<Note>("Notes", "note", "notes", open: id => id, live: n => !n.IsTrashed, bin: false);
+        K<VaultFile>("Files", "file", "files", open: id => id, live: f => f.TrashedAt == null, bin: false);
     }
 
-    private static void K<T>(string tab, string one, string many, Func<T, string?>? title = null, Func<int, object?>? open = null, long? bits = null)
+    private static void K<T>(string tab, string one, string many, Func<T, string?>? title = null, Func<int, object?>? open = null, long? bits = null,
+        Expression<Func<T, bool>>? live = null, bool bin = true)
         where T : Entity
     {
         var kind = new BinKind
@@ -155,8 +168,18 @@ public static class BinKinds
             Bits = bits ?? TabBits.Of(tab),
             TitleOf = title == null ? null : item => title((T)item),
             Visible = (db, id) => db.Set<T>().Any(x => x.Id == id),
-            Open = open
+            Open = open,
+            Stored = (db, ids) => db.Set<T>().IgnoreQueryFilters().AsTracking().Where(x => ids.Contains(x.Id)).AsEnumerable().Cast<Entity>().ToList(),
+            Live = (db, ids) =>
+            {
+                var q = db.Set<T>().Where(x => ids.Contains(x.Id));
+                if (live != null) q = q.Where(live);
+                return q.Select(x => x.Id).ToList();
+            }
         };
+        ListedByType[typeof(T)] = kind;
+        ListedByName[typeof(T).Name] = kind;
+        if (!bin) return;
         ByType[typeof(T)] = kind;
         ByName[typeof(T).Name] = kind;
     }
@@ -167,6 +190,14 @@ public static class BinKinds
     public static BinKind? Of(string name) => ByName.GetValueOrDefault(name);
 
     public static IEnumerable<BinKind> All => ByType.Values;
+
+    /// <summary>2.0.0: what "Recently changed" lists — what the bin keeps, and notes and the File vault's files.</summary>
+    public static BinKind? Listed(Type type) => ListedByType.GetValueOrDefault(type);
+
+    /// <inheritdoc cref="Listed(Type)"/>
+    public static BinKind? Listed(string name) => ListedByName.GetValueOrDefault(name);
+
+    public static IEnumerable<BinKind> AllListed => ListedByType.Values;
 
     private static string? First(params string?[] texts) => texts.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
 

@@ -150,6 +150,11 @@ public sealed class AppDbContext : DbContext
     public DbSet<StockNewsItem> StockNews => Set<StockNewsItem>();
     // 2.0.0: Recently deleted (what each delete took is kept in BinCells, a table of its own: see Bin)
     public DbSet<BinEntry> BinEntries => Set<BinEntry>();
+    // 2.0.0: Recently changed (one row per thing: see RecentInterceptor)
+    public DbSet<RecentChange> RecentChanges => Set<RecentChange>();
+
+    /// <summary>2.0.0: a delete into Recently deleted is running on this context: what it changes on the way isn't anybody's edit.</summary>
+    internal bool Binning { get; set; }
 
     /// <summary>
     /// "Show private items" as it was when this context was created. The query filters below read it, and EF passes it
@@ -224,7 +229,7 @@ public sealed class AppDbContext : DbContext
         else options.UseSqlite();
         options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
         // 2.0.0: what's read and written keeps tabs in their own windows in step
-        options.AddInterceptors(Services.DataChanges.Interceptor, BinInterceptor.Instance);
+        options.AddInterceptors(Services.DataChanges.Interceptor, BinInterceptor.Instance, RecentInterceptor.Instance);
 #if DEBUG
         if (SqlLog is { } log) options.LogTo(log, [DbLoggerCategory.Database.Command.Name], Microsoft.Extensions.Logging.LogLevel.Information);
 #endif
@@ -248,6 +253,9 @@ public sealed class AppDbContext : DbContext
                 else if (prop.PropertyType == typeof(byte[])) pb.HasConversion(EncryptedBytes);
             }
         }
+
+        b.Entity<RecentChange>().HasIndex(r => r.ChangedAt);
+        b.Entity<RecentChange>().HasIndex(r => new { r.ItemType, r.ItemId });
 
         b.Entity<Note>().HasOne<Notebook>().WithMany().HasForeignKey(n => n.NotebookId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Note>().HasIndex(n => n.NotebookId);

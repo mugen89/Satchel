@@ -207,6 +207,19 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
     kept stays encrypted as it was.
   - If what it belonged to has been deleted for good since (a sticky note's board), it says so and nothing changes.
   - A pinned thing in Recently deleted keeps its pin, hidden, until it's back or gone for good.
+- **Recently changed** — what you added or changed lately, in any tab, newest first.
+  - It's under Tools in the sidebar, above Recently deleted (or type "changed" in Ctrl+K). Things are listed by day,
+    with their tab and the time, and what you added lately says **New**.
+  - **Today**, **Week** or **Month** says how far back. Pick a tab to see only its things, or search.
+  - A click opens it where it is: the task in Tasks, the note in Notes, the board on the Board. Things saved together
+    (four bookmarks added at once, an import) are one row that opens their tab.
+  - Only your own changes count. News from feeds and channels, prices, what Money keeps in step with Gamble and Stocks,
+    a flashcard's next review, or a tab tidying up as it opens aren't on it. Neither is a save that changes nothing,
+    only the order of a list, or puts a thing in a trash.
+  - Things in a trash, deleted, private (while private items are hidden) or in a private tab aren't listed. The list
+    is kept encrypted like everything else, and a change goes from it after 30 days.
+  - **Clear** starts the list again; nothing you changed is undone.
+  - Beside another tab, or in its own window, it follows what you change there.
 
 ### Fixed
 

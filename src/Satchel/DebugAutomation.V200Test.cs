@@ -34,7 +34,8 @@ namespace Satchel;
 /// side (DebugAutomation.V200Split.cs): SplitOpen, SplitInStep, SplitKeys, SplitWindows, SplitRestore, SplitDrag, SplitLayout,
 /// SplitLook. Pin anything to the sidebar (DebugAutomation.V200Pins.cs): PinOpen, PinKinds, PinLive, PinOrder, PinLock, PinLook. One
 /// bin for everything (DebugAutomation.V200Bin.cs): BinCapture, BinUndo, BinPrivacy, BinPurge, BinConflict, BinTabs, BinPins,
-/// BinPage, BinLook.
+/// BinPage, BinLook. Recently changed (DebugAutomation.V200Recent.cs): RecentLog, RecentUpkeep, RecentPrivacy, RecentPurge,
+/// RecentPage, RecentInStep, RecentLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -130,6 +131,13 @@ internal static partial class DebugAutomation
                          ("BinPins", () => BinPins200Async(vm, log)),
                          ("BinPage", () => BinPage200Async(window, vm, dir, log)),
                          ("BinLook", () => BinLook200Async(window, vm, dir, log)),
+                         ("RecentLog", () => RecentLog200Async(log)),
+                         ("RecentUpkeep", () => RecentUpkeep200Async(log)),
+                         ("RecentPrivacy", () => RecentPrivacy200Async(log)),
+                         ("RecentPurge", () => RecentPurge200Async(log)),
+                         ("RecentPage", () => RecentPage200Async(window, vm, dir, log)),
+                         ("RecentInStep", () => RecentInStep200Async(window, vm, dir, log)),
+                         ("RecentLook", () => RecentLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

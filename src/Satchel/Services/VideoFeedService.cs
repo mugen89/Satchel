@@ -98,6 +98,8 @@ public sealed partial class VideoFeedService
     /// <summary>Checks every followed channel. Returns how many new videos were found.</summary>
     public async Task<int> RefreshAllAsync(bool notify)
     {
+        // 2.0.0: not in Recently changed — what a channel brings isn't anybody's edit
+        using var upkeep = DataChanges.Upkeep();
         if (_busy || !_web.IsAvailable || !Security.Crypto.IsUnlocked) return 0;
         _busy = true;
         _storedThisRun = 0;
@@ -185,6 +187,8 @@ public sealed partial class VideoFeedService
     /// <summary>Imports a channel's latest uploads. On the first import only very recent videos are marked new.</summary>
     public async Task<int> RefreshChannelAsync(VideoChannel channel, HashSet<string> known, bool firstImport)
     {
+        // 2.0.0: not in Recently changed — what a channel brings isn't anybody's edit
+        using var upkeep = DataChanges.Upkeep();
         var xml = await _web.GetStringAsync(YouTube.FeedUrl(channel.YoutubeId));
         if (xml == null)
         {
