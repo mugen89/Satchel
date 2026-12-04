@@ -185,6 +185,15 @@
                         <Button.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Pin to top" Icon="{x:Static core:Glyphs.Pin}" Command="{Binding TogglePinCommand}" />
+                                <!-- 2.0.0: the project pinned to the sidebar, one click away under the tabs (or unpinned) -->
+                                <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding Selected}">
+                                    <MenuItem.Header>
+                                        <MultiBinding Converter="{StaticResource SidebarPinText}">
+                                            <Binding Path="Selected" />
+                                            <Binding Path="(core:PinState.Version)" />
+                                        </MultiBinding>
+                                    </MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Header="Cover image…" Icon="{x:Static core:Glyphs.Picture}" Command="{Binding PickCoverCommand}" />
                                 <MenuItem Header="Paste cover image" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding PasteCoverCommand}" />
                                 <MenuItem Header="Remove cover" Icon="{x:Static core:Glyphs.Close}" Command="{Binding RemoveCoverCommand}" />

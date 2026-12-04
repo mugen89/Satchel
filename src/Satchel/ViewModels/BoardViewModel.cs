@@ -61,6 +61,9 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
     public IReadOnlyList<ColorOption> LinkColors => Palettes.Tags;
 
     [ObservableProperty] private Board? _selectedBoard;
+
+    /// <summary>2.0.0: the board open (the top bar's pin button pins it to the sidebar).</summary>
+    public override SidebarPin? PinTarget => SidebarPin.For(SelectedBoard);
     [ObservableProperty] private double _zoom;
     [ObservableProperty] private BoardLink? _selectedLink;
 

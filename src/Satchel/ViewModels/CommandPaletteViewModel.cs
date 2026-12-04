@@ -299,6 +299,18 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
                 Subtitle = "Or Ctrl+click a tab in the sidebar — or Shift+Enter on one here",
                 Run = () => { _shell.OpenPicker(); return Task.CompletedTask; }
             });
+        // 2.0.0: the note, board, spreadsheet, playlist, project or cheat sheet open, pinned to the sidebar (or unpinned)
+        if (_shell.ActivePin is { } pin)
+        {
+            bool pinned = _shell.IsPinned(pin);
+            list.Add(new PaletteItem
+            {
+                Title = pinned ? $"Unpin this {pin.KindText} from the sidebar" : $"Pin this {pin.KindText} to the sidebar",
+                Glyph = pinned ? Glyphs.Unpin : Glyphs.Pin, Kind = "View", Keywords = "pin unpin sidebar shortcut quick access keep handy favourite favorite",
+                Subtitle = pinned ? "" : "One click away, under the tabs",
+                Run = () => _shell.TogglePinAsync(pin)
+            });
+        }
         if (_music.HasTrack)
         {
             list.Add(new PaletteItem
@@ -374,7 +386,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         else
         {
             var terms = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            foreach (var c in _commands.Where(c => terms.All(t => c.Title.Contains(t, StringComparison.OrdinalIgnoreCase) || c.Keywords.Contains(t, StringComparison.OrdinalIgnoreCase))).Take(6))
+            // (2.0.0: a command whose name starts with what's typed comes first — "pin" finds Pin this note…, not a tab whose
+            // keywords happen to hold "pin")
+            foreach (var c in _commands.Where(c => terms.All(t => c.Title.Contains(t, StringComparison.OrdinalIgnoreCase) || c.Keywords.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                         .OrderBy(c => c.Title.StartsWith(q, StringComparison.OrdinalIgnoreCase) ? 0 : 1).Take(6))
                 Results.Add(c);
             foreach (var r in SearchService.Filter(_index, q, 30).Where(r => _shell.CanOpen(r.Page)))
             {

@@ -205,6 +205,8 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void OnDataChanged(IReadOnlyDictionary<object, HashSet<string>> changes)
     {
+        // 2.0.0: a pinned thing renamed, trashed or restored
+        OnPinsDataChanged(changes);
         if (_disposed || (_tabWindows.Count == 0 && SidePage == null)) return;
         foreach (var gone in _inStepAt.Keys.Where(p => !_pages.ContainsValue(p)).ToList()) _inStepAt.Remove(gone);
         foreach (var gone in _behind.Keys.Where(p => !_pages.ContainsValue(p)).ToList()) _behind.Remove(gone);

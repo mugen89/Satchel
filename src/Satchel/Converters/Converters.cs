@@ -345,6 +345,18 @@ public sealed class SameObjectConverter : IMultiValueConverter
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+/// <summary>
+/// 2.0.0: [an item, <see cref="PinState.Version"/>] → "Pin to the sidebar" or "Unpin from the sidebar" (the version is only there
+/// so the words change when the pins do).
+/// </summary>
+public sealed class SidebarPinTextConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture) =>
+        values.Length > 0 && PinState.IsPinned(SidebarPin.For(values[0])) ? "Unpin from the sidebar" : "Pin to the sidebar";
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>true when all bound values are equal (compares ToString()).</summary>
 public sealed class AllEqualConverter : IMultiValueConverter
 {

@@ -9,16 +9,21 @@
     <DockPanel Margin="28,14,24,16">
         <!-- Header -->
         <Grid DockPanel.Dock="Top" Margin="-8,0,-8,8">
-            <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Close}" FontSize="12" Command="{Binding Owner.CloseEditorCommand}" ToolTip="Close (Esc)" />
-                <Border Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="11" Padding="9,3" VerticalAlignment="Center" Margin="6,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Note.TypeGlyph}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding Note.TypeName}" FontSize="12" Margin="6,0,0,0" Foreground="{DynamicResource TextMutedBrush}" />
-                    </StackPanel>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- (2.0.0: in a narrow space — beside another tab — the note's type gives way to the buttons instead of going under them) -->
+            <DockPanel ClipToBounds="True">
+                <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Close}" FontSize="12" Command="{Binding Owner.CloseEditorCommand}" ToolTip="Close (Esc)" />
+                <Border Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="11" Padding="9,3" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="6,0,6,0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Note.TypeGlyph}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding Note.TypeName}" FontSize="12" Margin="6,0,0,0" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
                 </Border>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            </DockPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
                 <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Pin}" IsChecked="{Binding Note.IsPinned}" ToolTip="Pin to top" />
                 <Grid>
                     <Button x:Name="ColorButton" Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.Palette}" Click="OnColorButton" ToolTip="Card color" />

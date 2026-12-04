@@ -34,6 +34,7 @@
     <conv:AllEqualConverter x:Key="AllEqual" />
     <conv:LevelDotBrushConverter x:Key="LevelDot" />
     <conv:SameObjectConverter x:Key="SameObject" />
+    <conv:SidebarPinTextConverter x:Key="SidebarPinText" />
     <conv:BoolToGridLengthConverter x:Key="BoolToGridLength" />
     <conv:RatingStarConverter x:Key="RatingStar" />
     <conv:RatingBrushConverter x:Key="RatingBrush" />

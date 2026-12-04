@@ -681,6 +681,15 @@
                             <MenuItem Header="Turn into a checklist…" Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding TurnIntoNoteCommand}"
                                       ToolTip="Every note becomes an item in a new note in Notes; connected notes go under the note they're connected to" />
                             <MenuItem Header="Select all notes" Icon="{x:Static core:Glyphs.Tiles}" Command="{Binding SelectAllCommand}" InputGestureText="Ctrl+A" />
+                            <!-- 2.0.0: the board pinned to the sidebar, one click away under the tabs (or unpinned) -->
+                            <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding SelectedBoard}">
+                                <MenuItem.Header>
+                                    <MultiBinding Converter="{StaticResource SidebarPinText}">
+                                        <Binding Path="SelectedBoard" />
+                                        <Binding Path="(core:PinState.Version)" />
+                                    </MultiBinding>
+                                </MenuItem.Header>
+                            </MenuItem>
                             <MenuItem Header="{Binding SelectedBoard.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark board private'}"
                                       Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding SelectedBoard}" />
                             <Separator />

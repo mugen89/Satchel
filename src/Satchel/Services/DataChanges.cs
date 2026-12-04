@@ -44,10 +44,10 @@ public static partial class DataChanges
         "KeyValues", "SecureValues", "sqlite_master", "sqlite_schema", "sqlite_sequence", "__EFMigrationsHistory", "SET"
     };
 
-    /// <summary>A tab is in its own window, or two are side by side: writes are noted.</summary>
-    public static bool Watching => _tabWindowsOpen || _sideBySide;
+    /// <summary>A tab is in its own window, two are side by side, or something is pinned to the sidebar: writes are noted.</summary>
+    public static bool Watching => _tabWindowsOpen || _sideBySide || _pinned;
 
-    private static volatile bool _tabWindowsOpen, _sideBySide;
+    private static volatile bool _tabWindowsOpen, _sideBySide, _pinned;
 
     /// <summary>Tabs are in their own windows (<see cref="Services.TabWindowService"/>).</summary>
     public static bool TabWindowsOpen
@@ -61,6 +61,13 @@ public static partial class DataChanges
     {
         get => _sideBySide;
         set => _sideBySide = value;
+    }
+
+    /// <summary>2.0.0: something is pinned to the sidebar (its title there follows a rename, the trash…).</summary>
+    public static bool Pinned
+    {
+        get => _pinned;
+        set => _pinned = value;
     }
 
     /// <summary>What was written, by whom (a page, or <see cref="Nobody"/>) — on the UI thread, once things have been quiet for a moment.</summary>

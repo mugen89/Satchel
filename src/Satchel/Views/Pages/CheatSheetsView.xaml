@@ -118,6 +118,15 @@
                                     <MenuItem Header="3 columns" Command="{Binding SetColumnsCommand}" CommandParameter="3" />
                                     <MenuItem Header="4 columns" Command="{Binding SetColumnsCommand}" CommandParameter="4" />
                                 </MenuItem>
+                                <!-- 2.0.0: the cheat sheet pinned to the sidebar, one click away under the tabs (or unpinned) -->
+                                <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding Selected}">
+                                    <MenuItem.Header>
+                                        <MultiBinding Converter="{StaticResource SidebarPinText}">
+                                            <Binding Path="Selected" />
+                                            <Binding Path="(core:PinState.Version)" />
+                                        </MultiBinding>
+                                    </MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
                                           Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" IsEnabled="{Binding CanEdit}" />
                                 <Separator />

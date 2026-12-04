@@ -54,6 +54,9 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable, Control
     /// <summary>After the pages are read again (F5, private items shown or hidden), the note that was open opens again.</summary>
     public override object? ReloadParameter => Editor?.Note.Id;
 
+    /// <summary>2.0.0: the note open in the editor (the top bar's pin button pins it to the sidebar).</summary>
+    public override SidebarPin? PinTarget => SidebarPin.For(Editor?.Note);
+
     public SideFilter AllFilter { get; }
     public SideFilter JournalFilter { get; }
     public SideFilter ArchiveFilter { get; }

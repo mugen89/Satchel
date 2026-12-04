@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using Satchel.Core;
 using Satchel.Security;
 
 namespace Satchel.Services;
@@ -321,6 +322,11 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private string _sideTabLast = "";
     /// <summary>2.0.0: how much of the window the tab beside takes (0.25–0.75; the divider drags it).</summary>
     [ObservableProperty] private double _sideShare = 0.5;
+    /// <summary>
+    /// 2.0.0: things pinned to the sidebar, in their order — a kind and an id each, never a title (the settings are read
+    /// before Satchel is unlocked).
+    /// </summary>
+    [ObservableProperty] private List<SidebarPin> _pins = [];
     /// <summary>1.5.16: pictures on the Music page (lists and card), and in the player (top bar, panel, its window, dashboard, board).</summary>
     [ObservableProperty] private bool _musicPictures = true;
     [ObservableProperty] private bool _musicPlayerPictures = true;

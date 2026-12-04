@@ -256,6 +256,71 @@
             <Setter Property="Padding" Value="13,0,8,0" />
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         </Style>
+
+        <!-- 2.0.0: a thing pinned to the sidebar (a click opens it; Ctrl+click: beside the open tab). Laid out as a tab. -->
+        <Style x:Key="PinRow" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Border x:Name="hover" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource SidebarHoverBrush}" Opacity="0" />
+                            <Grid Margin="13,0,8,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="22" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="icon" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock x:Name="label" Grid.Column="1" Text="{Binding Title}" Margin="14,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <!-- open now (on either side) -->
+                                <Ellipse x:Name="openDot" Grid.Column="1" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Right"
+                                         VerticalAlignment="Center" Visibility="Collapsed" />
+                            </Grid>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding HasColor}" Value="True">
+                                <Setter TargetName="icon" Property="Foreground" Value="{Binding ColorKey, Converter={StaticResource PaletteBrush}}" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="hover" Property="Opacity" Value="1" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                <Setter TargetName="openDot" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            </DataTrigger>
+                            <!-- icons only: the title is in the tooltip -->
+                            <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                <Setter TargetName="label" Property="Visibility" Value="Hidden" />
+                                <Setter TargetName="openDot" Property="Grid.Column" Value="0" />
+                                <Setter TargetName="openDot" Property="Margin" Value="0,0,-10,0" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 2.0.0: right-click a pin: open it (here or beside), move it, unpin it -->
+        <ContextMenu x:Key="PinMenu" x:Shared="False">
+            <MenuItem Header="Open" Icon="{Binding Glyph}"
+                      Command="{Binding PlacementTarget.Tag.OpenPinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Open beside the open tab" Icon="{x:Static core:Glyphs.SideBySide}" InputGestureText="Ctrl+click"
+                      Command="{Binding PlacementTarget.Tag.OpenPinBesideCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Move up" Icon="{x:Static core:Glyphs.ChevronUp}"
+                      Command="{Binding PlacementTarget.Tag.MovePinUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <MenuItem Header="Move down" Icon="{x:Static core:Glyphs.ChevronDown}"
+                      Command="{Binding PlacementTarget.Tag.MovePinDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <Separator />
+            <MenuItem Header="Unpin from the sidebar" Icon="{x:Static core:Glyphs.Unpin}"
+                      Command="{Binding PlacementTarget.Tag.UnpinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+        </ContextMenu>
     </UserControl.Resources>
 
     <Grid>
@@ -278,6 +343,35 @@
                 </Grid>
 
                 <StackPanel DockPanel.Dock="Bottom">
+                    <!-- 2.0.0: things pinned to the sidebar, one click away under the tabs (drag one onto another to move it) -->
+                    <StackPanel x:Name="PinsPanel" Visibility="{Binding HasPins, Converter={StaticResource BoolToVis}}">
+                        <Grid Height="23" Margin="0,8,0,0">
+                            <TextBlock Text="Pinned" Style="{StaticResource Overline}" Margin="14,0,8,2" VerticalAlignment="Bottom"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" Margin="12,6,12,0" VerticalAlignment="Center"
+                                    Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                        <ScrollViewer MaxHeight="218" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding Pins}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:PinItem}">
+                                        <Border x:Name="drop" CornerRadius="{DynamicResource RadiusSmall}" Background="Transparent"
+                                                b:DnD.DragData="{Binding}" b:DnD.Group="pin"
+                                                b:DnD.DropCommand="{Binding DataContext.DropOnPinCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <Button Style="{StaticResource PinRow}" ToolTip="{Binding Tooltip}"
+                                                    Command="{Binding DataContext.OpenPinCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource PinMenu}" />
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="drop" Property="b:DnD.IsDragOver" Value="True">
+                                                <Setter TargetName="drop" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
                     <Border Style="{StaticResource Divider}" Margin="6,8,6,8" />
                     <RadioButton Style="{StaticResource NavItem}" DataContext="{Binding SettingsItem}" Content="{Binding Title}" b:Ui.Icon="{Binding Glyph}"
                                  IsChecked="{Binding IsSelected, Mode=OneWay}" ToolTip="{Binding Tooltip}"
@@ -690,6 +784,21 @@
                     <Style TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsSplit}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <!-- 2.0.0: the note, board, spreadsheet, playlist, project or cheat sheet open, pinned to the sidebar (or unpinned) -->
+            <Button x:Name="PinButton" Width="32" Height="32" FontSize="13" Content="{x:Static core:Glyphs.Pin}"
+                    Command="{Binding TogglePinActiveCommand}" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{Binding PinActiveTip}"
+                    Visibility="{Binding CanPinActive, Converter={StaticResource BoolToVis}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsActivePinned}" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
                                 <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                             </DataTrigger>

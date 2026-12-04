@@ -167,6 +167,15 @@
                                 <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding DuplicateCommand}" />
                                 <MenuItem Header="{Binding Selected.IsFavorite, Converter={StaticResource BoolToString}, ConverterParameter='Remove from favorites|Favorite'}"
                                           Icon="{x:Static core:Glyphs.Star}" Command="{Binding ToggleFavoriteCommand}" />
+                                <!-- 2.0.0: the spreadsheet pinned to the sidebar, one click away under the tabs (or unpinned) -->
+                                <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding Selected}">
+                                    <MenuItem.Header>
+                                        <MultiBinding Converter="{StaticResource SidebarPinText}">
+                                            <Binding Path="Selected" />
+                                            <Binding Path="(core:PinState.Version)" />
+                                        </MultiBinding>
+                                    </MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
                                           Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
                                 <Separator />

@@ -642,6 +642,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             OnPropertyChanged(nameof(SelectedItem));
         }
         if (name == nameof(AppSettings.CollapsedSections)) ApplyFolding();
+        if (name == nameof(AppSettings.Pins)) OnPinsSettingChanged();
     }
 
     public async Task StartAsync()
@@ -655,6 +656,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (again.Contains(start)) start = MainFallback(start, again);
         if (side != null && string.Equals(side, start, StringComparison.OrdinalIgnoreCase)) start = MainFallback(start, again);
         var main = NavigateAsync(start, null);
+        // 2.0.0: what's pinned to the sidebar (read while the first tab opens)
+        var pins = StartPinsAsync();
         foreach (var key in again)
         {
             try { await PopOutAsync(key, activate: false); }
@@ -666,6 +669,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             catch (Exception ex) { App.Log($"Opening {side} beside", ex); }
         }
         await main;
+        await pins;
     }
 
     [RelayCommand]
@@ -883,6 +887,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     private async void OnPrivacyVisibilityChanged()
     {
         RebuildNav();
+        _ = RefreshPinsAsync();
         await ReloadPagesAsync(all: true);
     }
 
@@ -891,11 +896,14 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     {
         RebuildNav();
         OnPropertyChanged(nameof(SelectedItem));
+        _ = RefreshPinsAsync();
         await ReloadPagesAsync(all: true);
     }
 
     private async void OnPrivacyItemChanged(Entity item)
     {
+        // a pinned thing made private (or not): its pin hides (or comes back)
+        if (_settings.Current.Pins.Count > 0) _ = RefreshPinsAsync();
         // Something just became private while private items are hidden: the page reloads without it.
         if (item.IsPrivate && !_privacy.ShowPrivate) await ReloadPagesAsync(all: false);
     }
@@ -1144,6 +1152,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     public void Dispose()
     {
         _disposed = true;
+        StopPins();
         // tabs in their own windows close while Satchel is locked, and open again when it's unlocked
         _tabWindows.ClosedByYou -= OnTabWindowClosed;
         _tabWindows.CloseAll(remember: true);

@@ -243,6 +243,10 @@ public partial class ShellView : UserControl
     internal Controls.PageHost TestSideHost => SideHost;
     internal Controls.PageHost TestMainHost => MainHost;
 
+    /// <summary>Tests: the pinned things under the tabs, and the top bar's pin button.</summary>
+    internal FrameworkElement TestPinsPanel => PinsPanel;
+    internal FrameworkElement TestPinButton => PinButton;
+
     /// <summary>Tests: the divider dragged to this share, as you'd let it go.</summary>
     internal void TestDragDivider(double share)
     {

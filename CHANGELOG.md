@@ -184,6 +184,16 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Drag the line between the sides to give one more room; double-click it for half and half. Each side lays out for
     its own width. If the window gets too narrow for two, the side you're working in fills it (F6 switches).
   - It's still there after a lock or a restart.
+- **Pin anything to the sidebar** — a note, a board, a spreadsheet, a playlist, a project or a cheat sheet, one click
+  away under the tabs.
+  - Open one and click the new pin button in the top bar, or right-click it in its tab → *Pin to the sidebar*, or
+    type "pin" in Ctrl+K. The same again unpins it.
+  - A click on a pin opens it; **Ctrl+click** opens it beside the tab you're in. A dot marks the one that's open.
+    Right-click a pin to open it beside, move it up or down or unpin it — or drag it onto another pin.
+  - A pin follows a rename. One in the trash, or made private while private items are hidden, steps aside until it's
+    back; one deleted for good goes. The compact sidebar shows pins as icons.
+  - Satchel keeps only which thing each pin is, never its name, so nothing of them shows before it's unlocked.
+  - In Ctrl+K, a command whose name starts with what you type now comes first.
 
 ### Fixed
 
@@ -191,6 +201,7 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - Recipe book: scaling "1/2 cup" or "1½ cups" works (the amount was read as 1).
 - Calendar: in a narrow space (side by side, or a tab's own window) the month's title moves under the Today and arrow
   buttons instead of being cut off.
+- Notes: in a narrow space (side by side) the buttons at the top of a note no longer cover the note's type.
 
 ## 1.5.19 — 2026-12-03
 

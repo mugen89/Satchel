@@ -32,7 +32,8 @@ namespace Satchel;
 /// (DebugAutomation.V200Meals.cs): MealMath, MealStore, MealPrivacy, MealCalendar, MealPage, MealBasket, MealLook. Tray and quick
 /// capture (DebugAutomation.V200Tray.cs): TrayKeys, Capture, CaptureLocked, TrayHide, TrayLocked, TrayLook. Two tabs side by
 /// side (DebugAutomation.V200Split.cs): SplitOpen, SplitInStep, SplitKeys, SplitWindows, SplitRestore, SplitDrag, SplitLayout,
-/// SplitLook. Made-up names; nothing goes online and no link opens.
+/// SplitLook. Pin anything to the sidebar (DebugAutomation.V200Pins.cs): PinOpen, PinKinds, PinLive, PinOrder, PinLock, PinLook.
+/// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
 {
@@ -111,6 +112,12 @@ internal static partial class DebugAutomation
                          ("SplitDrag", () => SplitDrag200Async(window, vm, dir, log)),
                          ("SplitLayout", () => SplitLayout200Async(window, vm, dir, log)),
                          ("SplitLook", () => SplitLook200Async(window, vm, dir, log)),
+                         ("PinOpen", () => PinOpen200Async(window, vm, dir, log)),
+                         ("PinKinds", () => PinKinds200Async(vm, log)),
+                         ("PinLive", () => PinLive200Async(vm, log)),
+                         ("PinOrder", () => PinOrder200Async(vm, log)),
+                         ("PinLock", () => PinLock200Async(vm, log)),
+                         ("PinLook", () => PinLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

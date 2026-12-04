@@ -92,6 +92,9 @@ public sealed partial class CheatSheetsViewModel : PageViewModel, IDisposable, C
     /// <summary>F5, or private items shown or hidden: the same sheet again.</summary>
     public override object? ReloadParameter => Selected is { Id: > 0 } s ? s.Id : IsBuiltIn ? "satchel" : null;
 
+    /// <summary>2.0.0: the cheat sheet open (the top bar's pin button pins it to the sidebar); Satchel's own isn't one.</summary>
+    public override SidebarPin? PinTarget => SidebarPin.For(Selected);
+
     /// <summary>Satchel's own shortcuts, always up to date (not saved, not editable).</summary>
     public CheatSheet SatchelSheet { get; }
     public ObservableCollection<CheatSheet> Sheets { get; } = [];

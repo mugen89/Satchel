@@ -296,6 +296,9 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     /// <summary>Where to come back to when pages reload (private items shown or hidden, F5).</summary>
     public override object? ReloadParameter => Kind switch { MusicList.Queue => "queue", MusicList.All => "all", _ => Selected is { } p ? new ItemRef(p.Id, 0) : "all" };
 
+    /// <summary>2.0.0: the playlist open (the top bar's pin button pins it to the sidebar); the queue and All tracks aren't one.</summary>
+    public override SidebarPin? PinTarget => Kind == MusicList.Playlist ? SidebarPin.For(Selected) : null;
+
     // ----- reading -----
 
     private Task _reading = Task.CompletedTask;

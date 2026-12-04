@@ -53,6 +53,9 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
 
     [ObservableProperty] private string _filter = "Active";
     [ObservableProperty] private Project? _selected;
+
+    /// <summary>2.0.0: the project open (the top bar's pin button pins it to the sidebar).</summary>
+    public override SidebarPin? PinTarget => SidebarPin.For(Selected);
     [ObservableProperty] private string _tab = "Overview";
     [ObservableProperty] private string _newMilestone = "";
     [ObservableProperty] private string _newTask = "";

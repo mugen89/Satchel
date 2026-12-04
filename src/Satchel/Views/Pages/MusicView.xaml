@@ -95,6 +95,15 @@
                       Visibility="{Binding SourceUrl, Converter={StaticResource HasValueToVis}}" ToolTip="Tracks added to the YouTube playlist since you brought it in join at the end" />
             <MenuItem Header="Open on YouTube" Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding PlacementTarget.Tag.OpenPlaylistOnYouTubeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                       Visibility="{Binding SourceUrl, Converter={StaticResource HasValueToVis}}" />
+            <!-- 2.0.0: the playlist pinned to the sidebar, one click away under the tabs (or unpinned) -->
+            <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding}">
+                <MenuItem.Header>
+                    <MultiBinding Converter="{StaticResource SidebarPinText}">
+                        <Binding />
+                        <Binding Path="(core:PinState.Version)" />
+                    </MultiBinding>
+                </MenuItem.Header>
+            </MenuItem>
             <MenuItem Header="{Binding IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
                       Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding}" />
             <Separator />
@@ -802,6 +811,15 @@
                                 <MenuItem Header="Select all" Icon="{x:Static core:Glyphs.SelectAll}" InputGestureText="Ctrl+A" Command="{Binding SelectAllCommand}" />
                                 <MenuItem Header="Tags for its songs…" Icon="{x:Static core:Glyphs.Tag}" Command="{Binding TagPlaylistCommand}" />
                                 <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding RenamePlaylistCommand}" />
+                                <!-- 2.0.0: the playlist pinned to the sidebar, one click away under the tabs (or unpinned) -->
+                                <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding Selected}">
+                                    <MenuItem.Header>
+                                        <MultiBinding Converter="{StaticResource SidebarPinText}">
+                                            <Binding Path="Selected" />
+                                            <Binding Path="(core:PinState.Version)" />
+                                        </MultiBinding>
+                                    </MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
                                           Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
                                 <Separator />

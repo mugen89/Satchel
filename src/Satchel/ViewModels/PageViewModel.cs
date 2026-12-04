@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Satchel.Core;
 
 namespace Satchel.ViewModels;
 
@@ -44,6 +45,13 @@ public abstract partial class PageViewModel : ObservableObject
     /// where you were — Settings at the same section, Videos with the same video.
     /// </summary>
     public virtual object? ReloadParameter => null;
+
+    /// <summary>
+    /// 2.0.0: the note, board, spreadsheet, playlist, project or cheat sheet open on this page — what the top bar's pin button
+    /// pins to the sidebar (null: nothing that can be pinned). Worked out from what the page has open: the shell looks at it
+    /// again whenever the page changes something.
+    /// </summary>
+    public virtual SidebarPin? PinTarget => null;
 
     /// <summary>
     /// Something half-done that reading the page again would throw away (a mail being written, 1.5.0): F5 leaves this page

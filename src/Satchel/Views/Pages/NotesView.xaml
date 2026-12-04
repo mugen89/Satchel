@@ -14,6 +14,15 @@
                       Command="{Binding PlacementTarget.Tag.OpenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
             <MenuItem Header="Pin / unpin" Icon="{x:Static core:Glyphs.Pin}"
                       Command="{Binding PlacementTarget.Tag.TogglePinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <!-- 2.0.0: the note pinned to the sidebar, one click away under the tabs (or unpinned) -->
+            <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding}">
+                <MenuItem.Header>
+                    <MultiBinding Converter="{StaticResource SidebarPinText}">
+                        <Binding />
+                        <Binding Path="(core:PinState.Version)" />
+                    </MultiBinding>
+                </MenuItem.Header>
+            </MenuItem>
             <MenuItem Header="Color" Icon="{x:Static core:Glyphs.Palette}" ItemsSource="{x:Static core:Palettes.Notes}">
                 <MenuItem.ItemContainerStyle>
                     <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">

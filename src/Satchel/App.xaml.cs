@@ -72,6 +72,7 @@ public partial class App : Application
         services.AddSingleton<ReminderService>();
         services.AddSingleton<SeedService>();
         services.AddSingleton<SearchService>();
+        services.AddSingleton<PinService>();
         services.AddSingleton<WebService>();
         services.AddSingleton<VideoFeedService>();
         services.AddSingleton<PrivacyService>();

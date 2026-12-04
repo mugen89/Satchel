@@ -51,6 +51,9 @@ public sealed partial class SheetsViewModel : PageViewModel, IDisposable, Contro
     public ObservableCollection<SheetTab> Tabs { get; } = [];
 
     [ObservableProperty] private Spreadsheet? _selected;
+
+    /// <summary>2.0.0: the spreadsheet open (the top bar's pin button pins it to the sidebar).</summary>
+    public override SidebarPin? PinTarget => SidebarPin.For(Selected);
     [ObservableProperty] private SheetDocument? _document;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _formulaText = "";
