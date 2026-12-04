@@ -6,6 +6,138 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-12-03 to 12-04 — 2.0.0, items 1–11, packaged as version 1.6.0
+
+### Asked
+
+"- multiple git sign ins / - mayve a new tab invoicing -> for customize and making invoices + store and print. the
+invoicing may need amounts in words ( english and bulgarian) / - **Any tab in its own window** … The music this can be
+interesting to be able to detach tabs / -**Notification history and quiet hours** / - **Move to .NET 10** …" with more
+picks from `brainstorm.md`, ending "we are preparing a 2.0.0". Asked back, the answers were: only the checkbox items;
+"skip the transition for now i can not get .NET 10 here we will do that on another PC before the final release of
+2.0.0"; "Build them 1 by 1 with no releases until 2.0.0".
+
+On 2026-12-04: "once finished the current item lets wrap it up and list the remeaning features for other session" and
+"if possible prepare a minor release for the 11 features you did".
+
+### Result
+
+- **`2.0.0 plan.md`** (repo root): the picks in one order, 38 items, ticked as they're done, each with a line on what
+  it does and how to try it.
+- **Items 1–11 built**, each tested and committed on its own (branch `satchel-2.0`):
+  1. **Several GitHub accounts** — each with its own token, pins, notes, checks and hourly limit; one account or all
+     of them together; the 1.5.19 account moves in by itself.
+  2. **Invoicing** — a new tab: invoices, proformas, credit and debit notes; Bulgarian numbering; the amount in words in
+     Bulgarian and English; three looks of the page as it will print; Issue keeps the PDF in the File vault.
+  3. **Any tab in its own window** — the tab moves there as it was; windows keep in step; lock and restart bring them
+     back.
+  4. **The bell and quiet hours** — the last 100 messages with their buttons, a count of what was missed; quiet hours
+     hold reminders and news.
+  5. **Home & car** — a new tab: things, warranties and receipts, vehicles, jobs that come back, fuel and costs.
+  6. **Meals** — a new tab: the week's meals, the shopping list made from the recipes, the basket into Money.
+  7. **The tray and quick capture** — Satchel keeps running by the clock; Ctrl+Alt+Space in any app for a note or a
+     task, also while locked; a locked Satchel says that a reminder is due.
+  8. **Two tabs side by side** — Ctrl+click a tab; F6 between the sides; Ctrl+W for one again.
+  9. **Pins in the sidebar** — a note, a board, a spreadsheet, a playlist, a project or a cheat sheet.
+  10. **Recently deleted** — what you delete in any tab waits 30 days and comes back as it was.
+  11. **Recently changed** — what you added or changed in any tab lately, by day; a click opens it.
+- **Version 1.6.0** packaged with those eleven (asked for on 2026-12-04, an exception to "no releases until 2.0.0"). The
+  CHANGELOG's 2.0.0 section became the 1.6.0 section; items 12 and on collect under 2.0.0 again.
+- README: the new tabs and features, the keys and the test flag.
+
+### Built
+
+- **1** `Services/GitHubService.Accounts.cs`: the accounts, each with its own token and lists; the old account moved in.
+- **2** `Models/Invoicing.cs`, `Services/InvoiceService.cs`, `Services/AmountWords.cs` (the amount in words),
+  `Services/InvoiceRenderer.cs` (the page), `InvoicingViewModel` (+ `.Editor`), `InvoicingView`, the dialogs.
+- **3** `Services/DataChanges.cs`: an EF interceptor notes which tables each page read and who wrote what, so a page on
+  screen that another window changed reads again in place. `Services/TabWindowService.cs`, `TabWindowViewModel`,
+  `Views/TabWindow.xaml`, `ShellViewModel.TabWindows.cs`, `Core/WindowPlaces.cs`.
+- **4** `Services/NotificationService.cs`: the history, kept encrypted (SecureValues), the count, quiet hours.
+- **5** `Models/HomeCar.cs`, `Models/HomeMath.cs`, `Services/HomeService.cs`, the Home & car page and dialogs.
+- **6** `Models/Meals.cs`, `Services/MealService.cs`, `Services/ShoppingMath.cs`, `RecipeMath.Shopping.cs`, the Meals page
+  and dialogs.
+- **7** `Services/TrayService.cs`, `Services/CaptureService.cs`, `CaptureViewModel` + `Views/CaptureWindow.xaml`,
+  `Views/CornerToastWindow.xaml` (toasts by the clock).
+- **8** `ShellViewModel.SideBySide.cs`: a side for each page, its own bar, the divider.
+- **9** `Services/PinService.cs`, `Core/SidebarPin.cs`, `Core/PinState.cs`, `ShellViewModel.Pins.cs` (only each pin's
+  kind and id are kept).
+- **10** `Data/Bin.cs` (temporary triggers note every row a delete changes, in `BinCells`; putting back undoes them,
+  only where nothing changed since), `Data/BinKinds.cs` (91 kinds), the Recently deleted page; about 40 delete sites
+  go through it.
+- **11** `Data/DataStore.Recent.cs`: a save interceptor notes what's added or really changed (compared with what's
+  stored), not refreshes and syncs (`DataChanges.Upkeep()`), not what a delete changes on the way; the Recently changed
+  page.
+
+### Found and fixed while testing
+
+| Problem | Cause → fix |
+|---|---|
+| GitHub's Repositories tile said "1 forks" | → "1 fork". |
+| Recipe book: scaling "1/2 cup" or "1½ cups" gave 1 | Those fractions weren't read → they are now (found while building Meals). |
+| Home & car's calendar layer was teal | Its colour key didn't exist → brown, and a check that every layer's colour exists. |
+| Calendar beside another tab: the month's title was cut off | It shared a row with the buttons → it moves under them when narrow. |
+| Notes beside another tab: the buttons covered the note's type | → they no longer overlap. |
+| Recently changed: a change to a thing already on the list wasn't kept | The database reads without tracking, so the row read back wasn't saved → read with tracking. |
+| Recently changed beside another tab: its header was squeezed ("Recen…") | → the period, search and Clear go under the title when narrow. |
+| 1.4.3 test: renaming a file in the vault "didn't stick" since item 3 | The test edited a file nobody had opened, which the page never saves (as before) → the test opens it first, and checks the save. |
+| 1.5.1 test: the net worth was read before the games reached Money (a slow disk) | → it waits for them. |
+| 2.0.0 test, side by side: 31–52 binding errors in 2 runs out of 3, on item 10's build too | The test closed the Tasks page beside 0.6 s after unlocking, while it was still drawing what the unlock wrote → it waits until the page has read it and is drawn: none in 3 runs. |
+| 1.4.4 test: the study streak failed just after midnight | → fixed in the test. |
+
+### Checked
+
+On the hidden desktop, with throwaway data and made-up names. GitHub was only asked, read-only, for its list of releases;
+the 2.0.0 checks talk to a made-up GitHub, and no link was opened.
+
+- **`--debug-v200-test`**, a part per feature (68 parts), all passed, with pictures in light and dark: e.g. the amount in
+  words in Bulgarian and English, ЕИК / ЕГН / IBAN check digits, numbering, sums; windows and side by side keeping in
+  step; the bell's Open after locking; quiet hours past midnight; meal amounts in kg and g, ml and l; quick capture
+  while locked; pins following a rename and hiding in the bin; putting back a board with its notes and strings; what's
+  noted as a change and what isn't.
+- **Every older suite** after item 11 (42 runs on a frozen build, about 35 minutes): all passed but one check.
+  1.5.14's "saved as Z:…, found on the drive" failed once: the known race in Software's file check (1.5.19's entry
+  below). It passed 3 of 3 when run again. The 1.4.7 and 1.4.8 suites still log their old binding errors (below).
+- **Data from 1.5.19**: made by the 1.5.19 build (every tab seeded), then opened by the new one. A backup was made
+  before the upgrade, 9 tables were added (nothing else changed), the file's integrity check passed, nothing was logged
+  as an error, and the module checks gave the same results as on fresh data (one more reminder: a bill due in three
+  days was already there when Satchel started, so it was reminded at once).
+- **The package**: `Satchel-1.6.0-win-x64.zip` (85,057,500 bytes), checksum file matches, Satchel.exe is 1.6.0.0, the same 8 files as
+  before and no data or key files inside; unpacked into a fresh folder and started with a data folder of its own, it
+  ran without errors.
+
+### Not checked
+
+- A real tray icon and a real Ctrl+Alt+Space from another app (the tests only pretend to have them), a real second
+  monitor, your own mouse dragging tabs and pins (made-up input only), a real printer or PDF dialog, real GitHub
+  accounts (a made-up GitHub answered).
+- Updating from 1.5.19 through Settings → Updates (the package is made the same way as before).
+- Your own data.
+
+### Found, not changed (older, harmless)
+
+- The 1.4.7 and 1.4.8 suites report binding errors: Gamble's shared stat grid asks two pages for an Open command they
+  don't have (since 1.5.17; nothing breaks). For item 38.
+
+### Open items
+
+1. **Post the release** (packaged, not posted): `release\Satchel-1.6.0-win-x64.zip` + `.sha256`, notes in
+   `release\release-notes-1.6.0.md`, tag `v1.6.0`, title "Satchel 1.6.0".
+2. **The code**: committed on your computer (branch `satchel-2.0`: a commit per item, 3dcd405 to 706a142, then the
+   release 4ef26a0 and this log); pushing it to GitHub is your call (asked before, not answered).
+3. Try them (each item's "To try" is in `2.0.0 plan.md` under Done) and say what to change.
+4. Should the Notes trash also empty itself after 30 days, like Recently deleted? (Now it waits until you empty it.)
+5. **Left for the next sessions** (in `2.0.0 plan.md`, in this order): 12 Tags across tabs, 13 A clean-up pass,
+   14 Templates; GitHub: 15 Follow one issue or pull request, 16 Is it alive?, 17 Follow many at once, 18 Snooze a
+   project, 19 Everything since your version, 20 Who visits your repositories, 21 The list as a file; Notes, Tasks and
+   other tabs: 22 Tasks: many at once, 23 Notes: an outline beside long notes, 24 Notes: text from a picture, 25 Tasks:
+   streaks on repeating tasks, 26 Projects: a budget, 27 Contacts: gift ideas, 28 Software: settings files,
+   29 Software: what starts with Windows, 30 Software: PATH and environment variables; new tabs: 31 Habits, 32 Meters,
+   33 Licenses & keys, 34 Highlights, 35 Travel, 36 Audiobooks; before the release: 37 Move to .NET 10 (on your other
+   PC), 38 every older suite again, the version set to 2.0.0, the package.
+
+---
+
 ## 2026-12-03 — version 1.5.19 (GitHub groups, tags and notes; calendar holidays; dates dragged from other tabs)
 
 ### Asked
