@@ -360,10 +360,10 @@ The user's picks from the ten tab ideas, plus three of their own (recipe book, s
 *Recipe book, Learning, Snippets & prompts, Cheat sheets and Bucket list & countdowns are built — 1.4.4. Health and Skills
 (with Learning's courses counting towards a skill) are built — 1.4.5.*
 
-- [ ] **Meals** (M) — a week's meal plan from the recipe book, a shopping list made from it, and what the basket cost
-  (from Money's basket).
-- [ ] **Home & car** (M) — things you own (serial number, warranty end, receipt), recurring jobs (car service, filters,
-  boiler check, tyre change), car fuel and costs, insurance and registration renewals in the reminders.
+- [x] **Meals** (M) — a week's meal plan from the recipe book, a shopping list made from it, and what the basket cost
+  (from Money's basket). *(1.6.0)*
+- [x] **Home & car** (M) — things you own (serial number, warranty end, receipt), recurring jobs (car service, filters,
+  boiler check, tyre change), car fuel and costs, insurance and registration renewals in the reminders. *(1.6.0)*
 
 ## New tabs — maybe (2026-11-12)
 
@@ -426,7 +426,8 @@ a group icon and colour).*
   signature per account.
 - [ ] **Mail: rules** (M) — a sender or a subject → a label, a task or the vault, automatically; newsletters' unsubscribe
   links in one place.
-- [ ] **Recipe book → Meals** (M) — the week's plan picks from the book, and its shopping list adds up the recipes.
+- [x] **Recipe book → Meals** (M) — the week's plan picks from the book, and its shopping list adds up the recipes.
+  *(1.6.0: the Meals tab)*
 - [ ] **Snippets everywhere** (M) — a system-wide key (over any app) that opens a small snippet picker and pastes the
   filled-in snippet where you were typing.
 - [ ] **Bucket list on a map** (M) — the places of your bucket list (and where you've been) on a world map.
@@ -650,8 +651,8 @@ The original descriptions, still possible.
 
 **Across the app**
 
-- [ ] **Tray and quick capture** (M) — Satchel keeps running in the system tray, so reminders and checks continue;
-  a keyboard shortcut opens a quick note or task box from any app.
+- [x] **Tray and quick capture** (M) — Satchel keeps running in the system tray, so reminders and checks continue;
+  a keyboard shortcut opens a quick note or task box from any app. *(1.6.0: Ctrl+Alt+Space)*
 - [x] **Links between everything** (L) — type `[[` to link notes, projects, books and boards, see what links back to
   each item, and a graph view that moves like the corkboard strings. *Built in 1.5.5: `[[` in notes and board notes
   (Library documents too, as `[[Title]]`), Linked from on notes, projects, books, boards and documents, and the Links

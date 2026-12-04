@@ -43,8 +43,8 @@ box when it's built.
 - [ ] **A clean-up pass** (S–M) — once a month, a page of what went stale: tasks overdue for weeks, feeds you never
   open, channels you stopped watching, bookmarks never opened, notes untouched for a year. Keep or archive each in one
   click.
-- [ ] **Recently changed** (S) — everything edited in the last few days, across tabs, newest first, to find "the note I
-  changed yesterday" (Ctrl+K finds things by words; this goes by time).
+- [x] **Recently changed** (S) — everything edited in the last few days, across tabs, newest first, to find "the note I
+  changed yesterday" (Ctrl+K finds things by words; this goes by time). *(1.6.0)*
 
 ---
 

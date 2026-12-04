@@ -213,6 +213,18 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
 * **Setup** — currency, the day the month starts, categories (drag to order; archive), payees (rename / merge), items
   (regroup), keyword rules, import and export.
 
+**Invoicing** (1.6.0) — your own invoices, proformas and credit and debit notes. Your details (ЕИК, VAT number, МОЛ,
+IBAN, a logo) and your clients' (or from Contacts), numbers that follow on by themselves (10 digits; proformas on a row of
+their own), lines with quantity, unit, price, discount and VAT, the reason for 0 % VAT, and the amount in words in
+Bulgarian, English or both. The page beside the editor shows the invoice as it will print: three looks, a colour, A4 or
+US Letter, one language or both. *Issue* keeps the PDF in the File vault; *Paid*, overdue and *Cancel it* keep track;
+*Print* and *PDF*. A wrong ЕИК or ЕГН check digit, or a mistyped IBAN, gets a hint.
+
+**Home & car** (1.6.0) — what you own and what it needs: things with their serial number, price, warranty and receipt
+(kept in the File vault), vehicles with their plate and VIN, and jobs that come back (a service every year or 15,000 km,
+the insurance, the vignette, the boiler check), with reminders and a layer on the Calendar. Fuel and costs give a
+vehicle's l/100 km and what a kilometre costs; *Coming up* shows what's due, late or about to leave its warranty.
+
 **Stocks** — for following and keeping track of shares and funds, made for starting out. Prices from Yahoo Finance's
 public pages (a little delayed; only the tickers are sent), exchange rates into your currency.
 * **Watchlist** — today's move, a month's line, where the price sits in its year; find a stock or a fund by name or
@@ -306,6 +318,11 @@ times and a rating. *I cooked it* keeps a history (the date, a rating, a note fo
 step at a time (`→` or `Space`, `←`, `Esc`) with the ingredients beside it, and keeps the screen awake. **From a web
 page**: paste a recipe's link and Satchel reads it (most recipe sites publish their recipes in a standard format).
 Ingredients → a Shopping list in Tasks (ticked ones count as already at home), and a recipe as a PDF.
+
+**Meals** (1.6.0) — the week's breakfasts, lunches and dinners from the Recipe book (or just a name, such as "Pizza
+out"), ideas from your recipes, *Copy last week*, *Cooked*. The **shopping list** adds up the week's recipes, each scaled
+to how many it's for, by aisle and with what you paid last time; the **basket** goes into Money in one go, and *Baskets*
+shows what each week cost. Meals have their own layer on the Calendar.
 
 **Board** — free canvases of notes, **photos** and **link cards**:
 * Notes edit like the Notes tab: a floating toolbar with bold, italic, underline, strike, headings, **checklists**
@@ -571,6 +588,9 @@ couple of hours without a token, all of them each time with one; an unchanged pr
 release is announced and marked New (GitHub in the sidebar shows how many have news). Open one for its releases with their notes and download links; per project, what
 counts as news: releases (tags when it has none), pre-releases too, or every commit — and whether it tells you. Works
 without connecting a profile; disconnecting keeps them.
+* **Several accounts** (1.6.0) — connect a work account beside your own (⋯ → *Add another GitHub account…*). Pick one
+  above the list, or *All accounts* to see every account's repositories together. Each keeps its own token, pins, notes
+  and hourly limit, and is checked on its own schedule.
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -592,6 +612,27 @@ private items are shown, private tabs carry a small eye mark. The Dashboard and 
 commands; back / forward between pages (`Alt+←/→` or the mouse side buttons); every keyboard shortcut in a cheat sheet
 (`F1`) and, searchable, in Settings → Keyboard shortcuts; **F5** (or the ↻ next to the search box) refreshes every tab and
 checks mail, videos, feeds, stocks and GitHub at once; page transitions, animated reordering, toasts with *Undo*.
+
+**Tabs your way** (1.6.0):
+* **Any tab in its own window** — right-click a tab in the sidebar → *Open in its own window*, drag it out of the sidebar,
+  or use the button at the top. The first time it opens on your other monitor, then where you left it. What you change
+  in one window shows in the others; `Ctrl+W` puts the tab back.
+* **Two tabs side by side** — `Ctrl+click` a tab in the sidebar (or drag it onto the right of the page, or `Shift+Enter`
+  in `Ctrl+K`). `F6` moves between the sides, and `Ctrl+W` goes back to one tab. It's still there after a restart.
+* **Pins** — a note, a board, a spreadsheet, a playlist, a project or a cheat sheet one click away under the tabs: the pin
+  button in the top bar, right-click → *Pin to the sidebar*, or "pin" in `Ctrl+K`.
+* **The bell** — the last 100 messages and reminders with their buttons, and a number for what you may have missed.
+  **Quiet hours** (Settings → General) keep reminders and news in the bell until they end.
+* **The tray and quick capture** — with *Keep Satchel in the tray* on (Settings → General), closing the window leaves
+  reminders, timers, music and the checks running. `Ctrl+Alt+Space` in any app opens a box for a quick note or task. A
+  locked Satchel still says that a reminder is due, without saying what it is.
+
+**Recently deleted** (1.6.0, under Tools) — what you delete in any tab waits here for 30 days and comes back as it was,
+with what went with it (a board's sticky notes, a playlist's songs, a list's tasks). The Notes trash and the File vault's
+trash are listed here too.
+
+**Recently changed** (1.6.0, under Tools) — what you added or changed in any tab lately, by day, newest first; a click
+opens it where it is. Refreshes and syncs aren't on it, and a change goes after 30 days.
 
 ## Customization
 
@@ -646,6 +687,8 @@ encrypted); *Clear player data* removes them.
 * Copied secrets are excluded from clipboard history/cloud sync and wiped after a delay.
 * Stored unencrypted: UI settings, the optional password hint, structural data (dates, colours, order,
   positions), and the video player cache.
+* While Satchel is locked, quick capture asks for the password, saves and leaves Satchel locked. The bell and Recently
+  changed are encrypted like the rest; pins keep only which thing they are, never its name.
 * *Private* is about keeping things out of sight (screen sharing, someone looking over your shoulder) — the
   encryption is the same for every item.
 * **If you lose both the master password and the recovery key, the data cannot be recovered.** Keep backups.
@@ -678,6 +721,8 @@ Settings → Key bindings changes the keys for tabs and for private items; the d
 | `Space` / `K` in a video | Play / pause | `J` / `L`, `← / →` in a video | Back / forward 10 · 5 s |
 | `F` / `T` / `I` in a video | Full screen / theater / mini player | `N` / `Shift+. ,` in a video | Note / faster, slower |
 | `[[` in a note | Link to a note, project, book, board or document | `Ctrl+click` a link | Open what it links to |
+| `Ctrl+Alt+Space` in any app | Quick capture: a note or a task | `Ctrl+click` a tab in the sidebar | Open it beside the tab you're in |
+| `F6` | The other side (side by side) | `Ctrl+W` | One tab again / a tab's window back into the main one |
 
 ## Project structure
 
@@ -870,6 +915,11 @@ private ones), the month, week and agenda, the little calendars and the Today pa
 moved and put back, dropping in each view and one drag with made-up mouse input, and GitHub → Following's groups, tags
 and notes, with screenshots (`--debug-v1519-only <part,part>` runs some); `--debug-v1519-before <dir>` then
 `--debug-v1519-upgrade <dir>` on the same folder checks data from 1.5.18.
+`--debug-v200-test <dir>` checks the 2.0.0 work so far (in 1.6.0) on made-up data, a part per feature: several GitHub
+accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN checks, numbering, sums, the page), tabs in their own windows,
+the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey), side by side,
+pins, Recently deleted and Recently changed, with screenshots in light and dark (`--debug-v200-only <part,part>` runs
+some, such as `Meal` or `Recent`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

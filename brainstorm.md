@@ -20,6 +20,18 @@ Satchel already knows. Then everything else.
 
 ---
 
+## Done in 1.6.0 (2026-12-04)
+
+The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.6.0:
+
+- Your own two: **several GitHub accounts**, and **Invoicing**, a new tab.
+- **Any tab in its own window**, **Two tabs side by side** and **Pin anything to the sidebar** (ticked below).
+- **Notification history and quiet hours** (the bell) and **Tray and quick capture** (↺ PFA, ticked).
+- **Home & car** and **Meals**, new tabs (↺ PFA, ticked).
+- **One bin for everything** (*Recently deleted*) and **Recently changed** (↺ PTE, ticked).
+
+---
+
 ## Done in 1.5.19 (2026-12-03)
 
 - **GitHub → Following:** groups, tags and notes for the projects you follow (↺ PFA *Groups and tags*, ticked).
@@ -149,32 +161,32 @@ Satchel already knows. Then everything else.
   what you noticed, good or bad. Satchel adds the tab, what's open in it, the version and the window size. If you tick
   it, it also adds a picture of Satchel's window, never of other apps. The notes collect in Settings → Feedback. *Copy
   as a brief* makes a Markdown list to paste into our next session, and *Done* clears them. Nothing is sent anywhere.
-- [ ] ★ **Notification history and quiet hours** (S).
+- [x] ★ **Notification history and quiet hours** (S). *(1.6.0: the bell)*
   - A bell in the top bar keeps the last 100 toasts and reminders, with an unread count. Their buttons still work while
     that makes sense (Undo, Taken, Open).
   - Quiet hours (say 22:00–08:00, or while a video plays full screen) collect toasts silently instead of popping them
     up.
 - [ ] **Dates in plain words** (S). Every date box (tasks, events, bills, reminders, goals) would understand "today",
   "fri", "next mon", "in 3 days", "in 2 weeks", "25th", "dec 24" and "end of month". A preview shows the date it read.
-- [ ] **Tray and quick capture** ↺ PFA (M).
+- [x] **Tray and quick capture** ↺ PFA (M). *(1.6.0)*
 
 ### P2
 
 - [ ] **Drag between tabs** (M). For example: a task onto a Calendar day, a note or a file onto a board, a bookmark or a
   file onto a project, or a contact onto an event. It builds on 1.5.19's calendar dragging.
-- [ ] **Any tab in its own window** (M). Pop a tab out: the Calendar on the second monitor, a cheat sheet beside the app
-  it's about, a board at the side of the ultrawide. It stays in step with the main window.
-- [ ] **Two tabs side by side** (M–L). Split the window: Tasks beside the Calendar, Notes beside the Board, a Library
-  document beside a note. A 3440 px screen has room for both.
-- [ ] **Pin anything to the sidebar** (S). A note, a board, a sheet, a playlist, a project or a cheat sheet, pinned
-  under the tabs, one click away.
+- [x] **Any tab in its own window** (M). Pop a tab out: the Calendar on the second monitor, a cheat sheet beside the app
+  it's about, a board at the side of the ultrawide. It stays in step with the main window. *(1.6.0)*
+- [x] **Two tabs side by side** (M–L). Split the window: Tasks beside the Calendar, Notes beside the Board, a Library
+  document beside a note. A 3440 px screen has room for both. *(1.6.0)*
+- [x] **Pin anything to the sidebar** (S). A note, a board, a sheet, a playlist, a project or a cheat sheet, pinned
+  under the tabs, one click away. *(1.6.0)*
 - [ ] **One way to repeat** (S–M). Tasks, bills, events and now holidays each repeat in their own way. One editor for all
   of them, with the same choices: every 2 weeks, the last Friday, the first working day, weekdays only, until a date,
   skip one. It shows the same plain-words summary everywhere ("every 2nd Tuesday until June").
-- [ ] **One bin for everything** (M). Deleted notes, tasks, events, files, videos and songs go into one *Recently
-  deleted* list for 30 days, with Restore. Today each tab has its own Undo toast, gone in seconds.
-- [ ] **Recently changed** ↺ PTE (S), **Tags across tabs** ↺ PTE (M), **A clean-up pass** ↺ PTE (S–M), **Templates**
-  ↺ PFA (S).
+- [x] **One bin for everything** (M). Deleted notes, tasks, events, files, videos and songs go into one *Recently
+  deleted* list for 30 days, with Restore. Today each tab has its own Undo toast, gone in seconds. *(1.6.0)*
+- [x] **Recently changed** ↺ PTE (S). *(1.6.0)*
+- [ ] **Tags across tabs** ↺ PTE (M), **A clean-up pass** ↺ PTE (S–M), **Templates** ↺ PFA (S).
 
 ### P3
 
@@ -364,8 +376,8 @@ First the ones that reuse what Satchel already has.
 
 - [ ] **Habits** ↺ PFA (M). Today, the reminders and Insights are already there. *Streaks on repeating tasks* (above)
   would be a first step.
-- [ ] **Home & car** ↺ PFA (M). You picked it.
-- [ ] **Meals** ↺ PFA (M). You picked it.
+- [x] **Home & car** ↺ PFA (M). You picked it. *(1.6.0)*
+- [x] **Meals** ↺ PFA (M). You picked it. *(1.6.0)*
 - [ ] **Meters** ↺ PTE ★ (S–M) and **Licenses & keys** ↺ PTE ★ (S–M).
 - [ ] **Highlights** (S–M, new). Every highlight and quote in one place: the Library's highlights, Reading's quotes,
   notes on video timestamps and marked cheat-sheet rows. A few come back each day on Today (spaced like flashcards, so

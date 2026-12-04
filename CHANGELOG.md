@@ -5,7 +5,7 @@ What changed in each version of Satchel, newest first. The section of a version 
 
 Write each version as `## <version> — <date>`, with plain lists under `###` headings.
 
-## 2.0.0 — not released yet
+## 1.6.0 — 2026-12-04
 
 ### New
 
