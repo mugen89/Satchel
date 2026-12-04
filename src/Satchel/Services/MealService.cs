@@ -95,10 +95,13 @@ public sealed class MealService
     }
 
     /// <summary>Takes meals off the plan (the Recipe book keeps that they were cooked). Returns how to put them back.</summary>
-    public async Task<Func<Task>> DeleteAsync(IReadOnlyList<MealEntry> meals)
+    public async Task<Func<Task>> DeleteAsync(IReadOnlyList<MealEntry> meals, bool bin = true)
     {
         var ids = meals.Select(m => m.Id).ToList();
-        await _store.RunAsync(db => db.MealEntries.IgnoreQueryFilters().Where(m => ids.Contains(m.Id)).ExecuteDelete());
+        Func<AppDbContext, int> work = db => db.MealEntries.IgnoreQueryFilters().Where(m => ids.Contains(m.Id)).ExecuteDelete();
+        // 2.0.0: into Recently deleted, as one entry — not when it takes back what was just added
+        if (bin) await _store.BinAsync(meals, work);
+        else await _store.RunAsync(work);
         var copies = meals.ToList();
         return () => _store.RunAsync(db =>
         {

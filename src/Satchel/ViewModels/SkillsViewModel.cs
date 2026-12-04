@@ -406,7 +406,7 @@ public sealed partial class SkillsViewModel : PageViewModel, IDisposable
         if (Selected?.Id == skill.Id) Selected = null;
         if (_settings.Current.SkillTimerSkill == skill.Id) { _settings.Current.SkillTimerSkill = 0; _settings.Current.SkillTimerStart = null; }
         var parentId = skill.ParentId;
-        await _store.RunAsync(db =>
+        await _store.BinAsync(skill, db =>
         {
             db.Skills.Where(s => s.ParentId == skill.Id).ExecuteUpdate(u => u.SetProperty(s => s.ParentId, parentId));
             db.Courses.IgnoreQueryFilters().Where(c => c.SkillId == skill.Id).ExecuteUpdate(u => u.SetProperty(c => c.SkillId, (int?)null));

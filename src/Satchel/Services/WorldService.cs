@@ -135,7 +135,7 @@ public sealed class WorldService
         _store.RunAsync(db => db.WorldRelations.IgnoreQueryFilters().Where(r => r.Id == relation.Id).ExecuteDelete());
 
     /// <summary>Deletes a page and its relations; returns them whole, for Undo.</summary>
-    public Task<(WorldPage Page, List<WorldRelation> Relations)> DeletePageAsync(WorldPage page) => _store.RunAsync(db =>
+    public Task<(WorldPage Page, List<WorldRelation> Relations)> DeletePageAsync(WorldPage page) => _store.BinAsync(page, db =>
     {
         var whole = db.WorldPages.IgnoreQueryFilters().AsNoTracking().FirstOrDefault(p => p.Id == page.Id) ?? page;
         var relations = db.WorldRelations.IgnoreQueryFilters().AsNoTracking().Where(r => r.FromId == page.Id || r.ToId == page.Id).ToList();
@@ -153,7 +153,7 @@ public sealed class WorldService
     });
 
     /// <summary>Deletes a world with its pages and relations; returns them whole, for Undo.</summary>
-    public Task<(World World, List<WorldPage> Pages, List<WorldRelation> Relations)> DeleteWorldAsync(World world) => _store.RunAsync(db =>
+    public Task<(World World, List<WorldPage> Pages, List<WorldRelation> Relations)> DeleteWorldAsync(World world) => _store.BinAsync(world, db =>
     {
         var whole = db.Worlds.IgnoreQueryFilters().AsNoTracking().FirstOrDefault(w => w.Id == world.Id) ?? world;
         var pages = db.WorldPages.IgnoreQueryFilters().AsNoTracking().Where(p => p.WorldId == world.Id).ToList();

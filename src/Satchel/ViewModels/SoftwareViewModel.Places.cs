@@ -241,13 +241,20 @@ public sealed partial class SoftwareViewModel
             return;
         await FlushAsync();
         // its ticks and paths go with it; an entry only for this place becomes an entry for every place
+        var touched = _all.Where(s => s.At(place.Id) != null || (s.OnlyAt.Length > 0 && s.OnlyAtIds.Contains(place.Id))).ToList();
         foreach (var s in _all)
         {
             if (s.At(place.Id) != null) s.SetAt(place.Id, a => { a.Installed = null; a.Path = ""; a.Version = ""; a.CheckedAt = null; a.RanAt = null; a.ExitCode = null; });
             if (s.OnlyAt.Length > 0 && s.OnlyAtIds.Contains(place.Id)) s.SetOnlyAt(s.OnlyAtIds.Where(i => i != place.Id));
         }
+        // one entry in Recently deleted: putting the place back puts back what was known there
+        await _store.BinAsync(place, db =>
+        {
+            if (touched.Count > 0) db.UpdateRange(touched);
+            db.Remove(place);
+            db.SaveChanges();
+        });
         await FlushAsync();
-        await _store.DeleteAsync(place);
         Places.Remove(place);
         if (ReferenceEquals(ThisPlace, place)) ThisPlace = null;
         await RefreshHereAsync();

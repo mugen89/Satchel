@@ -72,14 +72,13 @@ public sealed class HomeService
     }
 
     /// <summary>A thing or a vehicle, with its jobs and its log (all of them, a private one too: nothing is left without its thing).</summary>
-    public Task DeleteAsync(HomeItem item) => _store.RunAsync(db =>
+    public Task DeleteAsync(HomeItem item) => _store.BinAsync(item, db =>
     {
-        using var tx = db.Database.BeginTransaction();
+        // 2.0.0: one entry in Recently deleted (its transaction is the bin's)
         db.HomeLogs.RemoveRange(db.HomeLogs.IgnoreQueryFilters().Where(l => l.ItemId == item.Id).ToList());
         db.HomeJobs.RemoveRange(db.HomeJobs.IgnoreQueryFilters().Where(j => j.ItemId == item.Id).ToList());
         db.HomeItems.Remove(item);
         db.SaveChanges();
-        tx.Commit();
     });
 
     public Task DeleteAsync(HomeJob job) => _store.DeleteAsync(job);

@@ -409,7 +409,7 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
                     // Undo the repeat too: the series moves back to this task.
                     task.Repeat = next.Repeat;
                     _all.Remove(next);
-                    await _store.DeleteAsync(next);
+                    await _store.DeleteForGoodAsync(next); // the next time of a repeat, taken back: not for Recently deleted
                 }
                 await _store.UpdateAsync(task);
                 ApplyFilter();

@@ -32,7 +32,9 @@ namespace Satchel;
 /// (DebugAutomation.V200Meals.cs): MealMath, MealStore, MealPrivacy, MealCalendar, MealPage, MealBasket, MealLook. Tray and quick
 /// capture (DebugAutomation.V200Tray.cs): TrayKeys, Capture, CaptureLocked, TrayHide, TrayLocked, TrayLook. Two tabs side by
 /// side (DebugAutomation.V200Split.cs): SplitOpen, SplitInStep, SplitKeys, SplitWindows, SplitRestore, SplitDrag, SplitLayout,
-/// SplitLook. Pin anything to the sidebar (DebugAutomation.V200Pins.cs): PinOpen, PinKinds, PinLive, PinOrder, PinLock, PinLook.
+/// SplitLook. Pin anything to the sidebar (DebugAutomation.V200Pins.cs): PinOpen, PinKinds, PinLive, PinOrder, PinLock, PinLook. One
+/// bin for everything (DebugAutomation.V200Bin.cs): BinCapture, BinUndo, BinPrivacy, BinPurge, BinConflict, BinTabs, BinPins,
+/// BinPage, BinLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -118,6 +120,16 @@ internal static partial class DebugAutomation
                          ("PinOrder", () => PinOrder200Async(vm, log)),
                          ("PinLock", () => PinLock200Async(vm, log)),
                          ("PinLook", () => PinLook200Async(window, vm, dir, log)),
+                         // One bin for everything
+                         ("BinCapture", () => BinCapture200Async(log)),
+                         ("BinUndo", () => BinUndo200Async(log)),
+                         ("BinPrivacy", () => BinPrivacy200Async(log)),
+                         ("BinPurge", () => BinPurge200Async(vm, log)),
+                         ("BinConflict", () => BinConflict200Async(log)),
+                         ("BinTabs", () => BinTabs200Async(vm, log)),
+                         ("BinPins", () => BinPins200Async(vm, log)),
+                         ("BinPage", () => BinPage200Async(window, vm, dir, log)),
+                         ("BinLook", () => BinLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

@@ -407,8 +407,8 @@ public sealed partial class VaultViewModel : PageViewModel
         if (profile == null) return;
         int count = _accounts.Count(a => a.ProfileId == profile.Id);
         if (!await _dialogs.ConfirmAsync("Delete profile?", count == 0
-                ? $"“{profile.Name}” will be deleted."
-                : $"“{profile.Name}” and its {count} account(s) will be permanently deleted.", "Delete", danger: true)) return;
+                ? $"“{profile.Name}” goes to Recently deleted for {Bin.Days} days."
+                : $"“{profile.Name}” and its {count} account(s) go to Recently deleted for {Bin.Days} days.", "Delete", danger: true)) return;
         await _store.DeleteAsync(profile);
         _profiles.Remove(profile);
         _accounts.RemoveAll(a => a.ProfileId == profile.Id);
@@ -473,7 +473,7 @@ public sealed partial class VaultViewModel : PageViewModel
     private async Task DeleteAccount(AccountItemViewModel? item)
     {
         if (item == null) return;
-        if (!await _dialogs.ConfirmAsync("Delete account?", $"“{item.Account.DisplayName}” will be permanently deleted.", "Delete", danger: true)) return;
+        if (!await _dialogs.ConfirmAsync("Delete account?", $"“{item.Account.DisplayName}” goes to Recently deleted for {Bin.Days} days.", "Delete", danger: true)) return;
         await _store.DeleteAsync(item.Account);
         _accounts.Remove(item.Account);
         Accounts.Remove(item);

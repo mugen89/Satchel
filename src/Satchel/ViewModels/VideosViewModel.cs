@@ -771,16 +771,17 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
                 "Only the group goes — its channels and their videos stay, under “Other channels”.", "Delete group")) return;
         var members = Channels.Where(c => c.GroupId == g.Id).ToList();
         foreach (var c in members) c.GroupId = null;
-        await _store.RunAsync(db =>
+        // one entry in Recently deleted: putting the group back puts its channels back in it
+        await _store.BinAsync(g, db =>
         {
             foreach (var c in members)
             {
                 db.Attach(c);
                 db.Entry(c).Property(x => x.GroupId).IsModified = true;
             }
+            db.Remove(g);
             db.SaveChanges();
         });
-        await _store.DeleteAsync(g);
         _groups.Remove(g);
         _everyGroup.Remove(g);
         if (ReferenceEquals(SelectedGroup, view)) Section = "All";
@@ -978,7 +979,8 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         var drop = _all.Where(v => v.ChannelId == channel.Id && !keep.Contains(v)).ToList();
         var gone = drop.Select(v => v.Id).ToList();
         int cid = channel.Id;
-        var (notes, kept) = await _store.RunAsync(db =>
+        // one entry in Recently deleted: the channel with its videos and their notes (the ones that stay get it back)
+        var (notes, kept) = await _store.BinAsync(channel, db =>
         {
             // the ones that stay lose their channel (hidden ones too): Undo gives it back
             var stay = db.Videos.IgnoreQueryFilters().Where(v => v.ChannelId == cid && !gone.Contains(v.Id)).Select(v => v.Id).ToList();
@@ -1321,7 +1323,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
 
         // one go: what Undo needs is read, then the notes, the places and the video go and the id is kept as deleted
         var mark = new VideoDeleted { YoutubeId = video.YoutubeId, ChannelId = video.ChannelId, IsPrivate = video.IsPrivate };
-        var (savedNotes, savedPlaces) = await _store.RunAsync(db =>
+        var (savedNotes, savedPlaces) = await _store.BinAsync(video, db =>
         {
             var n = db.VideoNotes.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList();
             var p = db.VideoPlaylistItems.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList();

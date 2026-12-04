@@ -238,7 +238,7 @@ public sealed partial class PortfolioViewModel : PageViewModel
         if (item == null) return;
         if (!await _dialogs.ConfirmAsync("Delete this work?", $"“{item.DisplayTitle}” and its {item.ImageCount} picture{(item.ImageCount == 1 ? "" : "s")} will be deleted.", "Delete", danger: true)) return;
         if (ReferenceEquals(Open, item)) CloseItem();
-        await _store.RunAsync(db =>
+        await _store.BinAsync(item, db =>
         {
             db.PortfolioImages.Where(i => i.ItemId == item.Id).ExecuteDeleteSafe();
             db.PortfolioItems.Where(i => i.Id == item.Id).ExecuteDeleteSafe();
@@ -377,8 +377,14 @@ public sealed partial class PortfolioViewModel : PageViewModel
     private async Task DeleteImage(PortfolioImage? image)
     {
         if (image == null || Open is not { } item) return;
-        await _store.RunAsync(db => db.PortfolioImages.Where(i => i.Id == image.Id).ExecuteDeleteSafe());
-        if (item.CoverId == image.Id) { item.CoverId = null; await _store.UpdateAsync(item); }
+        bool cover = item.CoverId == image.Id;
+        // one entry in Recently deleted: putting the picture back makes it the cover again, if it was
+        await _store.BinAsync(image, db =>
+        {
+            db.PortfolioImages.Where(i => i.Id == image.Id).ExecuteDeleteSafe();
+            if (cover) db.PortfolioItems.Where(i => i.Id == item.Id).ExecuteUpdate(s => s.SetProperty(i => i.CoverId, (int?)null));
+        });
+        if (cover) { item.CoverId = null; await _store.UpdateAsync(item); }
         if (ReferenceEquals(Viewing, image)) CloseImage();
         await LoadAsync();
         await LoadImagesAsync(item);

@@ -425,7 +425,7 @@ public sealed partial class HealthViewModel : PageViewModel, IDisposable
         if (result is "delete")
         {
             if (!await _dialogs.ConfirmAsync($"Delete {med.DisplayName}?", "The medicine and its log of doses. Stopping it (untick “Taking it now”) keeps the log.", "Delete", danger: true)) return;
-            await _store.RunAsync(db => db.Medications.Where(m => m.Id == med.Id).ExecuteDelete());
+            await _store.BinAsync(med, db => db.Medications.Where(m => m.Id == med.Id).ExecuteDelete());
             await LoadAsync();
             return;
         }

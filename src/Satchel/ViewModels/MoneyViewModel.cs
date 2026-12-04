@@ -492,7 +492,7 @@ public sealed partial class MoneyViewModel : PageViewModel, IDisposable
         var saved = await Ledger.AddAsync(drafts);
         _toasts.Show($"Saved {saved.Count} {(saved.Count == 1 ? "entry" : "entries")} · {data.Exact(saved.Sum(e => e.Amount))}", ToastKind.Success, "Undo", async () =>
         {
-            await Ledger.DeleteAsync(saved);
+            await Ledger.DeleteAsync(saved, bin: false);
         });
     }
 

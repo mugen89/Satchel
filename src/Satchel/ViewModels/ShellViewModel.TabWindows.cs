@@ -280,13 +280,17 @@ public sealed partial class ShellViewModel
     /// on screen now (in place if they can, else a fresh one where you were; not while you're typing in their window), kept
     /// for later as they're shown again. With or without tabs in their own windows.
     /// </summary>
-    public void OutsideChange(params string[] tables)
+    public void OutsideChange(params string[] tables) => OutsideChange(null, tables);
+
+    /// <inheritdoc cref="OutsideChange(string[])"/>
+    /// <param name="except">The page that did it (it knows: it isn't loaded again).</param>
+    public void OutsideChange(PageViewModel? except, IReadOnlyCollection<string> tables)
     {
         if (_disposed) return;
         var shown = ShownPages().ToList();
         foreach (var (key, page) in _pages)
         {
-            if (key == SettingsItem.Key) continue;
+            if (key == SettingsItem.Key || ReferenceEquals(page, except)) continue;
             var reads = DataChanges.ReadsOf(page);
             var hit = tables.Where(reads.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (hit.Count == 0) continue;

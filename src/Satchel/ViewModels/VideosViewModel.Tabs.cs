@@ -191,14 +191,16 @@ public sealed partial class VideosViewModel
         var (channels, groups, videos, playlists) = await _store.RunAsync(db => (
             db.VideoChannels.IgnoreQueryFilters().Where(c => c.TabId == id).Select(c => c.Id).ToList(), db.VideoGroups.IgnoreQueryFilters().Where(g => g.TabId == id).Select(g => g.Id).ToList(),
             db.Videos.IgnoreQueryFilters().Where(v => v.TabId == id).Select(v => v.Id).ToList(), db.VideoPlaylists.IgnoreQueryFilters().Where(p => p.TabId == id).Select(p => p.Id).ToList()));
-        await _store.RunAsync(db =>
+        // one entry in Recently deleted: putting the tab back puts what was in it back in it
+        await _store.BinAsync(t, db =>
         {
             db.VideoChannels.IgnoreQueryFilters().Where(c => c.TabId == id).ExecuteUpdate(s => s.SetProperty(c => c.TabId, (int?)null));
             db.VideoGroups.IgnoreQueryFilters().Where(g => g.TabId == id).ExecuteUpdate(s => s.SetProperty(g => g.TabId, (int?)null));
             db.Videos.IgnoreQueryFilters().Where(v => v.TabId == id).ExecuteUpdate(s => s.SetProperty(v => v.TabId, (int?)null));
             db.VideoPlaylists.IgnoreQueryFilters().Where(p => p.TabId == id).ExecuteUpdate(s => s.SetProperty(p => p.TabId, (int?)null));
+            db.Remove(t);
+            db.SaveChanges();
         });
-        await _store.DeleteAsync(t);
 #pragma warning disable MVVMTK0034 // reloaded right below
         _currentTab = 0;
 #pragma warning restore MVVMTK0034
@@ -471,8 +473,13 @@ public sealed partial class VideosViewModel
         // what Undo needs: the places and the notes go with the playlist and its videos
         var (places, notes) = await _store.RunAsync(db => (db.VideoPlaylistItems.IgnoreQueryFilters().Where(i => i.PlaylistId == pid).ToList(),
             db.VideoNotes.IgnoreQueryFilters().Where(n => gone.Contains(n.VideoId)).ToList()));
-        await _store.DeleteAsync(p);
-        if (only.Count > 0) await _store.DeleteRangeAsync(only);
+        // one entry in Recently deleted: the playlist with its videos that go with it
+        await _store.BinAsync(p, db =>
+        {
+            db.Remove(p);
+            if (only.Count > 0) db.RemoveRange(only);
+            db.SaveChanges();
+        });
         SelectedPlaylist = null;
         Section = "All";
         await LoadAsync();

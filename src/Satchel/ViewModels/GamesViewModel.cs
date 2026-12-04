@@ -10,6 +10,7 @@ using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
 using Satchel.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace Satchel.ViewModels;
 
@@ -499,8 +500,14 @@ public sealed partial class GamesViewModel : PageViewModel, IDisposable
                 $"{(games.Count == 1 ? "Its game goes" : $"Its {games.Count} games go")} back to {(games.Count == 1 ? "its" : "their")} status column — nothing is deleted.",
                 "Delete category", danger: true)) return;
         foreach (var g in games) g.CategoryId = null;
-        if (games.Count > 0) await _store.UpdateRangeAsync(games);
-        await _store.DeleteAsync(c);
+        // one entry in Recently deleted: putting the category back puts its games back in it
+        int cid = c.Id;
+        await _store.BinAsync(c, db =>
+        {
+            db.Games.IgnoreQueryFilters().Where(x => x.CategoryId == cid).ExecuteUpdate(s => s.SetProperty(x => x.CategoryId, (int?)null));
+            db.Remove(c);
+            db.SaveChanges();
+        });
         _categories.Remove(c);
         if (LibraryFilter == c.Key) LibraryFilter = "All";
         BuildColumns();

@@ -175,7 +175,7 @@ public sealed partial class ContactsViewModel : PageViewModel
     {
         c ??= Selected;
         if (c == null) return;
-        if (!await _dialogs.ConfirmAsync("Delete contact?", $"{c.FullName} will be permanently deleted.", "Delete", danger: true)) return;
+        if (!await _dialogs.ConfirmAsync("Delete contact?", $"{c.FullName} goes to Recently deleted for {Bin.Days} days.", "Delete", danger: true)) return;
         await _store.DeleteAsync(c);
         _all.Remove(c);
         ApplyFilter();

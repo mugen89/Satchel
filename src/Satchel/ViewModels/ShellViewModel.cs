@@ -107,11 +107,15 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Software", "Software", Glyphs.Package, typeof(SoftwareViewModel), "Tools"),
             new NavItem("Clock", "Clock", Glyphs.Timer, typeof(ClockViewModel), "Tools"),
             new NavItem("Insights", "Insights", Glyphs.Pulse, typeof(InsightsViewModel), "Tools"),
+            // 2.0.0: what was deleted in any tab, for 30 days
+            new NavItem("Bin", "Recently deleted", Glyphs.Delete, typeof(BinViewModel), "Tools"),
         ];
         SettingsItem = new NavItem("Settings", "Settings", Glyphs.Settings, typeof(SettingsViewModel), shortcut: "Ctrl+,");
         // 2.0.0: the bell at the top — the tabs' icons, and which tab a toast came from
         Notifications = notifications;
         notifications.TabGlyphs = AllNavItems.Append(SettingsItem).ToDictionary(i => i.Key, i => i.Glyph, StringComparer.OrdinalIgnoreCase);
+        // 2.0.0: Recently deleted says which tab each thing came from, as the sidebar names it
+        BinViewModel.TabItems = AllNavItems.ToDictionary(i => i.Key, i => i, StringComparer.OrdinalIgnoreCase);
         notifications.SourceOf = ToastSource;
 
         RebuildNav();
@@ -824,6 +828,13 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     public T? GetPage<T>(string key) where T : PageViewModel => _pages.TryGetValue(key, out var p) ? p as T : null;
 
     /// <inheritdoc />
+    /// <inheritdoc />
+    public async Task RestoredAsync(IReadOnlyCollection<string> tables, PageViewModel? from = null)
+    {
+        if (tables.Count > 0) OutsideChange(from, tables);
+        await RefreshPinsAsync();
+    }
+
     public async Task ForgetPageAsync(string pageKey)
     {
         // a tab in its own window (or beside) is on screen: it keeps in step by itself (OnDataChanged)

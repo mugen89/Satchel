@@ -201,7 +201,7 @@ public sealed class InvoiceService
     public Task SavePartyAsync(InvoiceParty party) => party.Id == 0 ? _store.AddAsync(party) : _store.UpdateAsync(party);
 
     /// <summary>A party goes; its invoices stay with their copy of it (their id for it becomes 0).</summary>
-    public Task DeletePartyAsync(InvoiceParty party) => _store.RunAsync(db =>
+    public Task DeletePartyAsync(InvoiceParty party) => _store.BinAsync(party, db =>
     {
         db.Invoices.IgnoreQueryFilters().Where(i => i.ClientId == party.Id).ExecuteUpdate(s => s.SetProperty(i => i.ClientId, 0));
         db.Invoices.IgnoreQueryFilters().Where(i => i.IssuerId == party.Id).ExecuteUpdate(s => s.SetProperty(i => i.IssuerId, 0));

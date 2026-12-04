@@ -701,13 +701,13 @@ public sealed class Ledger
     /// Deletes entries. A loan repayment takes its payment record with it; a loan payout is unlinked; a bill's payment stays in
     /// its history (it was paid) but no longer points at the entry. Returns what's needed to undo it.
     /// </summary>
-    public async Task<Func<Task>> DeleteAsync(IReadOnlyList<MoneyEntry> entries)
+    public async Task<Func<Task>> DeleteAsync(IReadOnlyList<MoneyEntry> entries, bool bin = true)
     {
         var ids = entries.Select(e => e.Id).ToHashSet();
         var removedPayments = new List<LoanPayment>();
         var unlinkedBills = new List<(int Payment, int Entry)>();
         var unlinkedPayouts = new List<(int Loan, int Entry, int? Account)>();
-        await _store.RunAsync(db =>
+        Action<AppDbContext> work = db =>
         {
             foreach (var p in db.Payments.IgnoreQueryFilters().AsTracking().Where(p => p.EntryId != null && ids.Contains(p.EntryId.Value)).ToList())
             {
@@ -729,7 +729,10 @@ public sealed class Ledger
             }
             db.MoneyEntries.RemoveRange(db.MoneyEntries.IgnoreQueryFilters().Where(e => ids.Contains(e.Id)).ToList());
             db.SaveChanges();
-        });
+        };
+        // 2.0.0: into Recently deleted, as one entry — not when it takes back what was just added (a basket)
+        if (bin) await _store.BinAsync(entries, work);
+        else await _store.RunAsync(work);
         Changed?.Invoke();
         var copies = entries.ToList();
         return async () =>
@@ -873,7 +876,7 @@ public sealed class Ledger
 
     public async Task DeleteLoanPaymentAsync(LoanPayment payment)
     {
-        await _store.RunAsync(db =>
+        await _store.BinAsync(payment, db =>
         {
             if (payment.EntryId is int id) db.MoneyEntries.IgnoreQueryFilters().Where(e => e.Id == id).ExecuteDelete();
             db.LoanPayments.IgnoreQueryFilters().Where(p => p.Id == payment.Id).ExecuteDelete();
@@ -887,7 +890,7 @@ public sealed class Ledger
     /// <summary>Deletes a loan and every entry it produced (the payout and the repayments).</summary>
     public async Task DeleteLoanAsync(MoneyLoan loan)
     {
-        await _store.RunAsync(db =>
+        await _store.BinAsync(loan, db =>
         {
             db.MoneyEntries.IgnoreQueryFilters().Where(e => e.LoanId == loan.Id).ExecuteDelete();
             db.MoneyLoans.IgnoreQueryFilters().Where(l => l.Id == loan.Id).ExecuteDelete();
@@ -915,7 +918,7 @@ public sealed class Ledger
     /// <summary>Removes a payment and the ledger entry it wrote.</summary>
     public async Task DeletePaymentAsync(Payment payment)
     {
-        await _store.RunAsync(db =>
+        await _store.BinAsync(payment, db =>
         {
             if (payment.EntryId is int id) db.MoneyEntries.IgnoreQueryFilters().Where(e => e.Id == id).ExecuteDelete();
             db.Payments.IgnoreQueryFilters().Where(p => p.Id == payment.Id).ExecuteDelete();

@@ -164,6 +164,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         shell.PaletteRequested += OpenPalette;
         CurrentView = shell;
         await shell.StartAsync();
+        // 2.0.0: what's been in Recently deleted for 30 days goes for good
+        _ = PurgeBinAsync();
         _reminders.StopLocked();
         _reminders.Start();
         _videos.Start();
@@ -174,6 +176,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         BadgeGitHub();
         _ = _backups.AutoBackupIfDueAsync();
         _ = AfterUnlockUpdatesAsync();
+    }
+
+    private async Task PurgeBinAsync()
+    {
+        try { await _services.GetRequiredService<Data.DataStore>().PurgeBinAsync(); }
+        catch (Exception ex) { App.Log("Recently deleted: letting old things go", ex); }
     }
 
     private bool _updateNoticeShown;

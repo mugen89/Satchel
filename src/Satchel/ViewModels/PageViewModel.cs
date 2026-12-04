@@ -13,6 +13,12 @@ public interface INavigator
     /// (1.5.1: a dashboard widget changed something the page kept its own copy of).
     /// </summary>
     Task ForgetPageAsync(string pageKey) => Task.CompletedTask;
+
+    /// <summary>
+    /// 2.0.0: something came back from Recently deleted, written past the watch on what changes: the pages that show these
+    /// tables read again (not <paramref name="from"/>, the page that did it), and the pins look again.
+    /// </summary>
+    Task RestoredAsync(IReadOnlyCollection<string> tables, PageViewModel? from = null) => Task.CompletedTask;
 }
 
 /// <summary>Base for top-level pages hosted by the shell.</summary>

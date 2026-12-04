@@ -1,0 +1,196 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using Satchel.Core;
+using Satchel.Models;
+using Satchel.Services;
+using Satchel.ViewModels;
+
+namespace Satchel.Data;
+
+/// <summary>2.0.0: one kind of thing "Recently deleted" keeps: what it's called, the tab it's in, how its title reads.</summary>
+public sealed class BinKind
+{
+    public required Type Type { get; init; }
+    /// <summary>The tab it's deleted from (a key: "Board").</summary>
+    public required string Tab { get; init; }
+    public required string One { get; init; }
+    public required string Many { get; init; }
+    /// <summary>The privacy bits of its tab(s): hidden with them, as the thing itself is.</summary>
+    public long Bits { get; init; }
+    internal Func<object, string?>? TitleOf { get; init; }
+    /// <summary>Whether it's to be seen with private items hidden (its own flag, and what it belongs to: the tables' filters).</summary>
+    internal Func<AppDbContext, int, bool> Visible { get; init; } = (_, _) => true;
+    /// <summary>What opens it in its tab, by id (null: the tab alone).</summary>
+    public Func<int, object?>? Open { get; init; }
+
+    /// <summary>"board", "3 boards".</summary>
+    public string Text(int count) => count == 1 ? One : $"{count} {Many}";
+
+    /// <summary>Its title as the list shows it: one line, not too long.</summary>
+    public string Title(object item)
+    {
+        var text = TitleOf?.Invoke(item) ?? BinKinds.ByConvention(item);
+        if (string.IsNullOrWhiteSpace(text)) return "Untitled " + One;
+        text = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return text.Length > 90 ? text[..89].TrimEnd() + "…" : text;
+    }
+}
+
+/// <summary>
+/// 2.0.0: what goes to "Recently deleted" when it's deleted (<see cref="DataStore.DeleteAsync"/>, <see cref="DataStore.BinAsync"/>).
+/// Things not here are deleted for good, as before: notes (they have their own trash), the File vault's files (theirs too),
+/// strings between sticky notes and the like, and what's kept up to date by itself (mail, posts, holidays, news).
+/// </summary>
+public static class BinKinds
+{
+    private static readonly Dictionary<Type, BinKind> ByType = [];
+    private static readonly Dictionary<string, BinKind> ByName = new(StringComparer.Ordinal);
+
+    static BinKinds()
+    {
+        K<Notebook>("Notes", "notebook", "notebooks");
+        K<TaskItem>("Tasks", "task", "tasks", open: id => id);
+        K<TaskList>("Tasks", "list", "lists");
+        K<CalendarEvent>("Calendar", "event", "events");
+        K<CalendarCategory>("Calendar", "calendar", "calendars");
+        K<Project>("Projects", "project", "projects", open: id => id);
+        K<Milestone>("Projects", "milestone", "milestones");
+        K<ProjectResource>("Projects", "resource", "resources");
+        K<ProjectUpdate>("Projects", "update", "updates");
+        K<VaultProfile>("Vault", "profile", "profiles", open: id => id);
+        K<VaultAccount>("Vault", "account", "accounts");
+        K<VaultSection>("Files", "section", "sections");
+        K<Contact>("Contacts", "contact", "contacts", open: id => id);
+        K<Subscription>("Money", "bill", "bills");
+        K<Payment>("Money", "payment", "payments", p => $"Payment of {p.AmountText}, {Format.Date(p.Date)}");
+        K<MoneyAccount>("Money", "account", "accounts", open: _ => new MoneyTarget("Accounts"));
+        K<MoneyCategory>("Money", "category", "categories");
+        K<MoneyPayee>("Money", "payee", "payees");
+        K<MoneyItem>("Money", "item", "items");
+        K<MoneyEntry>("Money", "transaction", "transactions",
+            e => string.Join(" · ", new[] { First(e.Note, e.ItemName), e.AmountText, Format.Date(e.Date) }.Where(s => !string.IsNullOrWhiteSpace(s))));
+        K<MoneyBudget>("Money", "budget", "budgets", b => $"Budget of {b.AmountText}");
+        K<MoneyRule>("Money", "rule", "rules", r => $"Rule “{r.Keyword}”");
+        K<MoneyGoal>("Money", "goal", "goals", open: _ => new MoneyTarget("Goals"));
+        K<MoneyLoan>("Money", "loan", "loans", open: id => new MoneyTarget("Loans", id));
+        K<LoanPayment>("Money", "loan payment", "loan payments", p => $"Loan payment of {p.AmountText}, {Format.Date(p.Date)}");
+        K<InvoiceParty>("Invoices", "client", "clients");
+        K<Invoice>("Invoices", "invoice", "invoices");
+        K<HomeItem>("HomeCar", "thing", "things");
+        K<HomeJob>("HomeCar", "job", "jobs");
+        K<HomeLog>("HomeCar", "log entry", "log entries", l => $"{l.KindTitle}, {Format.Date(l.Date)}");
+        K<StockPortfolio>("Stocks", "portfolio", "portfolios");
+        K<Stock>("Stocks", "stock", "stocks");
+        K<StockTrade>("Stocks", "trade", "trades", t => $"{StockTrade.KindName(t.Kind)} {t.QuantityText} at {t.PriceText}, {Format.Date(t.Date)}");
+        K<GambleEntry>("Gamble", "session", "sessions", g => First(g.Title, g.Venue) is { } t ? $"{t}, {Format.Date(g.Date)}" : $"Session, {Format.Date(g.Date)}");
+        K<PokerGame>("Gamble", "game", "games", g => string.Join(" · ", new[] { g.Site, g.Format, g.BuyInText }.Where(s => !string.IsNullOrWhiteSpace(s))));
+        K<SpinBankroll>("Gamble", "bankroll", "bankrolls");
+        K<SpinBankrollMove>("Gamble", "move", "moves", m => $"{SpinBankrollMove.KindName(m.Kind)} of {m.AmountText}, {Format.Date(m.Date)}");
+        K<Bookmark>("Bookmarks", "bookmark", "bookmarks", open: id => id);
+        K<Recipe>("Recipes", "recipe", "recipes", open: id => id);
+        K<RecipeCook>("Recipes", "time cooked", "times cooked", c => $"Cooked {Format.Date(c.Date)}");
+        K<MealEntry>("Meals", "meal", "meals", m => $"{m.DisplayTitle}, {Format.Date(m.Date)}");
+        K<Board>("Board", "board", "boards", open: id => id);
+        K<StickyNote>("Board", "sticky note", "sticky notes");
+        K<World>("Worlds", "world", "worlds", open: id => $"world:{id}");
+        K<WorldPage>("Worlds", "page", "pages");
+        K<Sketch>("Sketch", "sketch", "sketches", open: id => id);
+        K<Sprite>("Pixels", "sprite", "sprites", open: id => id);
+        K<LibraryFolder>("Library", "folder", "folders");
+        K<LibraryDoc>("Library", "document", "documents", open: id => id);
+        K<DocHighlight>("Library", "highlight", "highlights", h => h.Quote);
+        K<Spreadsheet>("Sheets", "spreadsheet", "spreadsheets", open: id => id);
+        K<Album>("Photos", "album", "albums");
+        K<Photo>("Photos", "photo", "photos", open: id => id);
+        K<Resume>("CV", "CV", "CVs", open: id => id);
+        K<PortfolioItem>("Portfolio", "work", "works", open: id => id);
+        K<PortfolioImage>("Portfolio", "picture", "pictures");
+        K<Book>("Reading", "book", "books", open: id => id);
+        K<BookQuote>("Reading", "quote", "quotes");
+        K<Course>("Learning", "course", "courses", open: id => id);
+        K<StudySession>("Learning", "study session", "study sessions", s => $"{s.MinutesText}, {Format.Date(s.Date)}");
+        K<Skill>("Skills", "skill", "skills", open: id => id);
+        K<SkillPractice>("Skills", "practice", "practices");
+        K<SkillMilestone>("Skills", "milestone", "milestones");
+        K<Game>("Games", "game", "games", open: id => id);
+        K<GameCategory>("Games", "category", "categories");
+        K<WatchItem>("Watching", "title", "titles");
+        K<WatchCategory>("Watching", "section", "sections");
+        K<Tracker>("Collections", "collection", "collections", open: id => new ItemRef(id, 0));
+        K<TrackerItem>("Collections", "item", "items");
+        K<BucketItem>("Bucket", "thing to do", "things to do", open: id => id);
+        // a countdown is Clock's, and a Bucket list's thing can count down to one: hidden with either
+        K<Countdown>("Clock", "countdown", "countdowns", bits: TabBits.Clock | TabBits.Bucket);
+        K<HealthEntry>("Health", "entry", "entries", e => First(e.Summary, e.Label) is { } t ? $"{t}, {Format.Date(e.Date)}" : null);
+        K<Medication>("Health", "medicine", "medicines", open: id => new HealthTarget("Medication", id));
+        K<HealthVisit>("Health", "doctor visit", "doctor visits");
+        K<Video>("Videos", "video", "videos", open: id => id);
+        K<VideoChannel>("Videos", "channel", "channels");
+        K<VideoGroup>("Videos", "group", "groups");
+        K<VideoTab>("Videos", "tab", "tabs");
+        K<VideoPlaylist>("Videos", "playlist", "playlists");
+        K<VideoNote>("Videos", "video note", "video notes");
+        K<MusicPlaylist>("Music", "playlist", "playlists", open: id => new ItemRef(id, 0));
+        K<MusicTrack>("Music", "song", "songs");
+        K<Feed>("Feeds", "feed", "feeds");
+        K<Deck>("Flashcards", "deck", "decks", open: id => new ItemRef(id, 0));
+        K<Flashcard>("Flashcards", "card", "cards");
+        K<Snippet>("Snippets", "snippet", "snippets");
+        K<CheatSheet>("Cheats", "cheat sheet", "cheat sheets", open: id => id);
+        K<SoftwareItem>("Software", "program", "programs");
+        K<SoftwarePlace>("Software", "place", "places");
+        K<SoftwareList>("Software", "list", "lists", open: id => "list:" + id);
+        K<SoftwareCategory>("Software", "category", "categories");
+    }
+
+    private static void K<T>(string tab, string one, string many, Func<T, string?>? title = null, Func<int, object?>? open = null, long? bits = null)
+        where T : Entity
+    {
+        var kind = new BinKind
+        {
+            Type = typeof(T),
+            Tab = tab,
+            One = one,
+            Many = many,
+            Bits = bits ?? TabBits.Of(tab),
+            TitleOf = title == null ? null : item => title((T)item),
+            Visible = (db, id) => db.Set<T>().Any(x => x.Id == id),
+            Open = open
+        };
+        ByType[typeof(T)] = kind;
+        ByName[typeof(T).Name] = kind;
+    }
+
+    public static BinKind? Of(Type type) => ByType.GetValueOrDefault(type);
+
+    /// <summary>By the name a <see cref="BinEntry.ItemType"/> keeps.</summary>
+    public static BinKind? Of(string name) => ByName.GetValueOrDefault(name);
+
+    public static IEnumerable<BinKind> All => ByType.Values;
+
+    private static string? First(params string?[] texts) => texts.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+
+    // ----- a title by convention: the first of these that says something -----
+
+    private static readonly string[] TitleNames =
+        ["DisplayTitle", "DisplayName", "FullName", "Title", "Name", "Heading", "Caption", "Text", "Front", "Quote", "Description"];
+
+    private static readonly ConcurrentDictionary<Type, PropertyInfo[]> TitleProps = new();
+
+    internal static string? ByConvention(object item)
+    {
+        var props = TitleProps.GetOrAdd(item.GetType(), t => TitleNames
+            .Select(n => t.GetProperty(n, BindingFlags.Public | BindingFlags.Instance))
+            .Where(p => p != null && p.PropertyType == typeof(string) && p.GetIndexParameters().Length == 0)
+            .ToArray()!);
+        foreach (var p in props)
+        {
+            try
+            {
+                if (p.GetValue(item) is string s && !string.IsNullOrWhiteSpace(s)) return s;
+            }
+            catch (TargetInvocationException) { }
+        }
+        return null;
+    }
+}

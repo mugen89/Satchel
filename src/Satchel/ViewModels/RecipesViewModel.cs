@@ -359,7 +359,7 @@ public sealed partial class RecipesViewModel : PageViewModel, IDisposable
         if (!await _dialogs.ConfirmAsync($"Delete “{r.DisplayTitle}”?", "The recipe, its photo and the times you cooked it.", "Delete", danger: true)) return;
         if (ReferenceEquals(Current, r)) Current = null;
         _all.Remove(r);
-        await _store.RunAsync(db =>
+        await _store.BinAsync(r, db =>
         {
             // 2.0.0: its planned meals stay, under the name they had (just no longer a recipe)
             db.MealEntries.IgnoreQueryFilters().Where(m => m.RecipeId == r.Id).ExecuteUpdate(s => s.SetProperty(m => m.RecipeId, (int?)null).SetProperty(m => m.CookId, (int?)null));

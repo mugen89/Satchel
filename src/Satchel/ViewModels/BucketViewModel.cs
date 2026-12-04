@@ -375,8 +375,15 @@ public sealed partial class BucketViewModel : PageViewModel, IDisposable
         var result = await _dialogs.ShowAsync(new CountdownDialogViewModel(c));
         if (result is "delete")
         {
-            await _store.DeleteAsync(c);
-            foreach (var i in _all.Where(i => i.CountdownId == c.Id)) { i.CountdownId = null; _dirty.Add(i); }
+            int cid = c.Id;
+            // one entry in Recently deleted: putting it back links what counted down to it again
+            await _store.BinAsync(c, db =>
+            {
+                db.BucketItems.IgnoreQueryFilters().Where(x => x.CountdownId == cid).ExecuteUpdate(s => s.SetProperty(x => x.CountdownId, (int?)null));
+                db.Remove(c);
+                db.SaveChanges();
+            });
+            foreach (var i in _all.Where(i => i.CountdownId == cid)) { i.CountdownId = null; _dirty.Add(i); }
             await FlushAsync();
         }
         else if (result is true) await _store.UpdateAsync(c);

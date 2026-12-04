@@ -69,8 +69,26 @@ public sealed class PinService(DataStore store)
                 SidebarPin.Cheat => db.CheatSheets.IgnoreQueryFilters().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToList(),
                 _ => ids, // a kind this version doesn't know (pinned by a newer one): kept, not shown
             };
-            gone.AddRange(group.Where(p => !there.Contains(p.Id)));
+            var missing = group.Where(p => !there.Contains(p.Id)).ToList();
+            // 2.0.0: in Recently deleted it can come back — the pin waits, hidden, until it does (or goes for good)
+            if (missing.Count > 0 && BinType(group.Key) is { } type)
+            {
+                var binned = db.BinEntries.IgnoreQueryFilters().Where(e => e.ItemType == type).Select(e => e.ItemIds).ToList();
+                missing.RemoveAll(p => binned.Any(ids => ids.Contains("," + p.Id + ",", StringComparison.Ordinal)));
+            }
+            gone.AddRange(missing);
         }
         return new Result(found, gone);
     });
+
+    /// <summary>What "Recently deleted" calls a pin's kind (notes have their own trash).</summary>
+    private static string? BinType(string kind) => kind switch
+    {
+        SidebarPin.Board => nameof(Board),
+        SidebarPin.Sheet => nameof(Spreadsheet),
+        SidebarPin.Playlist => nameof(MusicPlaylist),
+        SidebarPin.Project => nameof(Project),
+        SidebarPin.Cheat => nameof(CheatSheet),
+        _ => null
+    };
 }

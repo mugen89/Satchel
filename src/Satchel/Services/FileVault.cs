@@ -277,8 +277,15 @@ public sealed class FileVault
     public async Task DeleteSectionAsync(VaultSection section, IReadOnlyCollection<VaultFile> files)
     {
         foreach (var f in files) f.Folder = "";
-        await SetFolderAsync(files.Select(f => f.Id).ToList(), "");
-        await _store.DeleteAsync(section);
+        var ids = files.Select(f => f.Id).ToList();
+        // one entry in Recently deleted: putting the section back puts its files back in it
+        await _store.BinAsync(section, db =>
+        {
+            if (ids.Count > 0)
+                foreach (var f in db.VaultFiles.IgnoreQueryFilters().AsTracking().Where(f => ids.Contains(f.Id)).ToList()) f.Folder = "";
+            db.Remove(section);
+            db.SaveChanges();
+        });
         Changed?.Invoke();
     }
 

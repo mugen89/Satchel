@@ -141,7 +141,7 @@ public sealed partial class CheatSheetsViewModel
         foreach (var sheet in added.Where(_all.Contains).ToList())
         {
             _all.Remove(sheet);
-            await _store.DeleteAsync(sheet);
+            await _store.DeleteForGoodAsync(sheet); // taking back an import: not for Recently deleted
         }
         // the last change of a sheet is taken back first
         foreach (var b in Enumerable.Reverse(before))

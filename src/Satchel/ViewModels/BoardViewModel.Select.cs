@@ -217,7 +217,7 @@ public sealed partial class BoardViewModel
             s.IsSelected = false;
             Stickies.Remove(s);
         }
-        foreach (var s in doomed) await _store.DeleteAsync(s); // their strings go with them (cascade)
+        await _store.DeleteRangeAsync(doomed); // their strings go with them (cascade); one entry in Recently deleted
         NotifySelection();
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(HasVideoCards));

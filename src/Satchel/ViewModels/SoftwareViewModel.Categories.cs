@@ -255,8 +255,18 @@ public sealed partial class SoftwareViewModel
         // gone first: an entry letting go of it doesn't make it again
         Categories.Remove(c);
         foreach (var s in entries) s.Category = "";
+        // one entry in Recently deleted: putting the category back puts its entries back in it
+        await _store.BinAsync(c, db =>
+        {
+            foreach (var s in entries)
+            {
+                db.Attach(s);
+                db.Entry(s).Property(x => x.Category).IsModified = true;
+            }
+            db.Remove(c);
+            db.SaveChanges();
+        });
         await FlushAsync();
-        await _store.DeleteAsync(c);
         RefreshSide();
         Apply();
         _toasts.Show(entries.Count == 0 ? $"“{c.DisplayName}” deleted" : $"“{c.DisplayName}” deleted — its entries stay", ToastKind.Info, "Undo", async () =>

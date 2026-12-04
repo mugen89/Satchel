@@ -414,9 +414,24 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
             if (!await _dialogs.ConfirmAsync($"Delete the folder “{folder.Name}”?", $"Nothing is deleted with it: {what} move to {where}.", "Delete folder")) return;
         }
         foreach (var d in docs) d.FolderId = folder.ParentId;
-        await SaveFoldersOf(docs);
-        foreach (var f in subfolders) { f.ParentId = folder.ParentId; await _store.UpdateAsync(f); }
-        await _store.DeleteAsync(folder);
+        foreach (var f in subfolders) f.ParentId = folder.ParentId;
+        // one entry in Recently deleted: putting the folder back puts what was in it back in it
+        await _store.BinAsync(folder, db =>
+        {
+            foreach (var d in docs)
+            {
+                db.Attach(d);
+                db.Entry(d).Property(nameof(LibraryDoc.FolderId)).IsModified = true;
+                db.Entry(d).Property(nameof(LibraryDoc.Collection)).IsModified = true;
+            }
+            foreach (var f in subfolders)
+            {
+                db.Attach(f);
+                db.Entry(f).Property(nameof(LibraryFolder.ParentId)).IsModified = true;
+            }
+            db.Remove(folder);
+            db.SaveChanges();
+        });
         _folders.Remove(folder);
         RebuildFolders();
         ApplyFilter();

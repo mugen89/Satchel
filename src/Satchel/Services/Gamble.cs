@@ -655,9 +655,16 @@ public sealed class GambleService
         var id = b.Id;
         var sessions = await _store.RunAsync(db => db.GambleEntries.IgnoreQueryFilters().Where(e => e.BankrollId == id).ToList());
         var moves = await _store.RunAsync(db => db.SpinBankrollMoves.IgnoreQueryFilters().Where(m => m.BankrollId == id).ToList());
-        var undoSessions = sessions.Count > 0 ? await DeleteAsync(sessions) : null;
-        if (moves.Count > 0) await _store.DeleteRangeAsync(moves);
-        await _store.DeleteAsync(b);
+        var (games, hands) = sessions.Count > 0 ? await SessionPartsAsync(sessions) : (new List<PokerGame>(), new List<PokerHandSet>());
+        // one entry in Recently deleted: the bankroll with its sessions (their games and hands) and its moves
+        await _store.BinAsync(b, db =>
+        {
+            RemoveSessions(db, sessions, hands);
+            db.RemoveRange(moves);
+            db.Remove(b);
+            db.SaveChanges();
+        });
+        var undoSessions = sessions.Count > 0 ? UndoSessions(sessions, games, hands) : null;
         Changed?.Invoke();
         return async () =>
         {
@@ -813,13 +820,34 @@ public sealed class GambleService
     /// <summary>Deletes (a session's games go with it), and gives back a way to undo it — games included.</summary>
     public async Task<Func<Task>> DeleteAsync(IReadOnlyList<GambleEntry> entries)
     {
+        var (games, hands) = await SessionPartsAsync(entries);
+        // one entry in Recently deleted: the sessions with their games (the database takes those) and their hands
+        await _store.BinAsync(entries, db =>
+        {
+            RemoveSessions(db, entries, hands);
+            db.SaveChanges();
+        });
+        Changed?.Invoke();
+        return UndoSessions(entries, games, hands);
+    }
+
+    /// <summary>The games of these sessions, and their stored hands.</summary>
+    private async Task<(List<PokerGame> Games, List<PokerHandSet> Hands)> SessionPartsAsync(IReadOnlyList<GambleEntry> entries)
+    {
         var ids = entries.Select(e => e.Id).ToHashSet();
         var games = await _store.RunAsync(db => db.PokerGames.Where(g => ids.Contains(g.SessionId)).ToList());
-        var hands = await HandSetsOfAsync(games);
-        await _store.DeleteRangeAsync(entries);
-        if (hands.Count > 0) await _store.DeleteRangeAsync(hands);
-        Changed?.Invoke();
-        return async () =>
+        return (games, await HandSetsOfAsync(games));
+    }
+
+    private static void RemoveSessions(AppDbContext db, IReadOnlyList<GambleEntry> entries, List<PokerHandSet> hands)
+    {
+        db.RemoveRange(entries);
+        db.RemoveRange(hands);
+    }
+
+    /// <summary>Puts deleted sessions back (as new ones), with their games and hands.</summary>
+    private Func<Task> UndoSessions(IReadOnlyList<GambleEntry> entries, List<PokerGame> games, List<PokerHandSet> hands) =>
+        async () =>
         {
             var oldIds = entries.Select(e => e.Id).ToList();
             foreach (var e in entries) e.Id = 0;
@@ -836,7 +864,6 @@ public sealed class GambleService
             if (hands.Count > 0) await _store.AddRangeAsync(hands);
             Changed?.Invoke();
         };
-    }
 
     /// <summary>The stored hands of these games (by site and tournament number), with their text.</summary>
     private async Task<List<PokerHandSet>> HandSetsOfAsync(IEnumerable<PokerGame> games)
@@ -874,9 +901,19 @@ public sealed class GambleService
     public async Task<Func<Task>> DeleteGamesAsync(GambleEntry session, IReadOnlyList<PokerGame> games)
     {
         var hands = await HandSetsOfAsync(games);
-        await _store.DeleteRangeAsync(games);
-        if (hands.Count > 0) await _store.DeleteRangeAsync(hands);
-        await SyncSessionAsync(session);
+        var gone = games.Select(g => g.Id).ToHashSet();
+        var rest = await _store.RunAsync(db => db.PokerGames.IgnoreQueryFilters().Where(g => g.SessionId == session.Id && !gone.Contains(g.Id)).ToList());
+        await RecountAsync(session, rest);
+        session.Touch();
+        // one entry in Recently deleted: the games with their hands, and what the session counted (putting them back counts them again)
+        await _store.BinAsync(games, db =>
+        {
+            db.RemoveRange(games);
+            db.RemoveRange(hands);
+            db.Update(session);
+            db.SaveChanges();
+        });
+        Changed?.Invoke();
         return async () =>
         {
             foreach (var g in games) g.Id = 0;
@@ -929,13 +966,17 @@ public sealed class GambleService
     public async Task SyncSessionAsync(GambleEntry session)
     {
         var games = await _store.RunAsync(db => db.PokerGames.IgnoreQueryFilters().Where(g => g.SessionId == session.Id).ToList());
-        if (games.Count > 0)
-        {
-            await _fx.LoadAsync();
-            var app = Currency;
-            Recompute(session, games, (c, day) => _fx.Rate(c, app, day), app);
-        }
+        await RecountAsync(session, games);
         await UpdateAsync(session);
+    }
+
+    /// <summary>What a session counts, from its games (with none, it keeps what it has).</summary>
+    private async Task RecountAsync(GambleEntry session, List<PokerGame> games)
+    {
+        if (games.Count == 0) return;
+        await _fx.LoadAsync();
+        var app = Currency;
+        Recompute(session, games, (c, day) => _fx.Rate(c, app, day), app);
     }
 
     /// <summary>

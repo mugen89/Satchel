@@ -620,10 +620,19 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         s.PropertyChanged -= OnItemChanged;
         _all.Remove(s);
         if (ReferenceEquals(Selected, s)) Selected = null;
-        await _store.DeleteAsync(s);
-        // its lists let it go (Undo puts it back on them)
+        // its lists let it go (Undo puts it back on them) — in the same entry of Recently deleted: putting it back puts it back on them
         var onLists = Lists.Where(l => l.Contains(s.Id)).ToList();
         foreach (var l in onLists) l.SetItems(l.ItemIds.Where(i => i != s.Id));
+        await _store.BinAsync(s, db =>
+        {
+            db.Remove(s);
+            foreach (var l in onLists)
+            {
+                db.Attach(l);
+                db.Entry(l).Property(x => x.ItemsJson).IsModified = true;
+            }
+            db.SaveChanges();
+        });
         await FlushAsync();
         _links.ItemsChanged();
         foreach (var x in _all) Refresh(x);

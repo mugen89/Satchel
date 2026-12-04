@@ -191,7 +191,9 @@ public sealed partial class MusicService
     /// <summary>Takes tracks out of their playlists.</summary>
     public async Task<MusicChange> RemoveAsync(IReadOnlyCollection<int> trackIds)
     {
-        var change = await _store.RunAsync(db =>
+        // 2.0.0: into Recently deleted, as one entry (found first: the list shows the songs' names)
+        var found = await _store.RunAsync(db => Rows(db, trackIds));
+        var change = await _store.BinAsync(found, db =>
         {
             var c = new MusicChange();
             var rows = Rows(db, trackIds);
@@ -211,7 +213,7 @@ public sealed partial class MusicService
     public async Task<MusicChange> DeletePlaylistAsync(MusicPlaylist playlist)
     {
         int id = playlist.Id;
-        var change = await _store.RunAsync(db =>
+        var change = await _store.BinAsync(playlist, db =>
         {
             var c = new MusicChange();
             if (db.MusicPlaylists.IgnoreQueryFilters().FirstOrDefault(p => p.Id == id) is not { } row) return c;

@@ -148,18 +148,20 @@ public sealed class AppDbContext : DbContext
     public DbSet<Stock> Stocks => Set<Stock>();
     public DbSet<StockTrade> StockTrades => Set<StockTrade>();
     public DbSet<StockNewsItem> StockNews => Set<StockNewsItem>();
+    // 2.0.0: Recently deleted (what each delete took is kept in BinCells, a table of its own: see Bin)
+    public DbSet<BinEntry> BinEntries => Set<BinEntry>();
 
     /// <summary>
     /// "Show private items" as it was when this context was created. The query filters below read it, and EF passes it
     /// as a parameter, so every query (lists, search, dashboard) leaves private items out while it's off.
     /// </summary>
-    public bool ShowPrivate { get; } = PrivacyState.ShowPrivate;
+    public bool ShowPrivate { get; private init; } = PrivacyState.ShowPrivate;
 
     /// <summary>
     /// The private tabs hidden when this context was created (a bit per tab, <see cref="TabBits"/>; 0 while private items
     /// are shown). Everything a hidden tab keeps is filtered out, like a private item.
     /// </summary>
-    public long HiddenTabs { get; } = PrivacyState.HiddenTabs;
+    public long HiddenTabs { get; private init; } = PrivacyState.HiddenTabs;
 
     public static string ConnectionString => new SqliteConnectionStringBuilder
     {
@@ -182,6 +184,12 @@ public sealed class AppDbContext : DbContext
         _connection = open;
         Database.SetDbConnection(open);
     }
+
+    /// <summary>
+    /// 2.0.0: strict — sees what's there as it's shown with private items hidden, whatever the switch says now (whether a thing
+    /// being deleted is private, by its own flag or what it belongs to). Tabs aren't looked at: <see cref="HiddenTabs"/> is 0.
+    /// </summary>
+    internal static AppDbContext Strict(SqliteConnection open) => new(open) { ShowPrivate = false, HiddenTabs = 0 };
 
     private AppDbContext(SqliteConnection connection, bool preparing)
     {
@@ -216,7 +224,7 @@ public sealed class AppDbContext : DbContext
         else options.UseSqlite();
         options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
         // 2.0.0: what's read and written keeps tabs in their own windows in step
-        options.AddInterceptors(Services.DataChanges.Interceptor);
+        options.AddInterceptors(Services.DataChanges.Interceptor, BinInterceptor.Instance);
 #if DEBUG
         if (SqlLog is { } log) options.LogTo(log, [DbLoggerCategory.Database.Command.Name], Microsoft.Extensions.Logging.LogLevel.Information);
 #endif
@@ -526,6 +534,8 @@ public sealed class AppDbContext : DbContext
         Filter<StockTrade>(t => (HiddenTabs & TabBits.Stocks) == 0 && (ShowPrivate || (!t.IsPrivate && StockPortfolios.Any(p => p.Id == t.PortfolioId)
                                                                                        && (t.StockId == null || Stocks.Any(s => s.Id == t.StockId)))));
         Filter<StockNewsItem>(n => (HiddenTabs & TabBits.Stocks) == 0 && (ShowPrivate || (!n.IsPrivate && (n.StockId == null || Stocks.Any(s => s.Id == n.StockId)))));
+        // 2.0.0: what's in Recently deleted is hidden as the thing was: private, or with its tab(s)
+        Filter<BinEntry>(x => (HiddenTabs & x.TabBits) == 0 && (ShowPrivate || !x.IsPrivate));
 
         // Everything else only looks at its own flag.
         var own = typeof(AppDbContext).GetMethod(nameof(OwnFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;

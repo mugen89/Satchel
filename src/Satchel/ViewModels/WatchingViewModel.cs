@@ -13,6 +13,7 @@ using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
 using Satchel.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace Satchel.ViewModels;
 
@@ -529,8 +530,14 @@ public sealed partial class WatchingViewModel : PageViewModel, IDisposable
                 $"{(items.Count == 1 ? "What's in it goes" : $"Its {items.Count} shows and movies go")} back to {(items.Count == 1 ? "its" : "their")} status column — nothing is deleted.",
                 "Delete section", danger: true)) return;
         foreach (var w in items) w.CategoryId = null;
-        if (items.Count > 0) await _store.UpdateRangeAsync(items);
-        await _store.DeleteAsync(c);
+        // one entry in Recently deleted: putting the section back puts what was in it back in it
+        int cid = c.Id;
+        await _store.BinAsync(c, db =>
+        {
+            db.WatchItems.IgnoreQueryFilters().Where(x => x.CategoryId == cid).ExecuteUpdate(s => s.SetProperty(x => x.CategoryId, (int?)null));
+            db.Remove(c);
+            db.SaveChanges();
+        });
         _categories.Remove(c);
         if (LibraryFilter == c.Key) LibraryFilter = "All";
         BuildColumns();

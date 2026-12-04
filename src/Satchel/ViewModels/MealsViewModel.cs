@@ -712,7 +712,7 @@ public sealed partial class MealsViewModel : PageViewModel, IDisposable
     /// <summary>Undo of a plan: gone again, without a toast of its own.</summary>
     private async Task RemoveQuietlyAsync(IReadOnlyList<MealEntry> meals)
     {
-        await _meals.DeleteAsync(meals);
+        await _meals.DeleteAsync(meals, bin: false);
         foreach (var m in meals) _data.Meals.Remove(m);
         Build();
     }
@@ -950,7 +950,7 @@ public sealed partial class MealsViewModel : PageViewModel, IDisposable
         await LoadAsync();
         _toasts.Show($"The basket is in Money · {money.Exact(saved.Sum(e => e.Amount))}", ToastKind.Success, "Undo", async () =>
         {
-            await _ledger.DeleteAsync(saved);
+            await _ledger.DeleteAsync(saved, bin: false);
             week.RemoveBatch(batch);
             await _meals.SaveWeekAsync(week);
             await LoadAsync();

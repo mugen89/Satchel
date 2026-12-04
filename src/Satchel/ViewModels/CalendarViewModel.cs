@@ -698,7 +698,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
                     {
                         try
                         {
-                            await _store.DeleteAsync(copy);
+                            await _store.DeleteForGoodAsync(copy); // taking back what was just added: not for Recently deleted
                             _events.Remove(copy);
                             e.RecurrenceExceptions = skipped;
                             await _store.UpdateAsync(e);
@@ -890,8 +890,14 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
                 ? $"Delete “{filter.Category.Name}”?"
                 : $"Delete “{filter.Category.Name}” and its {count} event(s)?", "Delete", danger: true)) return;
         var toDelete = _events.Where(e => e.CategoryId == filter.Category.Id).ToList();
-        await _store.DeleteRangeAsync(toDelete);
-        await _store.DeleteAsync(filter.Category);
+        var category = filter.Category;
+        // one entry in Recently deleted: the calendar with its events
+        await _store.BinAsync(category, db =>
+        {
+            db.RemoveRange(toDelete);
+            db.Remove(category);
+            db.SaveChanges();
+        });
         await LoadAsync();
     }
 

@@ -377,7 +377,7 @@ public sealed class StockService
     /// <summary>Deletes a portfolio with its trades (Money's entries from it go too).</summary>
     public async Task DeletePortfolioAsync(StockPortfolio p)
     {
-        await _store.RunAsync(db =>
+        await _store.BinAsync(p, db =>
         {
             db.StockTrades.IgnoreQueryFilters().Where(t => t.PortfolioId == p.Id).ExecuteDelete();
             db.StockPortfolios.IgnoreQueryFilters().Where(x => x.Id == p.Id).ExecuteDelete();

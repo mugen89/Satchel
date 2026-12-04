@@ -324,7 +324,7 @@ public sealed partial class PixelStudioViewModel : PageViewModel, IDisposable
         if (sprite == null) return;
         if (ReferenceEquals(sprite, Current)) { Stop(); _dirty = false; Current = null; Doc = null; }
         var whole = await _store.RunAsync(db => db.Sprites.FirstOrDefault(s => s.Id == sprite.Id)) ?? sprite;
-        await _store.RunAsync(db => db.Sprites.Where(s => s.Id == sprite.Id).ExecuteDelete());
+        await _store.BinAsync(whole, db => db.Sprites.Where(s => s.Id == sprite.Id).ExecuteDelete());
         Sprites.Remove(sprite);
         OnPropertyChanged(nameof(HasSprites));
         _toasts.Show($"Deleted {whole.DisplayName}", ToastKind.Info, "Undo", () => _ = UndoDeleteAsync(whole), 6000);

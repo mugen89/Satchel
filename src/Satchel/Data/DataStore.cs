@@ -152,14 +152,23 @@ public sealed partial class DataStore
         });
     }
 
+    /// <summary>
+    /// Deletes it. 2.0.0: a kind of thing "Recently deleted" keeps (<see cref="BinKinds"/>) goes there for 30 days, with what goes
+    /// with it; anything else is deleted for good, as before. <see cref="DeleteForGoodAsync"/> deletes for good whatever it is.
+    /// </summary>
     public Task DeleteAsync<T>(T entity) where T : class =>
-        RunAsync(db => { db.Remove(entity); db.SaveChanges(); });
+        entity is Entity thing && BinKinds.Of(thing.GetType()) != null
+            ? BinAsync(thing, db => { db.Remove(entity); db.SaveChanges(); })
+            : DeleteForGoodAsync(entity);
 
+    /// <inheritdoc cref="DeleteAsync{T}(T)"/>
     public Task DeleteRangeAsync<T>(IEnumerable<T> entities) where T : class
     {
         var list = entities.ToList();
         if (list.Count == 0) return Task.CompletedTask;
-        return RunAsync(db => { db.RemoveRange(list); db.SaveChanges(); });
+        if (list[0] is Entity first && BinKinds.Of(first.GetType()) != null)
+            return BinAsync(list.OfType<Entity>().ToList(), db => { db.RemoveRange(list); db.SaveChanges(); });
+        return DeleteRangeForGoodAsync(list);
     }
 
     /// <summary>Updates only the SortOrder column for a set of entities (fast reorder persistence).</summary>

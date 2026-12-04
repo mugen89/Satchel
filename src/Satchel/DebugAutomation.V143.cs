@@ -667,6 +667,9 @@ internal static partial class DebugAutomation
         var old = files.Visible.First(f => f.FileName == "old-default.txt");
         Check(log, old.Name == "" && settings.Current.VaultNamesCleared, "names that were only the file name (the old default) are cleared once");
         var vpn = files.Visible.First(f => f.FileName == "office-vpn.ovpn");
+        // (opened first, as in the vault: the page saves what's typed for the file it shows — 2.0.0: a reload after an
+        // edit to a file nobody had opened put it back, as it was never saved)
+        files.Selected = vpn;
         vpn.Name = "Home VPN — work laptop";
         vpn.Note = "OpenVPN profile for the office. Import it in OpenVPN Connect; the password is in the Vault.";
         vpn.Tags = "vpn, work";
@@ -675,6 +678,8 @@ internal static partial class DebugAutomation
         await files.FlushAsync();
         Check(log, vpn.HasCustomName && vpn.DisplayName == "Home VPN — work laptop" && vpn.SecondLine == "office-vpn.ovpn" && vpn.NotePreview.StartsWith("OpenVPN profile"),
             "a name of your own goes on top, the file name under it");
+        var kept = (await vault.LoadAsync()).FirstOrDefault(f => f.Id == vpn.Id);
+        Check(log, kept is { Name: "Home VPN — work laptop", Folder: "Network", Tags: "vpn, work" }, $"saved with its folder and tags (“{kept?.Name}”, {kept?.Folder})");
         files.IsGrid = true;
         await Task.Delay(700);
         Capture(window, Path.Combine(dir, "11-vault-cards.png"));
@@ -685,7 +690,7 @@ internal static partial class DebugAutomation
 
         var rename = files.RenameCommand.ExecuteAsync(vpn);
         var prompt = await WaitDialog<PromptDialogViewModel>(dialogs);
-        Check(log, prompt != null && prompt.Value == "Home VPN — work laptop", "Rename offers the name of your own");
+        Check(log, prompt != null && prompt.Value == "Home VPN — work laptop", $"Rename offers the name of your own (“{prompt?.Value}”)");
         if (prompt != null)
         {
             prompt.Value = "";

@@ -194,6 +194,19 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
     back; one deleted for good goes. The compact sidebar shows pins as icons.
   - Satchel keeps only which thing each pin is, never its name, so nothing of them shows before it's unlocked.
   - In Ctrl+K, a command whose name starts with what you type now comes first.
+- **Recently deleted** — what you delete in any tab waits here for 30 days, and comes back as it was.
+  - It's under Tools in the sidebar (or type "deleted" in Ctrl+K). Things are listed by day, with the tab each came
+    from and the days it has left. Pick a tab to see only its things, or search.
+  - **Put back** returns it where it was, with what went with it: a board with its sticky notes and strings, a
+    playlist with its songs, a world with its pages, a list with its tasks in it again. Links to it work again, and
+    **Open** takes you to it.
+  - A tab's own Undo works as before, and what it brings back leaves the list.
+  - **Delete for good** lets one go now; **Empty** lets go of everything shown. After 30 days things go by themselves.
+  - Notes in the Notes trash and files in the File vault's trash are listed here too.
+  - Private things stay hidden here while private items are hidden, and so does everything from a private tab. What's
+    kept stays encrypted as it was.
+  - If what it belonged to has been deleted for good since (a sticky note's board), it says so and nothing changes.
+  - A pinned thing in Recently deleted keeps its pin, hidden, until it's back or gone for good.
 
 ### Fixed
 

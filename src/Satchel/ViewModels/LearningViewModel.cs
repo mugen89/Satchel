@@ -401,7 +401,7 @@ public sealed partial class LearningViewModel : PageViewModel, IDisposable
         if (RunningCourse?.Id == c.Id) { _settings.Current.StudyTimerCourse = 0; _settings.Current.StudyTimerStart = null; }
         Selected = null;
         _all.Remove(c);
-        await _store.RunAsync(db => db.Courses.Where(x => x.Id == c.Id).ExecuteDelete());
+        await _store.BinAsync(c, db => db.Courses.Where(x => x.Id == c.Id).ExecuteDelete());
         await LoadAsync();
     }
 
