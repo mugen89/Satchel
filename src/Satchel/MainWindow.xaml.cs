@@ -36,10 +36,11 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) => { if (WindowState == WindowState.Maximized) UpdateMaximizedMargin(); };
         StateChanged += OnStateChanged;
         // 2.0.0: what you click or type here is the open page's doing (tabs in their own windows keep in step with it)
-        PreviewMouseDown += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
-        PreviewMouseUp += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
-        PreviewKeyDown += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
-        PreviewTextInput += (_, _) => DataChanges.Input(Vm.Shell?.CurrentPage);
+        // (side by side: the page on the side you clicked or typed on)
+        PreviewMouseDown += (_, e) => NoteInput(e.OriginalSource);
+        PreviewMouseUp += (_, e) => NoteInput(e.OriginalSource);
+        PreviewKeyDown += (_, e) => NoteInput(e.OriginalSource);
+        PreviewTextInput += (_, e) => NoteInput(e.OriginalSource);
         Deactivated += (_, _) => Vm.Shell?.ReloadStale();
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewMouseDown += OnPreviewMouseDown;
@@ -47,7 +48,7 @@ public partial class MainWindow : Window
         Activated += (_, _) =>
         {
             WindowPlaces.Used(this);
-            DataChanges.Input(Vm.Shell?.CurrentPage);
+            DataChanges.Input(Vm.Shell?.ActivePage);
         };
         Closing += OnClosing;
         // 2.0.0: back from the tray — the tabs' windows come back too, and the toasts by the clock go
@@ -123,6 +124,12 @@ public partial class MainWindow : Window
         if (chrome != null) chrome.CaptionHeight = 44 + margin.Top;
     }
 
+    /// <summary>2.0.0: what you click or type is the doing of the page it's on (side by side: that side's).</summary>
+    private void NoteInput(object? source)
+    {
+        if (DataChanges.Watching) DataChanges.Input(Vm.Shell?.PageFor(source as DependencyObject));
+    }
+
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (!Vm.IsUnlocked || Dialogs.IsOpenIn(null) || Vm.Palette != null) return;
@@ -155,7 +162,15 @@ public partial class MainWindow : Window
         {
             if (Vm.Palette != null) { Vm.Palette = null; e.Handled = true; return; }
             if (Dialogs.CloseTop()) { e.Handled = true; return; }
-            if (Vm.IsUnlocked && !DnD.IsDragging && Vm.Shell?.CurrentPage?.OnEscape() == true) e.Handled = true;
+            // side by side: Esc in the picker makes it one tab again
+            if (Vm.IsUnlocked && !DnD.IsDragging && Vm.Shell is { IsPicking: true, IsSideActive: true } picking)
+            {
+                e.Handled = true;
+                await picking.CloseSide();
+                return;
+            }
+            // (side by side: the side you're working in)
+            if (Vm.IsUnlocked && !DnD.IsDragging && Vm.Shell?.ActivePage?.OnEscape() == true) e.Handled = true;
             return;
         }
 
@@ -229,6 +244,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        // F6 (2.0.0): two tabs side by side — the keys go to the other side.
+        if (key == Key.F6 && mods == ModifierKeys.None && !dialogOpen && Vm.Palette == null && shell is { IsSplit: true })
+        {
+            e.Handled = true;
+            shell.FocusSide(!shell.IsSideActive);
+            return;
+        }
+
         // F1: keyboard cheat sheet.
         if (key == Key.F1 && mods == ModifierKeys.None && !dialogOpen)
         {
@@ -275,6 +298,11 @@ public partial class MainWindow : Window
                 Vm.Palette = null;
                 shell?.NavigateRelative(+1);
                 return;
+            // 2.0.0: two tabs side by side — one tab again
+            case Key.W when mods == ModifierKeys.Control && !dialogOpen && Vm.Palette == null && shell is { IsSplit: true }:
+                e.Handled = true;
+                await shell.CloseSide();
+                return;
             case Key.T when mods == ModifierKeys.Control && !dialogOpen:
                 e.Handled = true;
                 Vm.Palette = null;
@@ -320,11 +348,11 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.N when !dialogOpen && Vm.Palette == null:
-                Vm.Shell?.CurrentPage?.OnNewShortcut();
+                Vm.Shell?.ActivePage?.OnNewShortcut();
                 e.Handled = true;
                 break;
             case Key.F when !dialogOpen && Vm.Palette == null:
-                Vm.Shell?.CurrentPage?.OnSearchShortcut();
+                Vm.Shell?.ActivePage?.OnSearchShortcut();
                 e.Handled = true;
                 break;
         }

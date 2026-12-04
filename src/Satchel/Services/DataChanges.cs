@@ -44,8 +44,24 @@ public static partial class DataChanges
         "KeyValues", "SecureValues", "sqlite_master", "sqlite_schema", "sqlite_sequence", "__EFMigrationsHistory", "SET"
     };
 
-    /// <summary>A tab is in its own window: writes are noted.</summary>
-    public static volatile bool Watching;
+    /// <summary>A tab is in its own window, or two are side by side: writes are noted.</summary>
+    public static bool Watching => _tabWindowsOpen || _sideBySide;
+
+    private static volatile bool _tabWindowsOpen, _sideBySide;
+
+    /// <summary>Tabs are in their own windows (<see cref="Services.TabWindowService"/>).</summary>
+    public static bool TabWindowsOpen
+    {
+        get => _tabWindowsOpen;
+        set => _tabWindowsOpen = value;
+    }
+
+    /// <summary>2.0.0: two tabs are side by side in the main window (the shell).</summary>
+    public static bool SideBySide
+    {
+        get => _sideBySide;
+        set => _sideBySide = value;
+    }
 
     /// <summary>What was written, by whom (a page, or <see cref="Nobody"/>) — on the UI thread, once things have been quiet for a moment.</summary>
     public static event Action<IReadOnlyDictionary<object, HashSet<string>>>? Changed;

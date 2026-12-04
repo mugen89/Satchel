@@ -93,7 +93,7 @@ public sealed partial class NavItem : ObservableObject
         {
             var keys = string.Join(" · ", new[] { CustomKeys, Shortcut }.Where(k => !string.IsNullOrEmpty(k)));
             var tip = keys.Length == 0 ? Title : $"{Title}  ({keys})";
-            return IsOut ? tip + " — in its own window" : tip;
+            return IsOut ? tip + " — in its own window" : IsBeside ? tip + " — beside" : tip;
         }
     }
 
@@ -108,11 +108,18 @@ public sealed partial class NavItem : ObservableObject
     [ObservableProperty] private bool _isPrivate;
     /// <summary>In its own window (2.0.0): its sidebar entry brings that window forward.</summary>
     [ObservableProperty] private bool _isOut;
+    /// <summary>Beside the open tab in the main window (2.0.0, side by side): its sidebar entry gives that side the keys.</summary>
+    [ObservableProperty] private bool _isBeside;
 
     /// <summary>Settings stays in the main window; every other tab can have its own.</summary>
     public bool CanPopOut => Key != "Settings";
     public string WindowMenuText => IsOut ? "Back into the main window" : "Open in its own window";
     public string WindowMenuGlyph => IsOut ? Core.Glyphs.BackToWindow : Core.Glyphs.OpenInWindow;
+
+    /// <summary>Settings stays on the left; every other tab can be beside another (2.0.0).</summary>
+    public bool CanBeBeside => Key != "Settings";
+    public string BesideMenuText => IsBeside ? "Close beside (one tab again)" : "Open beside (Ctrl+click)";
+    public string BesideMenuGlyph => IsBeside ? Core.Glyphs.Close : Core.Glyphs.SideBySide;
 
     /// <summary>Its sidebar button shows it as selected or not again (a click on a tab in its own window doesn't select it).</summary>
     public void Resync() => OnPropertyChanged(nameof(IsSelected));
@@ -121,6 +128,13 @@ public sealed partial class NavItem : ObservableObject
     {
         OnPropertyChanged(nameof(WindowMenuText));
         OnPropertyChanged(nameof(WindowMenuGlyph));
+        OnPropertyChanged(nameof(Tooltip));
+    }
+
+    partial void OnIsBesideChanged(bool value)
+    {
+        OnPropertyChanged(nameof(BesideMenuText));
+        OnPropertyChanged(nameof(BesideMenuGlyph));
         OnPropertyChanged(nameof(Tooltip));
     }
 

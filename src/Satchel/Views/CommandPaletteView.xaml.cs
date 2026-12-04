@@ -41,7 +41,9 @@ public partial class CommandPaletteView : UserControl
                 e.Handled = true;
                 break;
             case Key.Enter:
-                Vm.ExecuteCommand.Execute(null);
+                // 2.0.0: Shift+Enter opens it beside the open tab
+                if (Keyboard.Modifiers == ModifierKeys.Shift) Vm.ExecuteBesideCommand.Execute(null);
+                else Vm.ExecuteCommand.Execute(null);
                 e.Handled = true;
                 break;
             case Key.Escape:
@@ -54,6 +56,9 @@ public partial class CommandPaletteView : UserControl
     private void OnListClick(object sender, MouseButtonEventArgs e)
     {
         if (ItemsControl.ContainerFromElement(List, e.OriginalSource as DependencyObject) is ListBoxItem { DataContext: PaletteItem item })
-            Vm?.ExecuteCommand.Execute(item);
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Shift) Vm?.ExecuteBesideCommand.Execute(item);
+            else Vm?.ExecuteCommand.Execute(item);
+        }
     }
 }

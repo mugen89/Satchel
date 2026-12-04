@@ -170,11 +170,27 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Reminders while Satchel is locked** — a locked Satchel still says when a reminder is due (a task's, an event's, a
   medicine's or a visit's): "A reminder is due at 14:30 — unlock Satchel to see it". It doesn't say what it is, and
   **Unlock** opens Satchel. In quiet hours these stay silent.
+- **Two tabs side by side** — Tasks beside the Calendar, Notes beside the Board, in the same window.
+  - **Ctrl+click** a tab in the sidebar to open it beside the one you're in. You can also drag the tab onto the right
+    of the page, use the new side-by-side button in the top bar (it lists the tabs to choose from), right-click a tab
+    → *Open beside*, or press **Shift+Enter** on a result in Ctrl+K.
+  - The tab on the left is the sidebar's: other tabs, Back, Forward and Ctrl+Tab open there. The tab beside has a bar
+    of its own: fold its side panel, **swap sides** (each tab keeps where you were in it), put it in its own window,
+    or **×** for one tab again (or **Ctrl+W**).
+  - The sidebar marks the tab beside. Opening it (a click, its keys, a link, search) moves the keys to that side.
+    Click or type on a side, or press **F6**, and Esc, Ctrl+N, Ctrl+F and Ctrl+Q go to that side's tab.
+  - What you change on one side shows on the other straight away: a task added on the left appears on the Calendar
+    beside.
+  - Drag the line between the sides to give one more room; double-click it for half and half. Each side lays out for
+    its own width. If the window gets too narrow for two, the side you're working in fills it (F6 switches).
+  - It's still there after a lock or a restart.
 
 ### Fixed
 
 - GitHub: the Repositories tile no longer says "1 forks".
 - Recipe book: scaling "1/2 cup" or "1½ cups" works (the amount was read as 1).
+- Calendar: in a narrow space (side by side, or a tab's own window) the month's title moves under the Today and arrow
+  buttons instead of being cut off.
 
 ## 1.5.19 — 2026-12-03
 

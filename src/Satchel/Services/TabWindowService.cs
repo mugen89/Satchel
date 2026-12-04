@@ -46,7 +46,7 @@ public sealed class TabWindowService
         var window = new Views.TabWindow(this, shell, item, page, dropAt) { ShowActivated = activate };
         _open[item.Key] = window;
         WindowPlaces.Opened();
-        DataChanges.Watching = true;
+        DataChanges.TabWindowsOpen = true;
         window.Closed += OnClosed;
         SetOpen(item.Key, true);
         window.Show();
@@ -96,7 +96,7 @@ public sealed class TabWindowService
         (services.GetService(typeof(DialogService)) as DialogService)?.CancelIn(window);
         (services.GetService(typeof(ToastService)) as ToastService)?.DismissIn(window);
         WindowPlaces.Closed(window);
-        DataChanges.Watching = _open.Count > 0;
+        DataChanges.TabWindowsOpen = _open.Count > 0;
     }
 
     // ----- places -----

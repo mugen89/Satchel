@@ -24,7 +24,7 @@
                     <Border DockPanel.Dock="Top" Style="{StaticResource Divider}" />
                     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="18,9">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="↑ ↓ to move · Enter to open" />
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="↑ ↓ to move · Enter to open · Shift+Enter beside" />
                             <TextBlock Text="{Binding Hint}" Style="{StaticResource Caption}" />
                         </DockPanel>
                     </Border>

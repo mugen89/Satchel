@@ -118,6 +118,12 @@ public static class Shortcuts
             new("F1 or Ctrl+/", "Keyboard cheat sheet"),
             new("Esc", "Close a dialog, the palette or a preview"),
         ]),
+        new("Two tabs side by side", Glyphs.SideBySide,
+        [
+            new("Ctrl+click a tab", "Open it beside the open one — or drag it from the sidebar onto the right of the page (the top bar's side-by-side button picks one)"),
+            new("F6", "The keys go to the other side"),
+            new("Ctrl+W", "One tab again: the tab beside goes back to the sidebar (in a tab's own window: back into the main window)"),
+        ]),
         new("Mail", Glyphs.Mail,
         [
             new("R", "Reply"),
@@ -140,6 +146,7 @@ public static class Shortcuts
         [
             new("↑ / ↓", "Choose a result"),
             new("Enter", "Open it or run the command"),
+            new("Shift+Enter", "Open it beside the open tab (two tabs side by side)"),
             new("Esc", "Close the palette"),
         ]),
         new("Dashboard", Glyphs.Grid,

@@ -48,7 +48,7 @@ public sealed partial class ShellViewModel
             return;
         }
         // a switch of tabs halfway through finishes first
-        for (int i = 0; i < 100 && _navigating; i++) await Task.Delay(30);
+        for (int i = 0; i < 100 && (_navigating || _sideMoving); i++) await Task.Delay(30);
         if (_disposed || _tabWindows.IsOut(key)) return;
         object? again = null;
         bool shownHere = ReferenceEquals(SelectedItem, item) && CurrentPage != null;
@@ -57,6 +57,13 @@ public sealed partial class ShellViewModel
         {
             // where you were in it goes along (the open note, the video and its place)
             try { again = page.ReloadParameter; } catch { /* it opens as it starts */ }
+        }
+        // side by side: the tab beside leaves its side (one tab again), and where you were in it goes along
+        if (IsBeside(key) && page != null && ReferenceEquals(SidePage, page))
+        {
+            try { again = page.ReloadParameter; } catch { /* it opens as it starts */ }
+            await CloseSide();
+            if (_disposed || _tabWindows.IsOut(key)) return;
         }
         item.IsOut = true;
         _back.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
@@ -132,7 +139,7 @@ public sealed partial class ShellViewModel
     /// </summary>
     private string MainFallback(string leaving, IReadOnlyCollection<string>? alsoOut = null)
     {
-        bool Fits(string k) => !string.Equals(k, leaving, StringComparison.OrdinalIgnoreCase) && !_tabWindows.IsOut(k) && alsoOut?.Contains(k) != true
+        bool Fits(string k) => !string.Equals(k, leaving, StringComparison.OrdinalIgnoreCase) && !IsElsewhere(k) && alsoOut?.Contains(k) != true
             && CanOpen(k) && (k == SettingsItem.Key || FindNav(k) != null);
         for (int i = _back.Count - 1; i >= 0; i--)
         {
@@ -178,10 +185,11 @@ public sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>The pages on screen: the main window's, and each tab's in its own window.</summary>
+    /// <summary>The pages on screen: the main window's (two, side by side), and each tab's in its own window.</summary>
     private IEnumerable<(string Key, PageViewModel Page, Window? Window)> ShownPages()
     {
         if (CurrentPage != null && SelectedItem != null) yield return (SelectedItem.Key, CurrentPage, Application.Current?.MainWindow);
+        if (SidePage != null && SideItem != null) yield return (SideItem.Key, SidePage, Application.Current?.MainWindow);
         foreach (var w in _tabWindows.Windows) yield return (w.TabKey, w.Page, w);
     }
 
@@ -189,15 +197,15 @@ public sealed partial class ShellViewModel
 
     /// <summary>The page shown in this window (what you click or type there is its doing).</summary>
     public PageViewModel? PageIn(Window? window) =>
-        window is Views.TabWindow tab ? tab.Page : WindowPlaces.IsMain(window) ? CurrentPage : null;
+        window is Views.TabWindow tab ? tab.Page : WindowPlaces.IsMain(window) ? ActivePage : null;
 
     /// <summary>
     /// Something was written: a page on screen that read any of it — and didn't write it itself — loads again, so the tabs in
-    /// their own windows and the main window show the same things. Only while a tab is in its own window.
+    /// their own windows and the main window show the same things. Only while a tab is in its own window (or two are side by side).
     /// </summary>
     private void OnDataChanged(IReadOnlyDictionary<object, HashSet<string>> changes)
     {
-        if (_disposed || _tabWindows.Count == 0) return;
+        if (_disposed || (_tabWindows.Count == 0 && SidePage == null)) return;
         foreach (var gone in _inStepAt.Keys.Where(p => !_pages.ContainsValue(p)).ToList()) _inStepAt.Remove(gone);
         foreach (var gone in _behind.Keys.Where(p => !_pages.ContainsValue(p)).ToList()) _behind.Remove(gone);
         var shown = ShownPages().ToList();
@@ -236,7 +244,7 @@ public sealed partial class ShellViewModel
         if (!_behind.Remove(page, out var changed) || page.KeepOnRefresh) return null;
         if (RefreshesInPlace(page)) return changed;
         try { await page.FlushAsync(); } catch (Exception ex) { App.Log($"Saving {key}", ex); }
-        if (_pages.TryGetValue(key, out var still) && ReferenceEquals(still, page) && !ReferenceEquals(CurrentPage, page) && !_tabWindows.IsOut(key))
+        if (_pages.TryGetValue(key, out var still) && ReferenceEquals(still, page) && !ReferenceEquals(CurrentPage, page) && !ReferenceEquals(SidePage, page) && !_tabWindows.IsOut(key))
         {
             _pages.Remove(key);
             (page as IDisposable)?.Dispose();
@@ -259,7 +267,7 @@ public sealed partial class ShellViewModel
                 _stale.Remove(page);
                 continue;
             }
-            if (shown.Window is { IsActive: true } window && IsTypingIn(window)) continue;
+            if (shown.Window is { IsActive: true } window && IsTypingIn(window, page)) continue;
             _stale.Remove(page);
             _ = RefreshInStepAsync(page, shown.Key, changed);
         }
@@ -287,8 +295,12 @@ public sealed partial class ShellViewModel
         ReloadStale();
     }
 
-    private static bool IsTypingIn(Window window) =>
-        Keyboard.FocusedElement is DependencyObject focus and (TextBoxBase or PasswordBox or Controls.SheetGrid) && ReferenceEquals(Window.GetWindow(focus), window);
+    /// <summary>You're typing in this window — side by side, on this page's side (typing on one side doesn't hold the other up).</summary>
+    private static bool IsTypingIn(Window window, PageViewModel? page = null)
+    {
+        if (Keyboard.FocusedElement is not DependencyObject focus || focus is not (TextBoxBase or PasswordBox or Controls.SheetGrid) || !ReferenceEquals(Window.GetWindow(focus), window)) return false;
+        return page == null || Controls.PageHost.HostOf(page) is not { } host || Controls.PageHost.HostAt(focus) is not { } at || ReferenceEquals(host, at);
+    }
 
     /// <summary>
     /// A page on screen catches up with a change made elsewhere: saved first, then loaded again in place if it can do that
@@ -333,15 +345,17 @@ public sealed partial class ShellViewModel
     {
         if (_disposed || FindNav(key) is not { } item || !_pages.TryGetValue(key, out var still) || !ReferenceEquals(still, page)) return;
         var window = _tabWindows.WindowOf(key);
-        if (window == null && !ReferenceEquals(CurrentPage, page)) return;
+        bool beside = window == null && ReferenceEquals(SidePage, page);
+        if (window == null && !beside && !ReferenceEquals(CurrentPage, page)) return;
         object? again = null;
         try { again = page.ReloadParameter; } catch { /* it opens as it starts */ }
         try { await page.FlushAsync(); } catch (Exception ex) { App.Log($"Saving {key}", ex); }
         if (_disposed || !_pages.TryGetValue(key, out still) || !ReferenceEquals(still, page)) return;
-        if (window != null ? !ReferenceEquals(_tabWindows.WindowOf(key), window) : !ReferenceEquals(CurrentPage, page)) return;
+        if (window != null ? !ReferenceEquals(_tabWindows.WindowOf(key), window) : beside ? !ReferenceEquals(SidePage, page) : !ReferenceEquals(CurrentPage, page)) return;
         var fresh = CreatePage(item);
         _pages[key] = fresh;
         if (window != null) window.SetPage(fresh);
+        else if (beside) SidePage = fresh;
         else CurrentPage = fresh;
         (page as IDisposable)?.Dispose();
         _inStepAt[fresh] = Environment.TickCount64;

@@ -34,6 +34,10 @@
                                     <TextBlock x:Name="outMark" Text="{x:Static core:Glyphs.OpenInWindow}" FontFamily="{StaticResource IconFont}" FontSize="11"
                                                Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed"
                                                ToolTip="In its own window — click to bring it forward" />
+                                    <!-- 2.0.0: beside the open tab (a click gives that side the keys) -->
+                                    <TextBlock x:Name="besideMark" Text="{x:Static core:Glyphs.SideBySide}" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                               Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed"
+                                               ToolTip="Beside the open tab — click to work in it" />
                                     <!-- a private tab (only in the sidebar while private items are shown) -->
                                     <TextBlock x:Name="privateMark" Text="{x:Static core:Glyphs.Hide}" FontFamily="{StaticResource IconFont}" FontSize="11"
                                                Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="4,0,4,0" Visibility="Collapsed"
@@ -57,6 +61,11 @@
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsOut}" Value="True">
                                 <Setter TargetName="outMark" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsBeside}" Value="True">
+                                <Setter TargetName="besideMark" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="icon" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                             </DataTrigger>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
@@ -92,6 +101,7 @@
                                 <Setter TargetName="label" Property="Visibility" Value="Hidden" />
                                 <Setter TargetName="privateMark" Property="Visibility" Value="Collapsed" />
                                 <Setter TargetName="outMark" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="besideMark" Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -105,6 +115,10 @@
             <MenuItem Header="{Binding WindowMenuText}" Icon="{Binding WindowMenuGlyph}"
                       Command="{Binding PlacementTarget.Tag.ToggleTabWindowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                       Visibility="{Binding CanPopOut, Converter={StaticResource BoolToVis}}" />
+            <!-- 2.0.0: two tabs side by side (or Ctrl+click the tab, or drag it onto the page) -->
+            <MenuItem Header="{Binding BesideMenuText}" Icon="{Binding BesideMenuGlyph}"
+                      Command="{Binding PlacementTarget.Tag.ToggleBesideCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                      Visibility="{Binding CanBeBeside, Converter={StaticResource BoolToVis}}" />
             <MenuItem Header="{Binding PrivateMenuText}" Icon="{x:Static core:Glyphs.Hide}"
                       Command="{Binding PlacementTarget.Tag.ToggleTabPrivateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                       Visibility="{Binding CanBePrivate, Converter={StaticResource BoolToVis}}" />
@@ -206,6 +220,31 @@
                                 <Setter TargetName="line" Property="Visibility" Value="Collapsed" />
                                 <Setter TargetName="more" Property="Visibility" Value="Visible" />
                             </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 2.0.0: where a sidebar tab dragged over the page can go — here, or beside -->
+        <Style x:Key="DropZone" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid Background="Transparent">
+                            <Border x:Name="fill" CornerRadius="14" Background="{DynamicResource ElevatedBrush}" Opacity="0.9" />
+                            <Rectangle x:Name="edge" RadiusX="14" RadiusY="14" Stroke="{DynamicResource StrokeStrongBrush}" StrokeThickness="2" StrokeDashArray="5 3" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="b:DnD.IsDragOver" Value="True">
+                                <Setter TargetName="fill" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                <Setter TargetName="fill" Property="Opacity" Value="0.97" />
+                                <Setter TargetName="edge" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -644,6 +683,20 @@
                     Command="{Binding PopOutCurrentCommand}" WindowChrome.IsHitTestVisibleInChrome="True"
                     ToolTip="This tab in its own window — for the second monitor (or drag a tab out of the sidebar)"
                     Visibility="{Binding SelectedItem.CanPopOut, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+            <!-- 2.0.0: two tabs side by side (the picker for one beside, or one tab again) -->
+            <Button x:Name="SideBySideButton" Width="32" Height="32" FontSize="13" Content="{x:Static core:Glyphs.SideBySide}"
+                    Command="{Binding ToggleSideBySideCommand}" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{Binding SplitTip}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSplit}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
             <ItemsControl ItemsSource="{Binding DashboardShortcuts}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0"
                           Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True">
                 <ItemsControl.ItemsPanel>
@@ -668,7 +721,140 @@
             </StackPanel>
             </Grid>
 
-            <c:PageHost Grid.Row="1" Page="{Binding CurrentPage}" />
+            <!--
+              2.0.0: two tabs side by side. The left one is the sidebar's (Back, Forward and the top bar are its); the divider
+              drags (double-click: half and half); the one beside has its own bar, or the picker while you choose one. Only the
+              side you're working in shows while the window is too narrow for two, or a video is full screen. While a sidebar
+              tab is dragged, the page shows where it can go: here, or beside.
+            -->
+            <Grid x:Name="Panes" Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="MainColumn" Width="*" />
+                    <ColumnDefinition x:Name="DividerColumn" Width="0" />
+                    <ColumnDefinition x:Name="SideColumn" Width="0" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="MainPane" Focusable="True" FocusVisualStyle="{x:Null}" Background="Transparent">
+                    <c:PageHost x:Name="MainHost" Page="{Binding CurrentPage}" />
+                </Border>
+                <GridSplitter x:Name="Divider" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Columns"
+                              ResizeBehavior="PreviousAndNext" Focusable="False" Visibility="Collapsed" Margin="0,0,0,10"
+                              ToolTip="Drag to share the window differently — double-click for half and half">
+                    <GridSplitter.Template>
+                        <ControlTemplate TargetType="GridSplitter">
+                            <Grid Background="Transparent">
+                                <Border x:Name="line" Width="1" Background="{DynamicResource StrokeBrush}" HorizontalAlignment="Center" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="line" Property="Width" Value="3" />
+                                    <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsDragging" Value="True">
+                                    <Setter TargetName="line" Property="Width" Value="3" />
+                                    <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </GridSplitter.Template>
+                </GridSplitter>
+                <DockPanel x:Name="SidePane" Grid.Column="2" Background="Transparent" Visibility="Collapsed">
+                    <!-- the bar of the tab beside: its side panel, its name, swap, its own window, one tab again -->
+                    <Border x:Name="SideBar" DockPanel.Dock="Top" Height="38" Margin="6,2,12,6" Padding="4,0,3,0" BorderThickness="1"
+                            CornerRadius="{DynamicResource RadiusSmall}"
+                            Visibility="{Binding IsImmersive, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSideActive}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="SwapButton" Style="{StaticResource IconButtonSmall}" Width="28" Height="28" FontSize="12" Content="{x:Static core:Glyphs.Swap}"
+                                        Command="{Binding SwapSidesCommand}" ToolTip="Swap sides — each tab keeps where you were in it"
+                                        Visibility="{Binding CanSwapSides, Converter={StaticResource BoolToVis}}" />
+                                <Button x:Name="SideOutButton" Style="{StaticResource IconButtonSmall}" Width="28" Height="28" FontSize="12" Content="{x:Static core:Glyphs.OpenInWindow}"
+                                        Command="{Binding SideToWindowCommand}" ToolTip="This tab in its own window (one tab here again)"
+                                        Visibility="{Binding SideItem.CanPopOut, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                <Button x:Name="SideCloseButton" Style="{StaticResource IconButtonSmall}" Width="28" Height="28" FontSize="10" Content="{x:Static core:Glyphs.Close}"
+                                        Command="{Binding CloseSideCommand}" ToolTip="One tab again (Ctrl+W)" />
+                            </StackPanel>
+                            <Button x:Name="SideFoldButton" DockPanel.Dock="Left" Command="{Binding ToggleSideFoldCommand}" ToolTip="{Binding SideFoldTip}" FontSize="12"
+                                    Width="28" Height="28" Content="{Binding IsSideFolded, Converter={StaticResource BoolToString}, ConverterParameter=&#xE8A0;|&#xE89F;}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource IconButtonSmall}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SideHasPane}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <TextBlock x:Name="SideGlyph" DockPanel.Dock="Left" Text="{Binding SideGlyph}" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                       VerticalAlignment="Center" Margin="7,0,9,0" Foreground="{DynamicResource AccentTextBrush}" />
+                            <TextBlock x:Name="SideTitle" Text="{Binding SideTitle}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
+                    <Border x:Name="SideContent" Focusable="True" FocusVisualStyle="{x:Null}" Background="Transparent">
+                        <Grid>
+                            <c:PageHost x:Name="SideHost" Page="{Binding SidePage}" />
+                            <!-- the picker: which tab beside? -->
+                            <Grid x:Name="Picker" Background="{DynamicResource BgBrush}" Visibility="{Binding IsPicking, Converter={StaticResource BoolToVis}}">
+                                <DockPanel MaxWidth="440" Margin="22,10,22,16">
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding PickerTitle}" Style="{StaticResource Subtitle}" Margin="2,4,0,12" TextWrapping="Wrap" />
+                                    <TextBox x:Name="PickerFilter" DockPanel.Dock="Top" Style="{StaticResource SearchBox}" Text="{Binding SideFilter, UpdateSourceTrigger=PropertyChanged}"
+                                             b:Ui.Placeholder="Find a tab…" b:Ui.EnterCommand="{Binding PickFirstBesideCommand}" Margin="0,0,0,10" />
+                                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,12,0,0"
+                                               Text="Or Ctrl+click a tab in the sidebar, or drag it onto the page. F6 goes from one side to the other; Ctrl+W makes it one tab again." />
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                        <ItemsControl x:Name="PickerList" ItemsSource="{Binding SideChoices}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:NavItem}">
+                                                    <Button Style="{StaticResource RowButton}" Padding="10,7" Margin="0,0,0,2" ToolTip="{Binding Tooltip}"
+                                                            Command="{Binding DataContext.PickBesideCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                        <DockPanel>
+                                                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15" Width="22" VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                                            <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </DockPanel>
+                <!-- while a sidebar tab is dragged: where it can go -->
+                <Grid x:Name="DropZones" Grid.ColumnSpan="3" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="DropHereColumn" Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="2" Background="{DynamicResource BgBrush}" Opacity="0.8" />
+                    <ContentControl x:Name="DropHere" Style="{StaticResource DropZone}" Margin="14,4,7,14" b:DnD.Group="navtab" b:DnD.DropCommand="{Binding DropHereCommand}">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static core:Glyphs.Document}" FontFamily="{StaticResource IconFont}" FontSize="26" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                            <TextBlock Text="Open here" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </ContentControl>
+                    <ContentControl x:Name="DropBeside" Grid.Column="1" Style="{StaticResource DropZone}" Margin="7,4,14,14" b:DnD.Group="navtab" b:DnD.DropCommand="{Binding DropBesideCommand}">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static core:Glyphs.SideBySide}" FontFamily="{StaticResource IconFont}" FontSize="26" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                            <TextBlock Text="Open beside" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </ContentControl>
+                </Grid>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

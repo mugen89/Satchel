@@ -345,6 +345,20 @@ public sealed class PageHost : Grid
 
     public PageHost() => Children.Add(_presenter);
 
+    /// <summary>2.0.0: the host showing (or keeping) this page, if any.</summary>
+    public static PageHost? HostOf(object page) => Owners.TryGetValue(page, out var host) ? host : null;
+
+    /// <summary>2.0.0: the host that something on screen is in (side by side: which side), or null (the sidebar, a dialog).</summary>
+    public static PageHost? HostAt(DependencyObject? d)
+    {
+        for (int i = 0; d != null && i < 400; i++)
+        {
+            if (d is PageHost host) return host;
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+        return null;
+    }
+
     /// <summary>Lets every page go (the window is closing).</summary>
     public void Clear()
     {

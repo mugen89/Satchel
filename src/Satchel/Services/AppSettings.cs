@@ -315,6 +315,12 @@ public partial class AppSettings : ObservableObject
     public WindowPlacement? MusicWindow { get; set; }
     /// <summary>2.0.0: tabs in their own windows.</summary>
     public List<TabWindowPlacement> TabWindows { get; set; } = [];
+    /// <summary>2.0.0: the tab beside the open one in the main window ("" = one tab); it's there again after a lock or a restart.</summary>
+    [ObservableProperty] private string _sideTab = "";
+    /// <summary>2.0.0: the tab that was beside last (the picker offers it first).</summary>
+    [ObservableProperty] private string _sideTabLast = "";
+    /// <summary>2.0.0: how much of the window the tab beside takes (0.25–0.75; the divider drags it).</summary>
+    [ObservableProperty] private double _sideShare = 0.5;
     /// <summary>1.5.16: pictures on the Music page (lists and card), and in the player (top bar, panel, its window, dashboard, board).</summary>
     [ObservableProperty] private bool _musicPictures = true;
     [ObservableProperty] private bool _musicPlayerPictures = true;

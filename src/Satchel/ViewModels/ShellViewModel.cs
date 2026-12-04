@@ -148,7 +148,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     public NotificationService Notifications { get; }
 
     /// <summary>The tab a toast came from: its window's tab, or the one open in the main window.</summary>
-    private string? ToastSource(object? place) => place is Views.TabWindow tab ? tab.TabKey : SelectedItem?.Key;
+    private string? ToastSource(object? place) => place is Views.TabWindow tab ? tab.TabKey : ActiveKey;
     public string AppName => AppInfo.Name;
     public string DriveText { get; }
     public bool IsRemovable { get; }
@@ -242,9 +242,20 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         OnPropertyChanged(nameof(HasSidePane));
         OnPropertyChanged(nameof(IsSidePaneFolded));
         OnPropertyChanged(nameof(SidePaneTip));
+        OnSideFoldChanged();
     }
 
-    partial void OnSelectedItemChanged(NavItem? value) => OnSidePanesChanged();
+    partial void OnSelectedItemChanged(NavItem? value)
+    {
+        OnSidePanesChanged();
+        OnPropertyChanged(nameof(CanSwapSides));
+        OnPropertyChanged(nameof(ActiveKey));
+        OnPropertyChanged(nameof(PickerTitle));
+        // the picker offers what's not on the left now
+        if (IsPicking) RebuildSideChoices();
+    }
+
+    partial void OnCurrentPageChanged(PageViewModel? value) => OnPropertyChanged(nameof(ActivePage));
 
     /// <summary>False for a private tab while private items are hidden (it can't be opened by links, keys or search then).</summary>
     public bool CanOpen(string key) => !PrivacyState.IsTabHidden(key);
@@ -375,6 +386,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         }
         if (action == KeyBindingService.SidePaneAction)
         {
+            // 2.0.0, side by side: the panel of the side you're working in
+            paneOf ??= IsSideActive && IsSplit ? SideItem?.Key : null;
             if (paneOf == null) ToggleSidePane();
             else if (_panes.HasPane(paneOf)) _panes.Toggle(paneOf);
             return true;
@@ -392,13 +405,13 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         return true;
     }
 
-    /// <summary>Hides the tabs of collapsed sections — except the open page, so you always see where you are.</summary>
+    /// <summary>Hides the tabs of collapsed sections — except the open page (and the one beside), so you always see where you are.</summary>
     private void ApplyFolding()
     {
         bool headers = _settings.Current.ShowSectionHeaders;
         var collapsed = HiddenKeys(_settings.Current.CollapsedSections);
         foreach (var item in AllNavItems)
-            item.IsFoldedAway = headers && item.Section.Length > 0 && collapsed.Contains(item.Section) && !item.IsSelected;
+            item.IsFoldedAway = headers && item.Section.Length > 0 && collapsed.Contains(item.Section) && !item.IsSelected && !item.IsBeside;
         foreach (var header in NavRows.OfType<NavSection>())
         {
             var hidden = NavItems.Where(n => n.Section == header.Title && n.IsFoldedAway).ToList();
@@ -637,12 +650,20 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (!NavItems.Any(n => n.Key == start) && start != "Settings") start = "Dashboard";
         // 2.0.0: the tabs that were in their own windows when Satchel was locked or closed are there again
         var again = _tabWindows.RememberedOpen.Where(k => FindNav(k) is { CanPopOut: true } && CanOpen(k)).ToList();
+        // 2.0.0: and the tab that was beside (if it's the start page, the start page shows the one before it)
+        var side = RememberedSide(again);
         if (again.Contains(start)) start = MainFallback(start, again);
+        if (side != null && string.Equals(side, start, StringComparison.OrdinalIgnoreCase)) start = MainFallback(start, again);
         var main = NavigateAsync(start, null);
         foreach (var key in again)
         {
             try { await PopOutAsync(key, activate: false); }
             catch (Exception ex) { App.Log($"Opening {key} in its own window", ex); }
+        }
+        if (side != null)
+        {
+            try { await OpenBesideAsync(side, focus: false); }
+            catch (Exception ex) { App.Log($"Opening {side} beside", ex); }
         }
         await main;
     }
@@ -650,7 +671,15 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     [RelayCommand]
     private void Navigate(NavItem? item)
     {
-        if (item != null) NavigateTo(item.Key);
+        if (item == null) return;
+        // 2.0.0: Ctrl+click opens the tab beside the open one
+        if (item.CanBeBeside && !ReferenceEquals(item, SelectedItem) && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+        {
+            ResyncSidebar();
+            _ = OpenBesideAsync(item.Key);
+            return;
+        }
+        NavigateTo(item.Key);
     }
 
     public void NavigateTo(string pageKey, object? parameter = null) => _ = NavigateAsync(pageKey, parameter);
@@ -672,6 +701,14 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
                 try { await outPage.OnNavigatedFromAsync(); } catch (Exception ex) { App.Log($"Leaving {key}", ex); }
                 await LoadAsync(outPage, parameter, key);
             }
+            return;
+        }
+        // 2.0.0: the tab beside: that side gets the keys (and opens what was asked for)
+        if (IsSplit && SidePage != null && IsBeside(key) && CanOpen(key))
+        {
+            ResyncSidebar();
+            if (WindowPlaces.Current != null && history && !_disposed) TabWindowService.ShowMain();
+            await OpenBesideAsync(key, parameter);
             return;
         }
         // something opened from a tab's own window opens in the main window, which comes forward
@@ -708,6 +745,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             SettingsItem.IsSelected = ReferenceEquals(SettingsItem, item);
             SelectedItem = item;
             ApplyFolding();
+            // side by side: the left side gets the keys
+            IsSideActive = false;
 
             // 2.0.0: kept since you were last here, and something it shows changed in another window meanwhile
             if (_pages.TryGetValue(key, out var kept) && !ReferenceEquals(kept, CurrentPage)) missed = await CatchUpAsync(key, kept);
@@ -743,8 +782,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     [RelayCommand]
     public async Task GoBack()
     {
-        // (a tab in its own window isn't somewhere to go back to)
-        while (_back.Count > 0 && _tabWindows.IsOut(_back[^1])) _back.RemoveAt(_back.Count - 1);
+        // (a tab in its own window, or beside, isn't somewhere to go back to)
+        while (_back.Count > 0 && IsElsewhere(_back[^1])) _back.RemoveAt(_back.Count - 1);
         if (_back.Count == 0 || SelectedItem == null) return;
         var target = _back[^1];
         _back.RemoveAt(_back.Count - 1);
@@ -755,7 +794,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     [RelayCommand]
     public async Task GoForward()
     {
-        while (_forward.Count > 0 && _tabWindows.IsOut(_forward[^1])) _forward.RemoveAt(_forward.Count - 1);
+        while (_forward.Count > 0 && IsElsewhere(_forward[^1])) _forward.RemoveAt(_forward.Count - 1);
         if (_forward.Count == 0 || SelectedItem == null) return;
         var target = _forward[^1];
         _forward.RemoveAt(_forward.Count - 1);
@@ -769,11 +808,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         if (NavItems.Count == 0) return;
         int i = SelectedItem == null ? -1 : NavItems.IndexOf(SelectedItem);
         if (i < 0) i = delta > 0 ? -1 : 0;
-        // (tabs in their own windows are skipped: this goes round the main window's)
+        // (tabs in their own windows and the one beside are skipped: this goes round the left side's)
         for (int n = 0; n < NavItems.Count; n++)
         {
             i = (i + delta + NavItems.Count) % NavItems.Count;
-            if (!_tabWindows.IsOut(NavItems[i].Key)) break;
+            if (!IsElsewhere(NavItems[i].Key)) break;
         }
         NavigateTo(NavItems[i].Key);
     }
@@ -783,8 +822,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     /// <inheritdoc />
     public async Task ForgetPageAsync(string pageKey)
     {
-        // a tab in its own window is on screen: it keeps in step by itself (OnDataChanged)
-        if (_tabWindows.IsOut(pageKey)) return;
+        // a tab in its own window (or beside) is on screen: it keeps in step by itself (OnDataChanged)
+        if (IsElsewhere(pageKey)) return;
         if (!_pages.TryGetValue(pageKey, out var page) || ReferenceEquals(page, CurrentPage) || page.KeepOnRefresh) return;
         try { await page.FlushAsync(); } catch (Exception ex) { App.Log($"Saving {pageKey} before it reloads", ex); }
         // It may have been opened again meanwhile.
@@ -872,6 +911,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
     {
         if (SelectedItem == null) return;
         var key = SelectedItem.Key;
+        bool besideHadKeys = IsSideActive;
         object? parameter = null;
         if (!CanOpen(key))
         {
@@ -889,8 +929,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         var outside = new List<(string Key, object? Parameter)>();
         foreach (var (k, page) in _pages.ToList())
         {
-            // tabs in their own windows always: what changed may be on them too
-            bool isOut = _tabWindows.IsOut(k);
+            // tabs in their own windows (and the one beside) always: what changed may be on them too
+            bool isOut = IsElsewhere(k);
             if (!all && k != SelectedItem.Key && !isOut) continue;
             if (refresh && page.KeepOnRefresh) continue;
             object? again = null;
@@ -905,6 +945,19 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         }
         foreach (var (k, again) in outside)
         {
+            if (IsBeside(k))
+            {
+                // side by side: a fresh one beside (a private tab hidden now: one tab again)
+                if (!CanOpen(k) || FindNav(k) is not { } beside) await CloseSideCoreAsync(leave: false);
+                else
+                {
+                    var freshSide = CreatePage(beside);
+                    _pages[k] = freshSide;
+                    SidePage = freshSide;
+                    _ = LoadAsync(freshSide, again, k);
+                }
+                continue;
+            }
             if (_tabWindows.WindowOf(k) is not { } window) continue;
             if (!CanOpen(k) || FindNav(k) is not { } item)
             {
@@ -925,6 +978,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             SelectedItem = null;
         }
         await NavigateCoreAsync(key, parameter, history: false);
+        if (besideHadKeys && SidePage != null) IsSideActive = true;
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
     }
@@ -1094,6 +1148,12 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
         _tabWindows.ClosedByYou -= OnTabWindowClosed;
         _tabWindows.CloseAll(remember: true);
         foreach (var item in AllNavItems) item.IsOut = false;
+        // the tab beside is there again too (AppSettings.SideTab stays as it is)
+        foreach (var item in AllNavItems) item.IsBeside = false;
+        SidePage = null;
+        SideItem = null;
+        IsSplit = false;
+        DataChanges.SideBySide = false;
         if (Notifications.SourceOf == ToastSource) Notifications.SourceOf = null;
         DataChanges.Changed -= OnDataChanged;
         if (Behaviors.DnD.DroppedOutside == OnDroppedOutside) Behaviors.DnD.DroppedOutside = null;

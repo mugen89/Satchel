@@ -17,6 +17,8 @@ public sealed class PaletteItem
     public string Keywords { get; init; } = "";
     /// <summary>The tab the command opens (commands for a hidden private tab are left out).</summary>
     public string? Page { get; init; }
+    /// <summary>2.0.0: Shift+Enter — the tab (and what it opens) beside the open one; null: as with Enter.</summary>
+    public Func<Task>? RunBeside { get; init; }
     public bool HasSubtitle => !string.IsNullOrWhiteSpace(Subtitle);
 }
 
@@ -93,12 +95,14 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         PaletteItem Go(string page, string glyph, string keywords = "", string? title = null) => new()
         {
             Title = $"Go to {title ?? page}", Glyph = glyph, Kind = "Page", Keywords = keywords, Subtitle = _keys.Text(KeyBindingService.PageAction(page)) ?? "",
-            Page = page, Run = () => { _shell.NavigateTo(page); return Task.CompletedTask; }
+            Page = page, Run = () => { _shell.NavigateTo(page); return Task.CompletedTask; },
+            RunBeside = page == "Settings" ? null : () => _shell.OpenBesideAsync(page)
         };
         PaletteItem Nav(string title, string glyph, string page, object param, string keywords = "") => new()
         {
             Title = title, Glyph = glyph, Kind = "Create", Keywords = keywords, Page = page,
-            Run = () => { _shell.NavigateTo(page, param); return Task.CompletedTask; }
+            Run = () => { _shell.NavigateTo(page, param); return Task.CompletedTask; },
+            RunBeside = page == "Settings" ? null : () => _shell.OpenBesideAsync(page, param)
         };
 
         var list = new List<PaletteItem>
@@ -273,6 +277,28 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             new() { Title = "Toggle compact sidebar", Glyph = Glyphs.Menu, Kind = "View", Keywords = "collapse expand",
                     Run = () => { _settings.Current.SidebarCollapsed = !_settings.Current.SidebarCollapsed; return Task.CompletedTask; } },
         };
+        // 2.0.0: two tabs side by side
+        if (_shell.IsSplit)
+        {
+            if (_shell.CanSwapSides && _shell.SideItem is { } beside)
+                list.Add(new PaletteItem
+                {
+                    Title = "Swap sides", Glyph = Glyphs.Swap, Kind = "View", Keywords = "side by side split two tabs beside switch places left right",
+                    Subtitle = $"{_shell.SelectedItem?.Title} \u2194 {beside.Title}", Run = () => _shell.SwapSides()
+                });
+            list.Add(new PaletteItem
+            {
+                Title = "Close side by side", Glyph = Glyphs.Close, Kind = "View", Keywords = "split two tabs beside one tab single",
+                Subtitle = "Ctrl+W", Run = () => _shell.CloseSide()
+            });
+        }
+        else
+            list.Add(new PaletteItem
+            {
+                Title = "Side by side…", Glyph = Glyphs.SideBySide, Kind = "View", Keywords = "split two tabs beside compare pane panes divide",
+                Subtitle = "Or Ctrl+click a tab in the sidebar — or Shift+Enter on one here",
+                Run = () => { _shell.OpenPicker(); return Task.CompletedTask; }
+            });
         if (_music.HasTrack)
         {
             list.Add(new PaletteItem
@@ -360,7 +386,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
                     Glyph = string.IsNullOrEmpty(r.Glyph) ? Glyphs.Document : r.Glyph,
                     Kind = r.Kind,
                     ColorKey = r.ColorKey,
-                    Run = () => { _shell.NavigateTo(result.Page, result.Parameter); return Task.CompletedTask; }
+                    Run = () => { _shell.NavigateTo(result.Page, result.Parameter); return Task.CompletedTask; },
+                    RunBeside = result.Page == "Settings" ? null : () => _shell.OpenBesideAsync(result.Page, result.Parameter)
                 });
             }
         }
@@ -383,6 +410,16 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         if (item == null) return;
         CloseRequested?.Invoke();
         await item.Run();
+    }
+
+    /// <summary>2.0.0, Shift+Enter: the tab (and what it opens) beside the open one — anything else runs as with Enter.</summary>
+    [RelayCommand]
+    private async Task ExecuteBeside(PaletteItem? item)
+    {
+        item ??= Selected;
+        if (item == null) return;
+        CloseRequested?.Invoke();
+        await (item.RunBeside ?? item.Run)();
     }
 
     [RelayCommand]

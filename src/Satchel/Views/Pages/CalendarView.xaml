@@ -214,21 +214,32 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <DockPanel Margin="0,2,0,16">
-                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
+            <!-- (2.0.0: narrow — side by side, its own window — the title goes under the buttons) -->
+            <Grid x:Name="Toolbar" Margin="0,2,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border x:Name="ViewSwitch" Grid.Column="2" Style="{StaticResource SegmentHost}" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton Style="{StaticResource Segment}" Content="Month" IsChecked="{Binding ViewMode, Converter={StaticResource Equals}, ConverterParameter=Month}" />
                         <RadioButton Style="{StaticResource Segment}" Content="Week" IsChecked="{Binding ViewMode, Converter={StaticResource Equals}, ConverterParameter=Week}" />
                         <RadioButton Style="{StaticResource Segment}" Content="Agenda" IsChecked="{Binding ViewMode, Converter={StaticResource Equals}, ConverterParameter=Agenda}" />
                     </StackPanel>
                 </Border>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="Stepper" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Today" Command="{Binding TodayCommand}" MinHeight="34" Margin="0,0,10,0" />
                     <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.ChevronLeft}" FontSize="12" Command="{Binding PreviousCommand}" ToolTip="Previous" />
                     <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.ChevronRight}" FontSize="12" Command="{Binding NextCommand}" ToolTip="Next" />
-                    <TextBlock x:Name="PeriodText" Text="{Binding PeriodTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" Margin="12,0,0,0" />
                 </StackPanel>
-            </DockPanel>
+                <TextBlock x:Name="PeriodText" Grid.Column="1" Text="{Binding PeriodTitle}" Style="{StaticResource Title}" FontSize="22" VerticalAlignment="Center" Margin="12,0,10,0"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
 
             <!-- Month -->
             <Grid Grid.Row="1" x:Name="MonthView" Visibility="{Binding IsMonth, Converter={StaticResource BoolToVis}}">

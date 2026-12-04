@@ -30,8 +30,9 @@ namespace Satchel;
 /// (DebugAutomation.V200Notifications.cs): Bell, Quiet, BellKeep, BellLook. Home &amp; car (DebugAutomation.V200Home.cs):
 /// HomeSums, HomeStore, HomePrivacy, HomeReminders, HomeCalendar, HomeSearch, HomePage, HomeLook. Meals
 /// (DebugAutomation.V200Meals.cs): MealMath, MealStore, MealPrivacy, MealCalendar, MealPage, MealBasket, MealLook. Tray and quick
-/// capture (DebugAutomation.V200Tray.cs): TrayKeys, Capture, CaptureLocked, TrayHide, TrayLocked, TrayLook. Made-up names;
-/// nothing goes online and no link opens.
+/// capture (DebugAutomation.V200Tray.cs): TrayKeys, Capture, CaptureLocked, TrayHide, TrayLocked, TrayLook. Two tabs side by
+/// side (DebugAutomation.V200Split.cs): SplitOpen, SplitInStep, SplitKeys, SplitWindows, SplitRestore, SplitDrag, SplitLayout,
+/// SplitLook. Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
 {
@@ -101,6 +102,15 @@ internal static partial class DebugAutomation
                          ("TrayHide", () => TrayHide200Async(window, vm, dir, log)),
                          ("TrayLocked", () => TrayLocked200Async(vm, log)),
                          ("TrayLook", () => TrayLook200Async(window, vm, dir, log)),
+                         // Two tabs side by side
+                         ("SplitOpen", () => SplitOpen200Async(window, vm, dir, log)),
+                         ("SplitInStep", () => SplitInStep200Async(window, vm, log)),
+                         ("SplitKeys", () => SplitKeys200Async(window, vm, log)),
+                         ("SplitWindows", () => SplitWindows200Async(vm, log)),
+                         ("SplitRestore", () => SplitRestore200Async(vm, log)),
+                         ("SplitDrag", () => SplitDrag200Async(window, vm, dir, log)),
+                         ("SplitLayout", () => SplitLayout200Async(window, vm, dir, log)),
+                         ("SplitLook", () => SplitLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

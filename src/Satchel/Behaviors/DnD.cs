@@ -154,6 +154,12 @@ public static class DnD
 
     public static bool IsDragging => _session != null;
 
+    /// <summary>2.0.0: the group of what's being dragged ("navtab": a sidebar tab), or null.</summary>
+    public static string? DraggingGroup => _session?.Group;
+
+    /// <summary>2.0.0: a drag started or ended (the shell shows where a sidebar tab can be dropped meanwhile).</summary>
+    public static event Action? DragChanged;
+
     /// <summary>Diagnostics hook (debug automation only).</summary>
     public static Action<string>? Trace { get; set; }
 
@@ -304,6 +310,7 @@ public static class DnD
 
         _session = s;
         Ghost(s, p.Visual);
+        DragChanged?.Invoke();
 
         root.MouseMove += OnSessionMove;
         root.MouseLeftButtonUp += OnSessionUp;
@@ -611,6 +618,7 @@ public static class DnD
         Mouse.OverrideCursor = null;
         _session = null;
         if (s.Root.IsMouseCaptured) s.Root.ReleaseMouseCapture();
+        DragChanged?.Invoke();
 
         // Reordered (or cancelled) list items: the picture glides into the card's slot before the real card shows again.
         if (s.Adorner is { } adorner && !s.Dropped && Anim.Enabled && SettleTarget(s) is { } settle)

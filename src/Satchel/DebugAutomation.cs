@@ -2054,12 +2054,23 @@ internal static partial class DebugAutomation
     /// <summary>Writes binding trace messages; for errors also the managed stack so the culprit can be located.</summary>
     private sealed class StackTraceListener(string path) : System.Diagnostics.TextWriterTraceListener(path)
     {
+        private int _sourceStacks;
+
         public override void WriteLine(string? message)
         {
             base.WriteLine(message);
             // which check came before it, and what was going on (1.5.15)
             if (message != null && message.Contains("Cannot find source"))
+            {
                 base.WriteLine($"   AFTER: {_lastCheck} | " + string.Join(" < ", Environment.StackTrace.Split('\n').Where(l => l.Contains("Satchel.") && !l.Contains("StackTraceListener")).Take(6).Select(l => l.Trim())));
+                // (2.0.0) what WPF was doing: the first few get the framework's frames too
+                if (_sourceStacks++ < 4)
+                    base.WriteLine("   WPF: " + string.Join(" < ", Environment.StackTrace.Split('\n')
+                        .Where(l => l.Contains("Measure") || l.Contains("Arrange") || l.Contains("ApplyTemplate") || l.Contains("ItemContainerGenerator") || l.Contains("OnCollectionChanged")
+                            || l.Contains("Dispatcher") || l.Contains("UpdateLayout") || l.Contains("AttachToContext") || l.Contains("OnAncestorChanged") || l.Contains("InvalidateTree")
+                            || l.Contains("ChangeLogicalParent") || l.Contains("OnVisualParentChanged") || l.Contains("Popup") || l.Contains("Satchel."))
+                        .Where(l => !l.Contains("StackTraceListener")).Take(16).Select(l => l.Trim())));
+            }
             if (message != null && message.Contains("path error"))
             {
                 var frames = Environment.StackTrace.Split('\n')

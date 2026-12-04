@@ -23,6 +23,22 @@ public partial class CalendarView : UserControl
             if (_vm != null) _vm.PropertyChanged += OnVmChanged;
         };
         Loaded += (_, _) => ScrollToMorning();
+        Toolbar.SizeChanged += (_, _) => FitToolbar();
+    }
+
+    /// <summary>2.0.0: narrow (side by side, its own window): the period's title goes under the buttons rather than being cut short.</summary>
+    private void FitToolbar()
+    {
+        if (Toolbar.ActualWidth <= 0) return;
+        var text = new FormattedText(PeriodText.Text ?? "", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(PeriodText.FontFamily, PeriodText.FontStyle, PeriodText.FontWeight, PeriodText.FontStretch), PeriodText.FontSize, Brushes.Black,
+            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        bool below = Toolbar.ActualWidth < Stepper.ActualWidth + ViewSwitch.ActualWidth + text.WidthIncludingTrailingWhitespace + 26;
+        if (Grid.GetRow(PeriodText) == (below ? 1 : 0)) return;
+        Grid.SetRow(PeriodText, below ? 1 : 0);
+        Grid.SetColumn(PeriodText, below ? 0 : 1);
+        Grid.SetColumnSpan(PeriodText, below ? 3 : 1);
+        PeriodText.Margin = below ? new Thickness(2, 12, 0, 0) : new Thickness(12, 0, 10, 0);
     }
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
@@ -31,6 +47,7 @@ public partial class CalendarView : UserControl
         {
             case nameof(CalendarViewModel.PeriodTitle):
                 Anim.EnterUp(PeriodText, 6, 220);
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, FitToolbar);
                 break;
             case nameof(CalendarViewModel.IsWeek) when _vm?.IsWeek == true:
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, ScrollToMorning);
