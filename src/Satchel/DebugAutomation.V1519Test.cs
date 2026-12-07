@@ -44,6 +44,8 @@ internal static partial class DebugAutomation
         UiCommands.LinkCatcher = url => _links1519.Add(url);
         // GitHub never answers for real (online features are off as well)
         GitHubService.FakeApi = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        // 2.0.0's "Is it alive?" has its own tests
+        GitHubService.HealthReads = false;
         try
         {
             foreach (var (name, part) in new (string, Func<Task>)[]
@@ -72,6 +74,7 @@ internal static partial class DebugAutomation
         {
             UiCommands.LinkCatcher = null;
             GitHubService.FakeApi = null;
+            GitHubService.HealthReads = true;
         }
         log.AppendLine(_fails == 0 ? "ALL PASSED" : $"{_fails} FAILED");
         File.WriteAllText(Path.Combine(dir, "v1519.txt"), log.ToString());

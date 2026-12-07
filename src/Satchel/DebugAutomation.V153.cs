@@ -88,6 +88,8 @@ internal static partial class DebugAutomation
         settings.Current.GitHubSection = "mine";
         await Task.Delay(300);
         UiCommands.LinkCatcher = url => Links153.Add(url);
+        // 2.0.0's "Is it alive?" reads more of each project: its own tests count those (these count 1.5.3's)
+        GitHubService.HealthReads = false;
         try
         {
             foreach (var (name, part) in new (string, Func<Task>)[]
@@ -113,6 +115,7 @@ internal static partial class DebugAutomation
         finally
         {
             GitHubService.FakeApi = null;
+            GitHubService.HealthReads = true;
             UiCommands.LinkCatcher = null;
             settings.Current.OnlineFeatures = false;
         }

@@ -68,6 +68,8 @@ public sealed class GitHubRepo
     public int Watchers { get; set; }
     /// <summary>GitHub's count: open issues and open pull requests together.</summary>
     public int OpenIssues { get; set; }
+    /// <summary>Issues are turned on for it (2.0.0; GitHub's "has_issues" — true when the answer doesn't say).</summary>
+    public bool HasIssues { get; set; } = true;
     public long SizeKb { get; set; }
     public string DefaultBranch { get; set; } = "";
     public string License { get; set; } = "";
@@ -737,6 +739,7 @@ public sealed partial class GitHubService
         Description = Str(e, "description"), HtmlUrl = Str(e, "html_url"), Language = Str(e, "language"), Private = Bool(e, "private"), Fork = Bool(e, "fork"),
         Archived = Bool(e, "archived"), Stars = Int(e, "stargazers_count"), Forks = Int(e, "forks_count"), Watchers = Int(e, "subscribers_count"),
         OpenIssues = Int(e, "open_issues_count"), SizeKb = Long(e, "size"), DefaultBranch = Str(e, "default_branch"),
+        HasIssues = !(e.TryGetProperty("has_issues", out var hasIssues) && hasIssues.ValueKind == JsonValueKind.False),
         License = e.TryGetProperty("license", out var lic) && lic.ValueKind == JsonValueKind.Object ? Str(lic, "spdx_id") : "",
         Topics = e.TryGetProperty("topics", out var t) && t.ValueKind == JsonValueKind.Array ? t.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "").Where(x => x.Length > 0).ToList() : [],
         CreatedAt = When(e, "created_at"), PushedAt = When(e, "pushed_at"), UpdatedAt = When(e, "updated_at")

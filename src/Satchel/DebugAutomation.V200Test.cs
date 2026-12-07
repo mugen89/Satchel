@@ -39,6 +39,7 @@ namespace Satchel;
 /// TagPins, TagSuggest, TagPalette, TagLook. A clean-up pass (DebugAutomation.V200Cleanup.cs): CleanScan, CleanKeep, CleanPutAway,
 /// CleanMonthly, CleanPage, CleanLook. Templates (DebugAutomation.V200Templates.cs): TemplateReady, TemplateUse, TemplateSave,
 /// TemplatePage, TemplateLook. Follow one issue or pull request (DebugAutomation.V200Issues.cs): IssueRead, IssueFollow, IssueNews, IssueLook.
+/// Is it alive? (DebugAutomation.V200Alive.cs): AliveRead, AliveFollow, AliveLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -62,6 +63,8 @@ internal static partial class DebugAutomation
         UiCommands.LinkCatcher = url => _links200.Add(url);
         _fake200 = Seed200();
         GitHubService.FakeApi = _fake200.Answer;
+        // item 16's "Is it alive?" reads more of each project: only its own parts turn that on (the others count requests)
+        GitHubService.HealthReads = false;
         try
         {
             foreach (var (name, part) in new (string, Func<Task>)[]
@@ -168,6 +171,9 @@ internal static partial class DebugAutomation
                          ("IssueFollow", () => IssueFollow200Async(vm, log)),
                          ("IssueNews", () => IssueNews200Async(vm, log)),
                          ("IssueLook", () => IssueLook200Async(window, vm, dir, log)),
+                         ("AliveRead", () => AliveRead200(log)),
+                         ("AliveFollow", () => AliveFollow200Async(vm, log)),
+                         ("AliveLook", () => AliveLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
@@ -184,6 +190,7 @@ internal static partial class DebugAutomation
         {
             UiCommands.LinkCatcher = null;
             GitHubService.FakeApi = null;
+            GitHubService.HealthReads = true;
             Svc<SettingsService>().Current.OnlineFeatures = false;
         }
         log.AppendLine(_fails == 0 ? "ALL PASSED" : $"{_fails} FAILED");
@@ -195,10 +202,20 @@ internal static partial class DebugAutomation
     /// <summary>Each token sees its own account ("" = no token: public answers only); every request is noted with the token it came with.</summary>
     private sealed class FakeGitHub200
     {
-        /// <summary>token → path → JSON.</summary>
+        /// <summary>token → path → JSON (item 16: a path with its query is looked for first, then without).</summary>
         public readonly Dictionary<string, Dictionary<string, string>> Answers = new(StringComparer.Ordinal);
         public readonly List<(string Token, string Path)> Asked = [];
         private readonly Dictionary<string, int> _left = new(StringComparer.Ordinal);
+        /// <summary>Item 16: a path answered with this status every time — or the next few times, before its JSON.</summary>
+        public readonly Dictionary<string, HttpStatusCode> StatusAlways = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, Queue<HttpStatusCode>> StatusOnce = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Item 16: a path's Link header names this as its last page.</summary>
+        public readonly Dictionary<string, int> Links = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Item 16: the Accept header each path was last asked with.</summary>
+        public readonly Dictionary<string, string> AcceptOf = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Item 16: ETags — an answer that hasn't changed is "304 Not Modified" (off unless a part turns it on).</summary>
+        public bool Etags;
+        public int NotModified;
 
         public Task<HttpResponseMessage> Answer(HttpRequestMessage request)
         {
@@ -206,10 +223,30 @@ internal static partial class DebugAutomation
             var uri = request.RequestUri!;
             lock (Asked) Asked.Add((token, uri.PathAndQuery));
             HttpResponseMessage r;
+            HttpStatusCode? status = null;
+            lock (StatusOnce)
+            {
+                AcceptOf[uri.PathAndQuery] = string.Join(",", request.Headers.Accept.Select(a => a.MediaType));
+                if ((StatusOnce.TryGetValue(uri.PathAndQuery, out var once) || StatusOnce.TryGetValue(uri.AbsolutePath, out once)) && once.Count > 0) status = once.Dequeue();
+                else if (StatusAlways.TryGetValue(uri.PathAndQuery, out var always) || StatusAlways.TryGetValue(uri.AbsolutePath, out always)) status = always;
+            }
             if (!Answers.TryGetValue(token, out var paths))
                 r = new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"message":"Bad credentials"}""") };
-            else if (paths.TryGetValue(uri.AbsolutePath, out var json))
-                r = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+            else if (status is { } code)
+                r = code == HttpStatusCode.NoContent ? new HttpResponseMessage(code) : new HttpResponseMessage(code) { Content = new StringContent("""{"message":"made up"}""") };
+            else if (paths.TryGetValue(uri.PathAndQuery, out var json) || paths.TryGetValue(uri.AbsolutePath, out json))
+            {
+                var etag = "W/\"" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(json)))[..16].ToLowerInvariant() + "\"";
+                if (Etags && request.Headers.TryGetValues("If-None-Match", out var sent) && sent.FirstOrDefault() == etag)
+                {
+                    lock (Asked) NotModified++;
+                    r = new HttpResponseMessage(HttpStatusCode.NotModified);
+                }
+                else r = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+                if (Etags) r.Headers.ETag = System.Net.Http.Headers.EntityTagHeaderValue.Parse(etag);
+                if (Links.TryGetValue(uri.PathAndQuery, out var last) || Links.TryGetValue(uri.AbsolutePath, out last))
+                    r.Headers.TryAddWithoutValidation("Link", $"<https://api.github.com{uri.AbsolutePath}?per_page=1&page=2>; rel=\"next\", <https://api.github.com{uri.AbsolutePath}?per_page=1&page={last}>; rel=\"last\"");
+            }
             else
                 r = new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("""{"message":"Not Found"}""") };
             int left;

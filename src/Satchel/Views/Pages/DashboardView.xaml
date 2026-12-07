@@ -1559,7 +1559,9 @@
                                                 <TextBlock TextTrimming="CharacterEllipsis">
                                                     <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding LatestText, Mode=OneWay}" Foreground="{DynamicResource AccentTextBrush}" />
                                                 </TextBlock>
-                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource Caption}" FontSize="11" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Detail, Mode=OneWay}" /><Run Text="{Binding MarkText, Mode=OneWay}" Foreground="{DynamicResource WarningBrush}" />
+                                                </TextBlock>
                                             </StackPanel>
                                         </DockPanel>
                                     </Button>

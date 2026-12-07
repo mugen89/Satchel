@@ -70,6 +70,18 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Opened, it shows its state, its comments and last change, GitHub's labels, the latest comments (as plain text) and
     what happened to it, with a link to its project and *Follow the project too*.
   - One request a check (more only when there are new comments); its project isn't read again when you follow it.
+- **GitHub → Following: is it alive?** — at a glance, whether a project you follow is still looked after:
+  - Opened, it says **Active**, **Slowing down**, **Quiet for a year** (or more) or **Archived**, and why — "The last
+    commit 3 days ago; 18 releases in the last year; most new issues get a reply."
+  - Its tiles: the last commit and who made it, the latest release, releases a year, stars lately ("+15 in 30 days"),
+    open issues apart from pull requests (GitHub counts them together), and how many of its newest issues got a reply
+    (and how long the closed ones took). A chart of its commits a week, the last year.
+  - Quiet and archived ones are marked in the list and on the dashboard's widget, and the filter finds them ("quiet",
+    "archived"). A search's or a profile's projects say "quiet for a year" too.
+  - You're told when a project you follow is archived.
+  - It's read when you follow it, then once a day (every three days without a token); what hasn't changed answers "not
+    modified".
+  - Its language, licence and age are a line under its description now.
 
 ### Fixed
 

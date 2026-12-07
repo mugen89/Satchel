@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Satchel.Behaviors;
+using Satchel.Controls;
 using Satchel.Core;
 using Satchel.Services;
 using Satchel.ViewModels.Dialogs;
@@ -137,6 +138,14 @@ public sealed class GitHubFollowRow
     public bool IsArchived => Follow.Repo?.Archived == true;
     public bool IsQuiet => !Follow.Notify;
     public string WatchText => GitHubFollowingSection.WatchText(Follow.Watch);
+
+    // ----- 2.0.0: "Is it alive?" -----
+    /// <summary>"quiet" or "archived" — "" for a project that's alive, and for an issue (the pill's colour).</summary>
+    public string AliveState => GitHubAlive.Mark(Follow, DateTime.Now);
+    public bool HasMark => AliveState.Length > 0;
+    /// <summary>"Quiet for a year", "Archived".</summary>
+    public string AliveText => HasMark ? GitHubAlive.StateText(Follow, DateTime.Now) : "";
+    public string AliveTip => GitHubAlive.Summary(Follow, DateTime.Now);
 }
 
 /// <summary>A line of "Lately": an update of a project you follow (2.0.0: or of an issue or a pull request).</summary>
@@ -214,6 +223,9 @@ public sealed record GitHubPick(GitHubRepo Repo, bool IsFollowed)
     public string StarsText => Repo.Stars.ToString("#,0", CultureInfo.CurrentCulture);
     public string PushedText => Repo.PushedAt is { } p ? "pushed " + Format.Relative(p) : "";
     public bool IsArchived => Repo.Archived;
+    /// <summary>2.0.0: nothing pushed for a year or more — "quiet for a year" ("" otherwise).</summary>
+    public string QuietText => Repo.Archived || Repo.PushedAt is not { } p || (DateTime.Now - p).TotalDays < GitHubAlive.QuietDays ? ""
+        : (int)((DateTime.Now - p).TotalDays / 365.25) is var y && y <= 1 ? "quiet for a year" : $"quiet for {y} years";
     public bool IsFork => Repo.Fork;
 }
 
@@ -242,7 +254,31 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     public string Heading => Follow.IsIssue ? Follow.Issue?.Title is { Length: > 0 } t ? t : $"#{Follow.Number}" : Follow.FullName;
     /// <summary>The project's description — "microsoft/terminal #812 · pull request by someone · opened 3 Mar 2026" for an issue.</summary>
     public string Description => Follow.IsIssue ? IssueLine() : Follow.Repo?.Description is { Length: > 0 } d ? d : "No description";
+    /// <summary>2.0.0: "C# · MIT licence · on GitHub since 2019" — a project's language and licence (they were a tile before).</summary>
+    public string Identity => Follow.IsIssue || Follow.Repo is not { } r ? "" : string.Join(" · ", new[]
+    {
+        r.Language, r.License.Length > 0 && r.License != "NOASSERTION" ? r.License + " licence" : "",
+        r.CreatedAt is { } c ? "on GitHub since " + c.Year.ToString(CultureInfo.InvariantCulture) : ""
+    }.Where(s => s.Length > 0));
     public string Url => Follow.HtmlUrl;
+
+    // ----- 2.0.0: "Is it alive?" -----
+    /// <summary>"active", "slowing", "quiet" or "archived" (the pill's colour; "" for an issue).</summary>
+    [ObservableProperty] private string _aliveState = "";
+    /// <summary>"Active", "Slowing down", "Quiet for a year", "Archived".</summary>
+    [ObservableProperty] private string _aliveText = "";
+    /// <summary>Why: "The last commit 3 days ago; 12 releases in the last year; most new issues get a reply."</summary>
+    [ObservableProperty] private string _aliveSummary = "";
+    /// <summary>Commits a week over the last year (GitHub's count).</summary>
+    [ObservableProperty] private IReadOnlyList<ChartPoint> _commitWeeks = [];
+    [ObservableProperty] private string _commitWeeksText = "";
+    public bool HasAlive => AliveText.Length > 0 || AliveSummary.Length > 0;
+    public bool HasAliveText => AliveText.Length > 0;
+    public bool HasCommitWeeks => CommitWeeks.Count > 0;
+    public string AliveTip => "Active: a commit or a release in the last half year · Slowing down: none for half a year · Quiet: none for a year";
+    partial void OnAliveTextChanged(string value) { OnPropertyChanged(nameof(HasAlive)); OnPropertyChanged(nameof(HasAliveText)); }
+    partial void OnAliveSummaryChanged(string value) => OnPropertyChanged(nameof(HasAlive));
+    partial void OnCommitWeeksChanged(IReadOnlyList<ChartPoint> value) => OnPropertyChanged(nameof(HasCommitWeeks));
 
     // ----- 2.0.0: an issue or a pull request -----
     public bool IsIssue => Follow.IsIssue;
@@ -344,8 +380,11 @@ public sealed partial class GitHubFollowDetail : ObservableObject
         OnPropertyChanged(nameof(WatchCommits));
         CheckedText = f.CheckedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet";
         ErrorText = f.Error;
+        OnPropertyChanged(nameof(Identity));
         if (f.IsIssue)
         {
+            AliveState = AliveText = AliveSummary = CommitWeeksText = "";
+            CommitWeeks = [];
             RefillIssue();
             return;
         }
@@ -360,16 +399,35 @@ public sealed partial class GitHubFollowDetail : ObservableObject
         LatestText = latest == null || latest.IsRelease ? "" : $"Latest {GitHubFollowingSection.KindText(latest.Kind)}: {latest.Title}" + (latest.At is { } la ? " · " + Format.Relative(la) : "");
         var counted = GitHubUpdates.Counted(f);
         var newest = counted.FirstOrDefault();
-        var tiles = new List<MoneyStat>
-        {
-            new("Stars", (r?.Stars ?? 0).ToString("#,0", CultureInfo.CurrentCulture), r == null ? "" : $"{r.Forks:#,0} forks · {r.OpenIssues:#,0} open issues and pull requests"),
-            new(newest?.Prerelease == true ? "Latest pre-release" : "Latest release", newest?.Tag ?? "—",
-                newest?.PublishedAt is { } pa ? $"{pa.ToString("d MMM yyyy", CultureInfo.CurrentCulture)} · {Format.Relative(pa)}" : f.Tags.Count > 0 ? $"no releases · {f.Tags.Count} tags" : "no releases yet", newest != null ? 1 : 0),
-            new("Last push", r?.PushedAt is { } p ? Format.Relative(p) : "—", r == null ? "" : (r.DefaultBranch.Length > 0 ? "branch " + r.DefaultBranch : "") + (r.Archived ? " · archived" : "")),
-        };
-        if (r != null && (r.Language.Length > 0 || (r.License.Length > 0 && r.License != "NOASSERTION")))
-            tiles.Add(new MoneyStat("Language", r.Language.Length > 0 ? r.Language : "—", r.License.Length > 0 && r.License != "NOASSERTION" ? r.License + " licence" : ""));
+        // 2.0.0, "Is it alive?": its newest commit (its last push until that's read), its latest release and releases a year, its
+        // stars lately, its open issues and how they're answered
+        var now = DateTime.Now;
+        var h = f.Health;
+        var tiles = new List<MoneyStat>();
+        if (h?.LastCommitAt is { } lc)
+            tiles.Add(new MoneyStat("Last commit", Format.Relative(lc), string.Join(" · ", new[] { h.LastCommitBy, r is { DefaultBranch.Length: > 0 } ? "on " + r.DefaultBranch : "" }.Where(s => s.Length > 0))));
+        else if (h is { NoCommits: true, CheckedAt: not null })
+            tiles.Add(new MoneyStat("Last commit", "none", "its main branch is empty"));
+        else
+            tiles.Add(new MoneyStat("Last push", r?.PushedAt is { } p ? Format.Relative(p) : "—", r is { DefaultBranch.Length: > 0 } ? "branch " + r.DefaultBranch : ""));
+        tiles.Add(new MoneyStat(newest?.Prerelease == true ? "Latest pre-release" : "Latest release", newest?.Tag ?? "—",
+            newest?.PublishedAt is { } pa ? $"{pa.ToString("d MMM yyyy", CultureInfo.CurrentCulture)} · {Format.Relative(pa)}" : f.Tags.Count > 0 ? $"no releases · {f.Tags.Count} tags" : "no releases yet", newest != null ? 1 : 0));
+        if (GitHubAlive.ReleasesAYear(f, now) is { } ry) tiles.Add(new MoneyStat("Releases a year", ry.Value, ry.Caption));
+        tiles.Add(new MoneyStat("Stars", (r?.Stars ?? 0).ToString("#,0", CultureInfo.CurrentCulture),
+            string.Join(" · ", new[] { GitHubAlive.StarsText(f, now), r == null ? "" : r.Forks == 1 ? "1 fork" : $"{r.Forks:#,0} forks" }.Where(s => s.Length > 0))));
+        var (issuesLabel, issuesValue, issuesCaption) = GitHubAlive.IssuesTile(f);
+        tiles.Add(new MoneyStat(issuesLabel, issuesValue, issuesCaption));
+        if (GitHubAlive.AnswersTile(f) is { } answered) tiles.Add(new MoneyStat("Issues answered", answered.Value, answered.Caption));
         Tiles = tiles;
+        bool reading = _owner.IsReadingHealth(f) && h?.CheckedAt == null;
+        AliveState = GitHubAlive.State(f, now);
+        AliveText = GitHubAlive.StateText(f, now);
+        AliveSummary = reading ? "Reading how lively it is…" : GitHubAlive.Summary(f, now);
+        CommitWeeksText = reading ? "" : GitHubAlive.CommitWeeksText(h);
+        CommitWeeks = !reading && h is { Weeks.Count: > 0 } && h.Weeks.Sum() > 0
+            ? GitHubAlive.CommitWeeks(h).Select(w => new ChartPoint(w.Start.ToString("d MMM", CultureInfo.CurrentCulture), w.Count,
+                "Week of " + w.Start.ToString("d MMM yyyy", CultureInfo.CurrentCulture))).ToList()
+            : [];
         // releases (the ones that count first, then the rest as they came), notes for the newest
         var shown = f.Releases.Where(x => !x.Draft).OrderByDescending(x => x.PublishedAt ?? DateTime.MinValue).Take(8).ToList();
         if (f.WatchesCommits) shown = shown.Take(3).ToList();
@@ -625,6 +683,8 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         if (f.Issue is { } i && (i.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) || i.Author.Contains(q, StringComparison.OrdinalIgnoreCase)
                                  || i.Labels.Any(l => l.Contains(q, StringComparison.CurrentCultureIgnoreCase))))
             return true;
+        // 2.0.0: "quiet", "archived", "active", "slowing"
+        if (q.Length >= 4 && GitHubAlive.StateText(f, DateTime.Now).Contains(q, StringComparison.CurrentCultureIgnoreCase)) return true;
         return f.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) || (f.Repo?.Description ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
                || (f.Repo?.Language ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) || f.Note.Contains(q, StringComparison.CurrentCultureIgnoreCase)
                || f.Group.Contains(q, StringComparison.CurrentCultureIgnoreCase) || f.Labels.Any(t => t.Contains(q, StringComparison.CurrentCultureIgnoreCase));
@@ -794,6 +854,8 @@ public sealed partial class GitHubFollowingSection : ObservableObject
             {
                 var latest = GitHubUpdates.Latest(item);
                 _toasts.Success($"Following {item.FullName}" + (latest != null ? $" — latest {KindText(latest.Kind)} {latest.Title}" : ""));
+                // 2.0.0: how lively it is, read now
+                _ = _github.ReadHealthAsync(item);
             }
             if (HasPicks) Picks = Picks.Select(p => p with { IsFollowed = _github.FindFollowed(p.FullName) != null }).ToList();
             Fill();
@@ -865,7 +927,12 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         var unseen = GitHubUpdates.Unseen(f).Select(u => u.Key).ToList();
         Selected = new GitHubFollowDetail(this, f, unseen);
         if (unseen.Count > 0) await _github.MarkSeenAsync(f);
+        // 2.0.0: never read how lively it is (followed before 2.0.0, say): read it now
+        if (!f.IsIssue && f.Health?.CheckedAt == null) _ = _github.ReadHealthAsync(f);
     }
+
+    /// <summary>2.0.0: its "Is it alive?" is being read right now.</summary>
+    public bool IsReadingHealth(GitHubFollow f) => _github.IsReadingHealth(f);
 
     [RelayCommand] private void Close() => Selected = null;
 

@@ -49,6 +49,8 @@ public sealed class GitHubFollow
     public int Number { get; set; }
     /// <summary>2.0.0: the issue or the pull request as last read (null for a project).</summary>
     public GitHubFollowedIssue? Issue { get; set; }
+    /// <summary>2.0.0: how lively the project is ("Is it alive?"; null until read, and for an issue).</summary>
+    public GitHubHealth? Health { get; set; }
 
     public GitHubRepo? Repo { get; set; }
     public string AvatarUrl { get; set; } = "";
@@ -355,6 +357,16 @@ public sealed partial class GitHubService
                     f.Issue.Events ??= [];
                     f.Issue.Labels ??= [];
                 }
+                if (f.Health != null)
+                {
+                    f.Health.Weeks ??= [];
+                    f.Health.Releases ??= [];
+                    f.Health.StarDates ??= [];
+                    f.Health.StarCounts ??= [];
+                    f.Health.LastCommitBy ??= "";
+                    f.Health.LastCommitTitle ??= "";
+                    f.Health.LastCommitUrl ??= "";
+                }
                 f.Group = GitHubUpdates.CleanGroup(f.Group);
                 f.Labels = (f.Labels ?? []).Select(GitHubUpdates.CleanLabel).Where(t => t.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
             }
@@ -655,6 +667,18 @@ public sealed partial class GitHubService
                 budget -= r.Spent;
                 if (r.Change != null) changes.Add(r.Change);
                 if (r.Limited) { limited = true; break; }
+                // 2.0.0: how lively it is — once a day with a token, every three days without (and only with enough of the budget left)
+                if (HealthReads && !r.Failed && !r.NotFound && !f.IsIssue)
+                {
+                    bool full = HealthDue(f, now, HasFollowToken, byHand: only != null) && (HasFollowToken || budget >= GitHubAlive.Cost);
+                    bool weeks = !full && f.Health is { WeeksPending: true } && budget > 0;
+                    if (full || weeks)
+                    {
+                        var (spent, healthLimited) = await CheckHealthAsync(f, FollowToken, weeksOnly: !full);
+                        budget -= spent;
+                        if (healthLimited) { limited = true; break; }
+                    }
+                }
             }
             if (only == null) following.CheckedAt = now;
             following.LastError = limited
@@ -694,6 +718,8 @@ public sealed partial class GitHubService
         var token = FollowToken;
         var before = f.LastKey;
         var beforeAt = f.CheckedAt;
+        // 2.0.0: archived since the last check is news (not on the first read)
+        bool wasPrimed = f.Primed, wasArchived = f.Repo?.Archived ?? true;
         var path = "/repos/" + f.FullName;
 
         // the project itself (nothing read of it yet: no "not modified" either)
@@ -722,6 +748,8 @@ public sealed partial class GitHubService
             }
             else if (status != HttpStatusCode.NotModified) return Failed();
             f.RepoCheckedAt = now;
+            // 2.0.0: its stars today ("stars lately" for the biggest projects)
+            GitHubAlive.CountStars(f, now);
             if (f.Repo?.OwnerAvatarUrl is { Length: > 0 } url && (url != f.AvatarUrl || f.Avatar == null))
             {
                 f.Avatar = await _web.GetImageAsync(url + (url.Contains('?') ? "&" : "?") + "s=96", 96) ?? f.Avatar;
@@ -778,6 +806,9 @@ public sealed partial class GitHubService
             var fresh = GitHubUpdates.NewerThan(updates, before, beforeAt);
             if (fresh.Count > 0 && f.Notify) change = new GitHubChange(f.FullName, GitHubUpdates.Describe(f, fresh, updates.Count), fresh[0].Url);
         }
+        // 2.0.0: archived — read-only from now on
+        if (wasPrimed && !wasArchived && f.Repo?.Archived == true && f.Notify)
+            change = change == null ? new GitHubChange(f.FullName, GitHubAlive.ArchivedNews(f), f.HtmlUrl) : change with { Text = change.Text + " — and it was archived" };
         f.LastKey = updates.FirstOrDefault()?.Key ?? "";
         return new FollowCheck(spent, change, false, false, false);
 

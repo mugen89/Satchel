@@ -594,6 +594,10 @@ without connecting a profile; disconnecting keeps them.
 * **One issue or pull request** (2.0.0) — paste its link, or type owner/name#123, where you follow a project: you're told
   when it's closed or merged, open again or ready for review, and of each new comment. It's listed with the projects you
   follow (in its project's group), with its state and comments; opened, it shows the latest comments and what happened.
+* **Is it alive?** (2.0.0) — open a project you follow: it says Active, Slowing down, Quiet for a year or Archived, and
+  why (its last commit, releases a year, how its issues are answered), with stars lately, open issues apart from pull
+  requests and a chart of its commits a week. Quiet and archived ones are marked in the list; you're told when one is
+  archived. Read once a day (every three days without a token).
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -943,9 +947,11 @@ side by side, pins, Recently deleted, Recently changed, tags across tabs (one ta
 merge, taking one off, a tag's page, pins, suggestions, Ctrl+K), the clean-up pass (what's stale and what isn't,
 keep, put away and delete each kind with Undo, the monthly note, the page), templates (the ready-made ones and the
 words that become the day's, projects and boards made from them, your own saved, used, renamed and deleted with Undo,
-the menus) and following one issue or pull request (links read, GitHub's answers, following, comments, closed, merged,
-open again, the list, the panel), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such
-as `Meal`, `Recent`, `Tag`, `Clean`, `Template` or `Issue`).
+the menus), following one issue or pull request (links read, GitHub's answers, following, comments, closed, merged,
+open again, the list, the panel) and whether a project is alive (GitHub's answers read, the words, when it's read again,
+"still counting", "not modified", quiet, archived, empty and big projects, the list's marks, kept), with screenshots in
+light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
+`Issue` or `Alive`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

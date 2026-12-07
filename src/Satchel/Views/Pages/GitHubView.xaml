@@ -151,6 +151,37 @@
             </Setter>
         </Style>
 
+        <!-- 2.0.0, "Is it alive?": active in green, slowing down grey, quiet and archived in the warning colour (no purple) -->
+        <DataTemplate x:Key="AlivePill">
+            <Border x:Name="pill" CornerRadius="9" Padding="7,1" Background="{DynamicResource SuccessSubtleBrush}" ToolTip="{Binding AliveTip}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Pulse}" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="0,0,5,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SuccessBrush}" />
+                    <TextBlock x:Name="text" Text="{Binding AliveText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding AliveState}" Value="slowing">
+                    <Setter TargetName="pill" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Clock}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AliveState}" Value="quiet">
+                    <Setter TargetName="pill" Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Moon}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AliveState}" Value="archived">
+                    <Setter TargetName="pill" Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Archive}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <!-- a project you follow -->
         <!-- 2.0.0: an issue's or a pull request's state (no purple: merged and done in the accent, declined and drafts grey) -->
         <DataTemplate x:Key="IssueStatusPill">
@@ -229,6 +260,9 @@
                             <TextBlock Text="{Binding IssueTitle}" TextWrapping="Wrap" MaxHeight="40" TextTrimming="WordEllipsis" Margin="0,2,0,0"
                                        Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
                             <WrapPanel Margin="0,5,0,0">
+                                <!-- 2.0.0: quiet for a year, archived -->
+                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource AlivePill}" Margin="0,0,8,2" VerticalAlignment="Center"
+                                                  Visibility="{Binding HasMark, Converter={StaticResource BoolToVis}}" />
                                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource IssueStatusPill}" Margin="0,0,8,2" VerticalAlignment="Center"
                                                   Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="{Binding IssueMeta}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
@@ -248,7 +282,6 @@
                                     <TextBlock Text="{Binding Language}" Style="{StaticResource Caption}" />
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" ToolTip="Stars" Visibility="{Binding HasStars, Converter={StaticResource BoolToVis}}"><Run Text="★ " /><Run Text="{Binding StarsText, Mode=OneWay}" /></TextBlock>
-                                <TextBlock Text="archived" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding IsArchived, Converter={StaticResource BoolToVis}}" />
                             </WrapPanel>
                             <!-- 1.5.19: your tags and the first line of your note -->
                             <ItemsControl ItemsSource="{Binding Labels}" Focusable="False" Margin="0,3,0,0" Visibility="{Binding HasLabels, Converter={StaticResource BoolToVis}}">
@@ -334,7 +367,11 @@
                                 <TextBlock Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0"><Run Text="★ " /><Run Text="{Binding StarsText, Mode=OneWay}" /></TextBlock>
                                 <TextBlock Text="{Binding PushedText}" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" />
                                 <TextBlock Text="fork" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" Visibility="{Binding IsFork, Converter={StaticResource BoolToVis}}" />
-                                <TextBlock Text="archived" Style="{StaticResource Caption}" FontSize="11" Visibility="{Binding IsArchived, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="archived" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" Foreground="{DynamicResource WarningBrush}"
+                                           Visibility="{Binding IsArchived, Converter={StaticResource BoolToVis}}" />
+                                <!-- 2.0.0: nothing pushed for a year -->
+                                <TextBlock Text="{Binding QuietText}" Style="{StaticResource Caption}" FontSize="11" Foreground="{DynamicResource WarningBrush}"
+                                           Visibility="{Binding QuietText, Converter={StaticResource HasValueToVis}}" />
                             </WrapPanel>
                         </StackPanel>
                     </DockPanel>
@@ -920,6 +957,9 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                            <!-- 2.0.0: its language and licence -->
+                                            <TextBlock Text="{Binding Identity}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Visibility="{Binding Identity, Converter={StaticResource HasValueToVis}}" />
                                         </StackPanel>
                                     </DockPanel>
                                     <!-- 2.0.0: an issue's state and GitHub's labels on it -->
@@ -949,7 +989,18 @@
                                             Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" />
                                     </Border>
+                                    <!-- 2.0.0: "Is it alive?" — the verdict and why, the tiles, commits a week -->
+                                    <DockPanel Margin="0,12,0,0" Visibility="{Binding HasAlive, Converter={StaticResource BoolToVis}}">
+                                        <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource AlivePill}" Margin="0,1,10,0" VerticalAlignment="Top"
+                                                          Visibility="{Binding HasAliveText, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Text="{Binding AliveSummary}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
                                     <ContentPresenter Content="{Binding Tiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,12,0,0" />
+                                    <StackPanel Margin="0,12,0,0" Visibility="{Binding CommitWeeksText, Converter={StaticResource HasValueToVis}}">
+                                        <TextBlock Text="{Binding CommitWeeksText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                        <c:ColumnChart Points="{Binding CommitWeeks}" Unit="commits" Height="110" Margin="0,4,0,0"
+                                                       Visibility="{Binding HasCommitWeeks, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
                                     <TextBlock Text="{Binding LatestText}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding LatestText, Converter={StaticResource HasValueToVis}}" />
                                     <TextBlock Text="What counts as news" Style="{StaticResource FieldLabel}" />
                                     <DockPanel>

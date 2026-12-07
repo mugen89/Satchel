@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Satchel.Behaviors;
@@ -27,6 +28,9 @@ public sealed record FollowLine(GitHubFollow Follow, GitHubUpdate? Latest, int N
         : Latest == null
             ? Follow.Owner
             : string.Join(" · ", new[] { GitHubFollowingSection.KindText(Latest.Kind), Latest.At is { } at ? Format.Relative(at) : "" }.Where(s => s.Length > 0));
+
+    /// <summary>2.0.0: " · quiet for a year", " · archived" after the detail ("" for one that's alive).</summary>
+    public string MarkText => GitHubAlive.Mark(Follow, DateTime.Now).Length > 0 ? " · " + GitHubAlive.StateText(Follow, DateTime.Now).ToLower(CultureInfo.CurrentCulture) : "";
 
     public string Url => Latest?.Url ?? Follow.HtmlUrl;
     public string OpenTip => Latest == null || Follow.IsIssue ? "Open it on GitHub" : $"Open the {GitHubFollowingSection.KindText(Latest.Kind)} on GitHub";
