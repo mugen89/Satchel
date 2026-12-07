@@ -84,8 +84,8 @@ On the hidden desktop, with throwaway data and made-up names; nothing went onlin
 ### Open items
 
 1. Try it (the "To try" in `2.0.0 plan.md` under Done) and say what to change.
-2. From before: post 1.6.0 (packaged, not posted); push the code (asked, not answered); should the Notes trash also
-   empty itself after 30 days?
+2. From before: push the code (asked, not answered); should the Notes trash also empty itself after 30 days? (1.6.0
+   is posted: on 2026-12-04, the same zip as packaged.)
 3. Next: **13. A clean-up pass**.
 
 ---
