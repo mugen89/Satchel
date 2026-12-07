@@ -174,9 +174,13 @@ public partial class Note : Entity
 
     public static string SerializeItems(IEnumerable<ChecklistItem> items) => JsonSerializer.Serialize(items);
 
+    /// <summary>
+    /// Tags as they're shown and filtered by, each once. 2.0.0: tidied the way the Tags tab tells tags apart — "#car" and
+    /// "car" are one tag (it showed as ##car).
+    /// </summary>
     public static IReadOnlyList<string> SplitTags(string? tags) =>
         string.IsNullOrWhiteSpace(tags)
             ? []
-            : tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : tags.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(MusicTrack.CleanTag).Where(t => t.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 }

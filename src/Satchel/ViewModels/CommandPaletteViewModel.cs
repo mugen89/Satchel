@@ -40,6 +40,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
     private readonly KeyBindingService _keys;
     private readonly List<PaletteItem> _commands;
     private List<SearchResult> _index = [];
+    /// <summary>2.0.0: every tag, for "#car" (null until it's read).</summary>
+    private TagIndex? _tags;
 
     public CommandPaletteViewModel(ShellViewModel shell, MainWindowViewModel main, SearchService search, SettingsService settings, SessionService session, BackupService backups,
         ToastService toasts, DialogService dialogs, PrivacyService privacy, MusicService music, TimerService timers, DashboardProfileService dashboards,
@@ -61,6 +63,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         _commands = BuildCommands();
         Refresh();
         _ = LoadIndexAsync();
+        _ = LoadTagsAsync();
     }
 
     public ObservableCollection<PaletteItem> Results { get; } = [];
@@ -88,6 +91,45 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         IsIndexing = false;
         OnPropertyChanged(nameof(Hint));
         if (!string.IsNullOrWhiteSpace(Query)) Refresh();
+    }
+
+    private async Task LoadTagsAsync()
+    {
+        if (Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetService<TagService>(App.Services) is not { } tags) return;
+        try
+        {
+            _tags = tags.Last ?? await tags.GetAsync();
+        }
+        catch (Exception ex)
+        {
+            App.Log("Tags for the palette", ex);
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(Query)) Refresh();
+    }
+
+    /// <summary>2.0.0: tags that fit what's typed open their page ("#car": up to 8 of them first; "car": the 3 that fit best).</summary>
+    private void AddTags(string q)
+    {
+        if (_tags is not { } index || !_shell.CanOpen("Tags")) return;
+        var key = TagService.KeyOf(q);
+        if (key.Length == 0) return;
+        bool hash = q.StartsWith('#');
+        foreach (var tag in index.Tags.Where(t => t.Key.Contains(key, StringComparison.Ordinal))
+                     .OrderBy(t => t.Key == key ? 0 : t.Key.StartsWith(key, StringComparison.Ordinal) ? 1 : 2).ThenByDescending(t => t.Count).Take(hash ? 8 : 3))
+        {
+            var name = tag.Name;
+            Results.Add(new PaletteItem
+            {
+                Title = "#" + name,
+                Subtitle = $"{tag.Count} {(tag.Count == 1 ? "thing" : "things")} · {TagListItem.TabsOf(tag.Tabs)}",
+                Glyph = Glyphs.Tag,
+                Kind = "Tag",
+                Page = "Tags",
+                Run = () => { _shell.NavigateTo("Tags", name); return Task.CompletedTask; },
+                RunBeside = () => _shell.OpenBesideAsync("Tags", name)
+            });
+        }
     }
 
     private List<PaletteItem> BuildCommands()
@@ -245,6 +287,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Go("Stocks", Glyphs.Market, "stocks shares investing portfolio watchlist etf trading dividends broker"),
             Go("GitHub", Glyphs.Code, "github repositories repos projects code stars issues pull requests releases actions commits"),
             Go("Links", Glyphs.Link, "links graph backlinks linked from wiki connections map notes projects books boards documents"),
+            // 2.0.0: Tags across tabs
+            Go("Tags", Glyphs.Tag, "tags tag hashtag labels across tabs everything tagged rename merge"),
             Go("Gamble", Glyphs.Dice, "bets betting poker sports slots casino"),
             Go("Files", Glyphs.ProtectedDocument, "file vault documents vpn keys encrypted", "File vault"),
             Go("CV", Glyphs.ContactInfo, "cv resume curriculum vitae", "CV builder"),
@@ -387,12 +431,15 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         }
         else
         {
+            // 2.0.0: "#car" — the tag's page first
+            if (q.StartsWith('#')) AddTags(q);
             var terms = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             // (2.0.0: a command whose name starts with what's typed comes first — "pin" finds Pin this note…, not a tab whose
             // keywords happen to hold "pin")
             foreach (var c in _commands.Where(c => terms.All(t => c.Title.Contains(t, StringComparison.OrdinalIgnoreCase) || c.Keywords.Contains(t, StringComparison.OrdinalIgnoreCase)))
                          .OrderBy(c => c.Title.StartsWith(q, StringComparison.OrdinalIgnoreCase) ? 0 : 1).Take(6))
                 Results.Add(c);
+            if (!q.StartsWith('#')) AddTags(q);
             foreach (var r in SearchService.Filter(_index, q, 30).Where(r => _shell.CanOpen(r.Page)))
             {
                 var result = r;

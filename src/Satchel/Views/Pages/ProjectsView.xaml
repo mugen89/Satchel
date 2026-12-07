@@ -137,6 +137,15 @@
                                             <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" Visibility="{Binding NextMilestone, Converter={StaticResource HasValueToVis}}">
                                                 <Run Text="{x:Static core:Glyphs.Flag}" FontFamily="{StaticResource IconFont}" /><Run Text="  Next: " /><Run Text="{Binding NextMilestone, Mode=OneWay}" />
                                             </TextBlock>
+                                            <!-- 2.0.0: its tags (a click opens the tag's page) -->
+                                            <ItemsControl ItemsSource="{Binding TagList}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Margin="0,8,0,-4" MaxHeight="26" ClipToBounds="True"
+                                                          Visibility="{Binding HasTags, Converter={StaticResource BoolToVis}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
                                         </StackPanel>
                                     </DockPanel>
                                 </Button>
@@ -246,6 +255,14 @@
                                     <TextBox Text="{Binding Selected.Description, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineTextBox}" AcceptsReturn="True" TextWrapping="Wrap"
                                              MinHeight="70" FontSize="14.5" Margin="0,6,0,0" VerticalContentAlignment="Top"
                                              b:Ui.Placeholder="What is this project about? What does “done” look like?" />
+                                    <!-- 2.0.0 (Tags across tabs): its tags, one set with the other tabs' -->
+                                    <DockPanel Margin="0,10,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Tag}" Style="{StaticResource Icon}" FontSize="13" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextFaintBrush}" Margin="0,0,8,0" />
+                                        <TextBox x:Name="ProjectTags" Text="{Binding Selected.Tags, UpdateSourceTrigger=LostFocus}" Style="{StaticResource InlineTextBox}"
+                                                 b:Ui.Placeholder="Tags, comma separated — the same tag on a note or a file brings them together" b:TagSuggest.IsEnabled="True"
+                                                 AutomationProperties.Name="Tags" />
+                                    </DockPanel>
                                     <!-- 1.5.5: what links to this project -->
                                     <c:Backlinks Kind="project" ItemId="{Binding Selected.Id}" ShowEmpty="False" Margin="0,12,0,0" />
                                 </StackPanel>

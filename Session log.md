@@ -6,6 +6,90 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-12-07 — 2.0.0, item 12: Tags across tabs
+
+### Asked
+
+"ok couple of days ago i had to stop you because i was running low on usage. now my limit is reset and we can continue
+from where we left off": the next item of `2.0.0 plan.md`, **12. Tags across tabs** — "One set of tags for notes,
+tasks, bookmarks, files, snippets and projects, and a page per tag."
+
+### Result
+
+- **The Tags tab** (under Organize, after Links): the tags of every tab that has them as one set ("#car", "car" and
+  "Car" are one tag). *All tags* shows them by how much they're used; a page per tag lists everything that has it, by
+  tab, and a click opens it where it is.
+- On a tag's page: *×* takes the tag off one thing, *Rename* renames it everywhere (another tag's name puts the two
+  together), *Pin* puts the page in the sidebar, *Take off everything* sends the tag to Recently deleted for 30 days.
+  Each has Undo, which leaves alone what changed since.
+- Tags shown in the tabs (notes, snippets, songs, contacts, the Vault, the File vault, projects) open their page;
+  Ctrl+click opens it beside.
+- Suggestions in all 17 tag boxes (12 pages and dialogs): the tags in use, the most used first; ↑ ↓, Enter or Tab, Esc.
+- Projects have tags (a box under the goal, chips on the cards). Ctrl+K finds tags ("#car"). F1 has a Tags section.
+- `2.0.0 plan.md`: 12 ticked, with "To try". CHANGELOG: a new "2.0.0 — not released yet" section above 1.6.0. README:
+  the feature, a row of keys, the test flag.
+
+### Built
+
+- `Services/TagService.cs`: the index of every tag — 26 kinds of things in 24 tabs, each read from its own Tags
+  (decrypted in memory) and hidden as everywhere (private things and tabs, nothing in a trash). It's kept until
+  something with tags is written: `DataChanges.Wrote` (new) tells of every write at once, on the database's thread.
+  Rename and merge, taking a tag off one thing or off everything, and their Undo (only where nothing changed since).
+  Renaming and taking off everything aren't edits of each thing (Recently changed leaves them out); taking a tag off
+  one thing is.
+- `Models/TagInfo.cs` (a new table, `TagInfos`, added by SchemaUpgrader): a tag as a thing of its own, made only when it's
+  pinned or taken off everything. A pin keeps only its id (the settings are read before unlocking), and Recently
+  deleted keeps it with each thing's tags as they were.
+- `ViewModels/TagsViewModel.cs`, `Views/Pages/TagsView.xaml`: the tab; beside another tab, the buttons go under the
+  name. `DataChanges.AlsoReads` (new): a page that reads through the index reads again when anything with tags
+  changes, beside it or in another window.
+- `Behaviors/TagSuggest.cs`: the suggestions, a list under the word being typed. Esc and Enter go to it first, before
+  the window or the dialog.
+- The tag chip is a button now (`Themes/Base.xaml`, `TagButton` in `Buttons.xaml`, `TagCommands.Open`). Projects:
+  `Models/Projects.cs`, `ProjectsView.xaml`. Ctrl+K: `CommandPaletteViewModel`. Pins: `SidebarPin.Tag`, `PinService`
+  (a pinned tag in Recently deleted keeps its pin, hidden). `Models/Notes.cs`: tags tidied as in Music.
+- Tests: `DebugAutomation.V200Tags.cs`, 8 parts (`--debug-v200-only Tag`).
+
+### Found and fixed while testing
+
+| Problem | Cause → fix |
+|---|---|
+| Notes: "#car" showed as "##car", and "#car" and "car" were two tags | Notes kept the # it was typed with → tags are tidied the same way as in Music and the Tags tab. |
+| Typing quickly, a suggestion could come from the word as it was a key earlier | It was looked up before the key reached the box → after it, once for several quick keys. |
+| Right after *Take off everything*, the page showed the tag a moment longer | It read itself twice (its own change and the news of it), the late one last → once, after its own change. |
+| Rename was offered on a tag nothing has any more | → only Pin is (Take off already wasn't). |
+| The File vault's tags weren't clickable | → they're the same chips as everywhere else. |
+
+### Checked
+
+On the hidden desktop, with throwaway data and made-up names; nothing went online and no link was opened.
+
+- **`--debug-v200-only Tag`**: 8 parts, 103 checks, all passed, 0 binding errors, with pictures in light and dark. For
+  example: "#Car", "car" and "Car" as one tag; private things and private tabs hidden, trashed ones left out; a
+  rename into another tag's name and its Undo (pins too); Undo leaving alone what changed since; Put back from Recently
+  deleted; a page beside Notes following a note's new tag at once; the suggestions' keys (Esc, Enter, a tag typed in
+  full not swapped for a longer one); Ctrl+K; the Tags tab made private.
+- **Every suite** (42 runs on a frozen build, 35 minutes): all passed, the whole 2.0.0 suite included (76 parts,
+  1,280 checks, 0 binding errors). The 1.4.7 and 1.4.8 suites log their old binding errors, the same number as after
+  item 11 (112 and 40). The File vault suites ran again after its tags became chips: all passed.
+- **Older data**: made by 1.5.19 (every tab seeded), then opened by this build: a backup before the upgrade, 10 tables
+  added (1.6.0's nine and `TagInfos`), nothing else changed, the integrity check passed, nothing logged, and the module
+  checks gave 1.6.0's results (only the dates differ). The same data after 1.6.0 had opened it: only `TagInfos` added.
+
+### Not checked
+
+- Your own data (the tags as you've written them over time), and real typing in a tag box (the tests type made-up
+  keys).
+
+### Open items
+
+1. Try it (the "To try" in `2.0.0 plan.md` under Done) and say what to change.
+2. From before: post 1.6.0 (packaged, not posted); push the code (asked, not answered); should the Notes trash also
+   empty itself after 30 days?
+3. Next: **13. A clean-up pass**.
+
+---
+
 ## 2026-12-03 to 12-04 — 2.0.0, items 1–11, packaged as version 1.6.0
 
 ### Asked

@@ -35,7 +35,8 @@ namespace Satchel;
 /// SplitLook. Pin anything to the sidebar (DebugAutomation.V200Pins.cs): PinOpen, PinKinds, PinLive, PinOrder, PinLock, PinLook. One
 /// bin for everything (DebugAutomation.V200Bin.cs): BinCapture, BinUndo, BinPrivacy, BinPurge, BinConflict, BinTabs, BinPins,
 /// BinPage, BinLook. Recently changed (DebugAutomation.V200Recent.cs): RecentLog, RecentUpkeep, RecentPrivacy, RecentPurge,
-/// RecentPage, RecentInStep, RecentLook.
+/// RecentPage, RecentInStep, RecentLook. Tags across tabs (DebugAutomation.V200Tags.cs): TagIndex, TagRename, TagRemove, TagPage,
+/// TagPins, TagSuggest, TagPalette, TagLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -138,6 +139,15 @@ internal static partial class DebugAutomation
                          ("RecentPage", () => RecentPage200Async(window, vm, dir, log)),
                          ("RecentInStep", () => RecentInStep200Async(window, vm, dir, log)),
                          ("RecentLook", () => RecentLook200Async(window, vm, dir, log)),
+                         // Tags across tabs
+                         ("TagIndex", () => TagIndex200Async(log)),
+                         ("TagRename", () => TagRename200Async(vm, log)),
+                         ("TagRemove", () => TagRemove200Async(vm, log)),
+                         ("TagPage", () => TagPage200Async(window, vm, dir, log)),
+                         ("TagPins", () => TagPins200Async(window, vm, dir, log)),
+                         ("TagSuggest", () => TagSuggest200Async(window, vm, dir, log)),
+                         ("TagPalette", () => TagPalette200Async(vm, log)),
+                         ("TagLook", () => TagLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

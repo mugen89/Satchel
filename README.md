@@ -634,6 +634,12 @@ trash are listed here too.
 **Recently changed** (1.6.0, under Tools) — what you added or changed in any tab lately, by day, newest first; a click
 opens it where it is. Refreshes and syncs aren't on it, and a change goes after 30 days.
 
+**Tags across tabs** (2.0.0, under Organize) — one set of tags for every tab. The Tags tab lists them all, and a page per
+tag shows everything that has it, in every tab; a click opens it where it is. Rename a tag everywhere (or put two
+together), take it off everything (Recently deleted keeps it for 30 days), or pin its page to the sidebar. Tags on notes,
+snippets, songs, contacts, accounts and files open their page, every tag box suggests the tags you use as you type, and
+`#car` in `Ctrl+K` goes to that tag.
+
 ## Customization
 
 Settings → Appearance: 9 themes (none purple), 14 accent colours or any hex, font, interface size,
@@ -723,6 +729,7 @@ Settings → Key bindings changes the keys for tabs and for private items; the d
 | `[[` in a note | Link to a note, project, book, board or document | `Ctrl+click` a link | Open what it links to |
 | `Ctrl+Alt+Space` in any app | Quick capture: a note or a task | `Ctrl+click` a tab in the sidebar | Open it beside the tab you're in |
 | `F6` | The other side (side by side) | `Ctrl+W` | One tab again / a tab's window back into the main one |
+| `↓` in a tag box | The tags you use (`Enter` or `Tab` takes one) | `#car` in `Ctrl+K` | That tag's page |
 
 ## Project structure
 
@@ -915,11 +922,12 @@ private ones), the month, week and agenda, the little calendars and the Today pa
 moved and put back, dropping in each view and one drag with made-up mouse input, and GitHub → Following's groups, tags
 and notes, with screenshots (`--debug-v1519-only <part,part>` runs some); `--debug-v1519-before <dir>` then
 `--debug-v1519-upgrade <dir>` on the same folder checks data from 1.5.18.
-`--debug-v200-test <dir>` checks the 2.0.0 work so far (in 1.6.0) on made-up data, a part per feature: several GitHub
-accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN checks, numbering, sums, the page), tabs in their own windows,
-the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey), side by side,
-pins, Recently deleted and Recently changed, with screenshots in light and dark (`--debug-v200-only <part,part>` runs
-some, such as `Meal` or `Recent`).
+`--debug-v200-test <dir>` checks the 2.0.0 work so far (items 1–11 are in 1.6.0) on made-up data, a part per feature:
+several GitHub accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN checks, numbering, sums, the page), tabs in
+their own windows, the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey),
+side by side, pins, Recently deleted, Recently changed and tags across tabs (one tag however it's written, rename and
+merge, taking one off, a tag's page, pins, suggestions, Ctrl+K), with screenshots in light and dark
+(`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent` or `Tag`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

@@ -69,6 +69,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Projects", "Projects", Glyphs.Projects, typeof(ProjectsViewModel), "Organize"),
             new NavItem("Mail", "Mail", Glyphs.Mail, typeof(MailViewModel), "Organize"),
             new NavItem("Links", "Links", Glyphs.Link, typeof(LinksViewModel), "Organize"),
+            // 2.0.0: Tags across tabs — every tag, and a page per tag
+            new NavItem("Tags", "Tags", Glyphs.Tag, typeof(TagsViewModel), "Organize"),
             new NavItem("Vault", "Vault", Glyphs.Shield, typeof(VaultViewModel), "Keep"),
             new NavItem("Files", "File vault", Glyphs.ProtectedDocument, typeof(FilesViewModel), "Keep"),
             new NavItem("Contacts", "Contacts", Glyphs.People, typeof(ContactsViewModel), "Keep"),

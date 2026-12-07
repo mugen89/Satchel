@@ -152,6 +152,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<BinEntry> BinEntries => Set<BinEntry>();
     // 2.0.0: Recently changed (one row per thing: see RecentInterceptor)
     public DbSet<RecentChange> RecentChanges => Set<RecentChange>();
+    // 2.0.0: Tags across tabs — a tag pinned to the sidebar, or taken off everything (the tags stay in each thing's own Tags)
+    public DbSet<TagInfo> TagInfos => Set<TagInfo>();
 
     /// <summary>2.0.0: a delete into Recently deleted is running on this context: what it changes on the way isn't anybody's edit.</summary>
     internal bool Binning { get; set; }
@@ -544,6 +546,8 @@ public sealed class AppDbContext : DbContext
         Filter<StockNewsItem>(n => (HiddenTabs & TabBits.Stocks) == 0 && (ShowPrivate || (!n.IsPrivate && (n.StockId == null || Stocks.Any(s => s.Id == n.StockId)))));
         // 2.0.0: what's in Recently deleted is hidden as the thing was: private, or with its tab(s)
         Filter<BinEntry>(x => (HiddenTabs & x.TabBits) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: a tag's own row goes with the Tags tab
+        Filter<TagInfo>(x => (HiddenTabs & TabBits.Tags) == 0 && (ShowPrivate || !x.IsPrivate));
 
         // Everything else only looks at its own flag.
         var own = typeof(AppDbContext).GetMethod(nameof(OwnFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;

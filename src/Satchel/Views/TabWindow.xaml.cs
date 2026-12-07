@@ -280,6 +280,8 @@ public partial class TabWindow : Window, IDragSurface
 
         if (key == Key.Escape)
         {
+            // 2.0.0: tags suggested as you type go first
+            if (Behaviors.TagSuggest.CloseOpen()) { e.Handled = true; return; }
             if (dialogs.CloseTop(this)) { e.Handled = true; return; }
             if (!DnD.IsDragging && Page.OnEscape()) e.Handled = true;
             return;

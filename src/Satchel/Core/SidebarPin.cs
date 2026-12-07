@@ -14,9 +14,11 @@ public sealed record SidebarPin(string Kind, int Id)
     public const string Playlist = "Playlist";
     public const string Project = "Project";
     public const string Cheat = "Cheat";
+    /// <summary>2.0.0 (Tags across tabs): a tag's page. Its id is its <see cref="Models.TagInfo"/>'s: the name stays in the database.</summary>
+    public const string Tag = "Tag";
 
-    /// <summary>The kinds that can be pinned (the plan's: a note, a board, a sheet, a playlist, a project, a cheat sheet).</summary>
-    public static readonly string[] Kinds = [Note, Board, Sheet, Playlist, Project, Cheat];
+    /// <summary>The kinds that can be pinned (the plan's: a note, a board, a sheet, a playlist, a project, a cheat sheet; and a tag).</summary>
+    public static readonly string[] Kinds = [Note, Board, Sheet, Playlist, Project, Cheat, Tag];
 
     /// <summary>The tab that opens it.</summary>
     [JsonIgnore]
@@ -28,6 +30,7 @@ public sealed record SidebarPin(string Kind, int Id)
         Playlist => "Music",
         Project => "Projects",
         Cheat => "Cheats",
+        Tag => "Tags",
         _ => "",
     };
 
@@ -45,6 +48,7 @@ public sealed record SidebarPin(string Kind, int Id)
         Playlist => "playlist",
         Project => "project",
         Cheat => "cheat sheet",
+        Tag => "tag",
         _ => "item",
     };
 
@@ -58,6 +62,7 @@ public sealed record SidebarPin(string Kind, int Id)
         Playlist => Glyphs.Music,
         Project => Glyphs.Projects,
         Cheat => Glyphs.CheatSheet,
+        Tag => Glyphs.Tag,
         _ => Glyphs.Pin,
     };
 
@@ -73,6 +78,7 @@ public sealed record SidebarPin(string Kind, int Id)
         Models.MusicPlaylist { Id: > 0 } p => new(Playlist, p.Id),
         Models.Project { Id: > 0 } p => new(Project, p.Id),
         Models.CheatSheet { Id: > 0 } c => new(Cheat, c.Id),
+        Models.TagInfo { Id: > 0 } t => new(Tag, t.Id),
         _ => null,
     };
 }

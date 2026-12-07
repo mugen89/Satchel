@@ -75,6 +75,12 @@ public static partial class DataChanges
     /// <summary>What was written, by whom (a page, or <see cref="Nobody"/>) — on the UI thread, once things have been quiet for a moment.</summary>
     public static event Action<IReadOnlyDictionary<object, HashSet<string>>>? Changed;
 
+    /// <summary>
+    /// 2.0.0: these tables were just written — always told, at once, on the database's thread (whoever did it, quiet or not;
+    /// keep it quick). What keeps something read from them (the Tags tab's index) knows to read it again.
+    /// </summary>
+    public static event Action<IReadOnlySet<string>>? Wrote;
+
     /// <summary>Goes into every database context (<see cref="Data.AppDbContext"/>).</summary>
     public static IInterceptor Interceptor { get; } = new CommandWatcher();
 
@@ -131,6 +137,20 @@ public static partial class DataChanges
         public void Dispose() => Current.Value = before;
     }
 
+    /// <summary>
+    /// 2.0.0: the page shows what these tables hold, though it may not have read them itself as it loaded (the Tags tab reads
+    /// through an index others share): a change to them brings it up to date as one to what it read would.
+    /// </summary>
+    public static void AlsoReads(object page, IEnumerable<string> tables)
+    {
+        lock (Gate)
+        {
+            var set = Reads.GetOrCreateValue(page);
+            foreach (var table in tables) set.Add(table);
+            if (Current.Value is { Loading: true } scope && ReferenceEquals(scope.Page, page)) scope.Read.UnionWith(tables);
+        }
+    }
+
     /// <summary>The tables the page has read as it loaded.</summary>
     public static IReadOnlySet<string> ReadsOf(object page)
     {
@@ -157,7 +177,8 @@ public static partial class DataChanges
         var scope = Current.Value;
         bool loading = scope is { Loading: true, Page: not null };
         bool writes = Watching && scope?.Quiet != true;
-        if (!loading && !writes) return;
+        bool told = Wrote != null;
+        if (!loading && !writes && !told) return;
         string sql;
         try { sql = command.CommandText; }
         catch { return; }
@@ -170,7 +191,13 @@ public static partial class DataChanges
                 scope.Read.UnionWith(read);
             }
         }
-        if (!writes || Tables(WriteRx(), sql) is not { } written) return;
+        if (!writes && !told || IsRead(sql) || Tables(WriteRx(), sql) is not { } written) return;
+        if (told)
+        {
+            try { Wrote?.Invoke(written); }
+            catch (Exception ex) { App.Log("Telling of writes", ex); }
+        }
+        if (!writes) return;
         object by = scope?.Page ?? _lastPage ?? Nobody;
         bool kick;
         lock (Gate)
@@ -183,6 +210,9 @@ public static partial class DataChanges
         }
         if (kick) Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Background, StartTimer);
     }
+
+    /// <summary>A plain read (most commands): no need to look for writes in it.</summary>
+    private static bool IsRead(string sql) => sql.AsSpan().TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase);
 
     private static void StartTimer()
     {

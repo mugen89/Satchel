@@ -116,19 +116,13 @@
                         <TextBlock Text="{Binding VersionText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
                     </StackPanel>
                 </Border>
-                <ItemsControl ItemsSource="{Binding TagList}" Focusable="False" Margin="0,4,0,0">
+                <!-- 2.0.0: a tag opens its page in the Tags tab -->
+                <ItemsControl ItemsSource="{Binding TagList}" ItemTemplate="{StaticResource TagChip}" Focusable="False" Margin="0,4,0,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="9" Padding="7,1" Margin="0,0,4,0">
-                                <TextBlock Text="{Binding StringFormat=#{0}}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </WrapPanel>
             <DataTemplate.Triggers>
@@ -917,7 +911,7 @@
                                   ItemsSource="{Binding DataContext.FolderNames, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   ToolTip="Pick one of your sections, or type a new name (it becomes a section)" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="comma, separated" />
                         <StackPanel Visibility="{Binding IsDocument, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                             <TextBlock Text="Expires" Style="{StaticResource FieldLabel}" />
                             <c:DateBox SelectedDate="{Binding ExpiresAt, Mode=TwoWay}" Placeholder="No expiry (an ID, a certificate, a licence…)" AllowClear="True" />

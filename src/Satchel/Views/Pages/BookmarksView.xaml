@@ -430,7 +430,7 @@
                         <ComboBox IsEditable="True" Text="{Binding Folder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding DataContext.FolderNames, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   MinHeight="32" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="comma, separated" />
                         <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="70" b:Ui.Placeholder="Why you saved it…" />
                         <CheckBox Content="Show the notes on the card" IsChecked="{Binding ShowNotes}" Margin="0,8,0,0" />

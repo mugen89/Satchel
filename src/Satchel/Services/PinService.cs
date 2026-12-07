@@ -52,6 +52,15 @@ public sealed class PinService(DataStore store)
         if (Ids(SidebarPin.Cheat) is { Count: > 0 } cheats)
             foreach (var c in db.CheatSheets.AsNoTracking().Where(c => cheats.Contains(c.Id)).Select(c => new { c.Id, c.Title, c.Icon, c.Color }).ToList())
                 Add(SidebarPin.Cheat, c.Id, string.IsNullOrWhiteSpace(c.Title) ? "Untitled sheet" : c.Title, c.Icon, c.Color);
+        // a tag (2.0.0): its name is shown while something to be seen has it — with private items hidden, a tag only private
+        // things have stays out of the sidebar, as they do
+        if (Ids(SidebarPin.Tag) is { Count: > 0 } tags)
+        {
+            var rows = db.TagInfos.AsNoTracking().Where(t => tags.Contains(t.Id)).Select(t => new { t.Id, t.Name }).ToList();
+            var seen = db.ShowPrivate ? null : TagService.VisibleKeys(db);
+            foreach (var t in rows)
+                if (seen == null || seen.Contains(TagService.KeyOf(t.Name))) Add(SidebarPin.Tag, t.Id, "#" + TagService.Clean(t.Name), Glyphs.Tag, null);
+        }
 
         // not found: hidden (private, or its tab private, while private items are hidden), or deleted for good — only the
         // ids are read
@@ -67,6 +76,7 @@ public sealed class PinService(DataStore store)
                 SidebarPin.Playlist => db.MusicPlaylists.IgnoreQueryFilters().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToList(),
                 SidebarPin.Project => db.Projects.IgnoreQueryFilters().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToList(),
                 SidebarPin.Cheat => db.CheatSheets.IgnoreQueryFilters().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToList(),
+                SidebarPin.Tag => db.TagInfos.IgnoreQueryFilters().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToList(),
                 _ => ids, // a kind this version doesn't know (pinned by a newer one): kept, not shown
             };
             var missing = group.Where(p => !there.Contains(p.Id)).ToList();
@@ -89,6 +99,7 @@ public sealed class PinService(DataStore store)
         SidebarPin.Playlist => nameof(MusicPlaylist),
         SidebarPin.Project => nameof(Project),
         SidebarPin.Cheat => nameof(CheatSheet),
+        SidebarPin.Tag => nameof(TagInfo),
         _ => null
     };
 }

@@ -149,6 +149,8 @@ public static class BinKinds
         K<SoftwarePlace>("Software", "place", "places");
         K<SoftwareList>("Software", "list", "lists", open: id => "list:" + id);
         K<SoftwareCategory>("Software", "category", "categories");
+        // 2.0.0: a tag taken off everything (what it was on comes back with it)
+        K<TagInfo>("Tags", "tag", "tags", t => "#" + t.Name, open: id => id);
 
         // 2.0.0, Recently changed lists these too (they aren't the bin's: deleted, they wait in trashes of their own)
         K<Note>("Notes", "note", "notes", open: id => id, live: n => !n.IsTrashed, bin: false);

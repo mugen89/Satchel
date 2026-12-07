@@ -217,7 +217,7 @@
                         <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="54" b:Ui.Placeholder="Why you took it" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" MinHeight="34" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="comma, separated" MinHeight="34" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
@@ -444,7 +444,7 @@
                         <TextBlock Text="Note" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="54" b:Ui.Placeholder="Anything worth remembering" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" MinHeight="34" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="comma, separated" MinHeight="34" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

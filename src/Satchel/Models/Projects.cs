@@ -47,6 +47,10 @@ public partial class Project : Entity
 
     [NotMapped] public bool IsOverdue => DueDate.HasValue && DueDate.Value.Date < DateTime.Today && Status != ProjectStatus.Done;
 
+    /// <summary>2.0.0 (Tags across tabs): a project's tags, on its card.</summary>
+    [NotMapped] public IReadOnlyList<string> TagList => Note.SplitTags(Tags);
+    [NotMapped] public bool HasTags => TagList.Count > 0;
+
     [NotMapped] public string DueText
     {
         get
@@ -75,6 +79,11 @@ public partial class Project : Entity
         OnPropertyChanged(nameof(Progress));
         OnPropertyChanged(nameof(IsOverdue));
         OnPropertyChanged(nameof(DueText));
+    }
+    partial void OnTagsChanged(string value)
+    {
+        OnPropertyChanged(nameof(TagList));
+        OnPropertyChanged(nameof(HasTags));
     }
     partial void OnDueDateChanged(DateTime? value)
     {

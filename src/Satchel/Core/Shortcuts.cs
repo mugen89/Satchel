@@ -365,6 +365,14 @@ public static class Shortcuts
             new("Ctrl+N", "Read the links again"),
             new("Esc", "Let go of the item that's chosen"),
         ]),
+        new("Tags", Glyphs.Tag,
+        [
+            new("↓ in a tag box", "The tags in use in every tab — as you type, the ones that fit: ↑ ↓ choose, Enter or Tab takes one, Esc leaves the text"),
+            new("Click a tag", "Its page: everything with it, in every tab (Ctrl+click: beside the open tab)"),
+            new("#car in the palette", "That tag's page"),
+            new("Ctrl+F", "Find a tag"),
+            new("Esc", "Back to all tags"),
+        ]),
         new("GitHub", Glyphs.Code,
         [
             new("Ctrl+N", "Check GitHub now (on Following: the box to follow a project)"),

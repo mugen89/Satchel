@@ -76,7 +76,7 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
-            <TextBox Text="{Binding Note.Tags, UpdateSourceTrigger=LostFocus}" b:Ui.Placeholder="Tags, comma separated" MinWidth="190" MinHeight="32" FontSize="13"
+            <TextBox Text="{Binding Note.Tags, UpdateSourceTrigger=LostFocus}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="Tags, comma separated" MinWidth="190" MinHeight="32" FontSize="13"
                      Margin="0,0,8,6" b:Ui.EnterCommand="{x:Null}" />
             <c:DateBox SelectedDate="{Binding Note.JournalDate}" AllowClear="False" KeepTime="False" Width="190" MinHeight="32" Margin="0,0,8,6"
                        Visibility="{Binding IsJournal, Converter={StaticResource BoolToVis}}" />

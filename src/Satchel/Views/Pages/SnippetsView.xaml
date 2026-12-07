@@ -322,7 +322,7 @@
                         <TextBlock Text="What it's for" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Selected.Description, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="48" b:Ui.Placeholder="A note to yourself" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Selected.Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" />
+                        <TextBox Text="{Binding Selected.Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="comma, separated" />
                         <TextBlock Text="Folder" Style="{StaticResource FieldLabel}" />
                         <ComboBox IsEditable="True" Text="{Binding Selected.Folder, UpdateSourceTrigger=LostFocus}" ItemsSource="{Binding FolderNames}" MinHeight="32" />
                         <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,0">

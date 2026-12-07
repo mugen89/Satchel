@@ -160,6 +160,8 @@ public partial class MainWindow : Window
 
         if (key == Key.Escape)
         {
+            // 2.0.0: tags suggested as you type go first
+            if (TagSuggest.CloseOpen()) { e.Handled = true; return; }
             if (Vm.Palette != null) { Vm.Palette = null; e.Handled = true; return; }
             if (Dialogs.CloseTop()) { e.Handled = true; return; }
             // side by side: Esc in the picker makes it one tab again

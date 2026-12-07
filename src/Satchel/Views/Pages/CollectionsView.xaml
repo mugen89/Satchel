@@ -283,7 +283,7 @@
                                 Margin="-6,4,0,0" Visibility="{Binding Selected.Image, Converter={StaticResource HasValueToVis}, ConverterParameter=invert}" />
                         <ItemsControl ItemsSource="{Binding Fields}" ItemTemplateSelector="{StaticResource FieldSelector}" Focusable="False" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Selected.Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated" MinHeight="32" />
+                        <TextBox Text="{Binding Selected.Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="comma, separated" MinHeight="32" />
                         <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Selected.Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="70" />
                         <Button Style="{StaticResource GhostButton}" Content="Edit fields" b:Ui.Icon="{x:Static core:Glyphs.Sliders}" Command="{Binding EditFieldsCommand}" HorizontalAlignment="Left" Margin="-6,12,0,0" />

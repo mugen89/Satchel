@@ -90,7 +90,7 @@
                     <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
                     <TextBox Style="{StaticResource MultilineTextBox}" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="64" />
                     <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                    <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="family, work, school…" />
+                    <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="family, work, school…" />
                     <TextBlock Text="Color" Style="{StaticResource FieldLabel}" />
                     <DockPanel>
                         <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="Favorite" IsChecked="{Binding IsFavorite}" VerticalAlignment="Top" />

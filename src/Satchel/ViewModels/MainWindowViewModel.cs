@@ -29,7 +29,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         DialogService dialogs, ToastService toasts, ReminderService reminders, BackupService backups, VideoFeedService videos,
         PrivacyService privacy, MusicService music, TimerService timers, FeedService feeds, MiniPlayerService mini, MailService mail, StockService stocks, LedgerLinks links,
         GitHubService github, LinkService linkService, ScriptRunner scripts, MusicWindowService musicWindow, NotificationService notifications,
-        TrayService tray, CaptureService capture)
+        TrayService tray, CaptureService capture, TagService tags)
     {
         // 2.0.0: Open on news, a reminder or a timer — in its toast or later in the bell
         _notifications = notifications;
@@ -54,6 +54,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         };
         // 1.5.5: a link in a note (or a board note, a document, the graph) opens what it points at
         linkService.OpenRequested += (page, id) => Shell?.NavigateTo(page, id);
+        // 2.0.0: a tag anywhere opens its page, with everything that has it (Ctrl+click: beside)
+        tags.OpenRequested += OpenTag;
         // 1.5.11: a finished script's "Show" (from the dashboard too) opens it in Software, with its output
         scripts.OpenRequested += id => OpenPage("Software", id);
         // 1.5.3: the projects you follow with news since you last looked — a badge on GitHub
@@ -101,6 +103,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public CaptureService Capture { get; }
 
     /// <summary>A toast's Open (a link, a finished script…) asks for a tab: with Satchel in the tray its window comes back first.</summary>
+    private void OpenTag(string name, bool beside)
+    {
+        if (Shell is not { } shell || !shell.CanOpen("Tags")) return;
+        if (beside && shell.FindNav("Tags") is { CanBeBeside: true }) _ = shell.OpenBesideAsync("Tags", name);
+        else OpenPage("Tags", name);
+    }
+
     private void OpenPage(string page, object? parameter)
     {
         if (Core.WindowPlaces.MainHidden) TabWindowService.ShowMain();

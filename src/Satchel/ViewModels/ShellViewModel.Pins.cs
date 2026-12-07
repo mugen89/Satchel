@@ -47,7 +47,7 @@ public sealed partial class ShellViewModel
     private (SidebarPin? Left, SidebarPin? Beside, SidebarPin? Active, bool ActivePinned) _pinMarks;
 
     /// <summary>The tables the pinned things live in: a write to one, and the titles are read again.</summary>
-    private static readonly string[] PinTables = ["Notes", "Boards", "Spreadsheets", "MusicPlaylists", "Projects", "CheatSheets"];
+    private static readonly string[] PinTables = ["Notes", "Boards", "Spreadsheets", "MusicPlaylists", "Projects", "CheatSheets", "TagInfos"];
 
     public bool IsPinned(SidebarPin pin) => _settings.Current.Pins.Contains(pin);
 

@@ -111,6 +111,8 @@ public static class Ui
     {
         if (e.Key != Key.Enter || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) return;
         var d = (DependencyObject)sender;
+        // 2.0.0: a tag being chosen from the suggestions takes the Enter
+        if (TagSuggest.WillPick(d)) return;
         if (d is TextBox tb) tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         var cmd = GetEnterCommand(d);
         var param = GetEnterCommandParameter(d);

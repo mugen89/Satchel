@@ -94,7 +94,7 @@
                         <TextBlock Grid.Row="2" Text="Category" Style="{StaticResource FormLabel}" />
                         <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,10,0,0" IsEditable="True" ItemsSource="{Binding Categories}" Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBlock Grid.Row="3" Text="Tags" Style="{StaticResource FormLabel}" />
-                        <TextBox Grid.Row="3" Grid.Column="1" Margin="0,10,0,0" Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Comma separated" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Margin="0,10,0,0" Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="Comma separated" />
                         <TextBlock Grid.Row="4" Text="Notes" Style="{StaticResource FormLabel}" VerticalAlignment="Top" Margin="0,18,12,0" />
                         <TextBox Grid.Row="4" Grid.Column="1" Margin="0,10,0,0" Style="{StaticResource MultilineTextBox}" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" />
                         <StackPanel Grid.Row="5" Grid.Column="1" Margin="0,14,0,0">
@@ -274,7 +274,7 @@
                     </StackPanel>
 
                     <TextBlock Grid.Row="9" Text="Tags" Style="{StaticResource FormLabel}" />
-                    <TextBox Grid.Row="9" Grid.Column="1" Margin="0,10,0,0" Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Comma separated" />
+                    <TextBox Grid.Row="9" Grid.Column="1" Margin="0,10,0,0" Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="Comma separated" />
 
                     <TextBlock Grid.Row="10" Text="Notes" Style="{StaticResource FormLabel}" VerticalAlignment="Top" Margin="0,18,12,0" />
                     <TextBox Grid.Row="10" Grid.Column="1" Margin="0,10,0,0" Style="{StaticResource MultilineTextBox}" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" />

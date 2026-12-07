@@ -52,7 +52,7 @@
                     <TextBlock Text="Artist" Style="{StaticResource FieldLabel}" />
                     <TextBox Text="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" b:Ui.EnterCommand="{Binding SaveCommand}" />
                     <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                    <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="comma, separated — focus, late night, rain" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="comma, separated — focus, late night, rain" b:Ui.EnterCommand="{Binding SaveCommand}" />
                     <ItemsControl ItemsSource="{Binding Picks}" ItemTemplate="{StaticResource TagPickChip}" Focusable="False" Margin="0,10,0,-6" Visibility="{Binding HasPicks, Converter={StaticResource BoolToVis}}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -80,7 +80,7 @@
             </StackPanel>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <Button DockPanel.Dock="Right" Content="Add" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddNewCommand}" Margin="8,0,0,0" />
-                <TextBox Text="{Binding NewTags, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="New tags — comma, separated" b:Ui.FocusOnLoad="True" b:Ui.EnterCommand="{Binding AddNewCommand}" />
+                <TextBox Text="{Binding NewTags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="New tags — comma, separated" b:Ui.FocusOnLoad="True" b:Ui.EnterCommand="{Binding AddNewCommand}" />
             </DockPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,-10,0" Padding="0,0,10,0" Visibility="{Binding HasPicks, Converter={StaticResource BoolToVis}}">
                 <ItemsControl ItemsSource="{Binding Picks}" ItemTemplate="{StaticResource TagPickChip}" Focusable="False">

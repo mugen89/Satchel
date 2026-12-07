@@ -109,6 +109,7 @@ public static class TabBits
     public const long Invoices = 1L << 39;
     public const long Home = 1L << 40;
     public const long Meals = 1L << 41;
+    public const long Tags = 1L << 42;
 
     /// <summary>The bit of a tab (0 for tabs without data of their own: Dashboard, Today, Insights, Settings).</summary>
     public static long Of(string key) => key switch
@@ -155,6 +156,7 @@ public static class TabBits
         "Invoices" => Invoices,
         "HomeCar" => Home,
         "Meals" => Meals,
+        "Tags" => Tags,
         _ => 0
     };
 }

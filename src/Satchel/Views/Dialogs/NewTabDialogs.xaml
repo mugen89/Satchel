@@ -205,7 +205,7 @@
                         <TextBlock Text="Cuisine" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Cuisine, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="Italian, Bulgarian, Thai…" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="quick, vegetarian, party" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" MinHeight="32" b:Ui.Placeholder="quick, vegetarian, party" />
                         <TextBlock Text="From (web address)" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding SourceUrl, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="https://…" />
                     </StackPanel>
@@ -350,7 +350,7 @@
                         <TextBlock Text="Course page" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="https://…" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" />
+                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" MinHeight="32" />
                         <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="70" AcceptsReturn="True" />
                     </StackPanel>

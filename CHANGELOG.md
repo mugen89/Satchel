@@ -5,6 +5,36 @@ What changed in each version of Satchel, newest first. The section of a version 
 
 Write each version as `## <version> — <date>`, with plain lists under `###` headings.
 
+## 2.0.0 — not released yet
+
+### New
+
+- **Tags across tabs** — one set of tags for everything that has them: notes, tasks, bookmarks, files, snippets,
+  projects, songs, contacts, recipes and the rest. The new **Tags** tab, under Organize, shows them together.
+  - **All tags** lists them by how much they're used, with the tabs each one is in. "#car", "car" and "Car" are one
+    tag.
+  - **A page per tag**: everything that has it, in every tab, grouped by tab. Pick a tab above the list to see only its
+    things. A click opens the thing where it is: the task in Tasks, the note in Notes, the song in Music.
+  - **×** on a row takes the tag off that one thing. **Rename** renames the tag on everything that has it; a name
+    another tag has puts the two together. **Take off everything** takes it off everything at once, and the tag waits
+    in Recently deleted for 30 days. Each has **Undo**, which leaves alone what you've changed since.
+  - **Pin** puts the tag's page in the sidebar, under Pinned. The pin follows a rename.
+  - A tag shown on a note, a snippet, a song, a contact, a profile or account in the Vault, or a file is a link now: a
+    click opens its page, **Ctrl+click** opens it beside the tab you're in.
+  - **Suggestions** in every tag box: as you type, the tags you already use come up, the most used first, with where
+    they're used. ↑ ↓ choose one, Enter or Tab takes it, and Esc keeps what you typed. ↓ in an empty box lists them
+    all.
+  - **Projects have tags** too: a box under a project's goal, and its tags on its card.
+  - In **Ctrl+K**, "#car" goes to that tag's page (Shift+Enter: beside), and tags come up as you search.
+  - Private things stay hidden here while private items are hidden, and so does everything from a private tab. Things
+    in a trash aren't listed. The Tags tab can be private too.
+  - Renaming a tag or taking it off everything doesn't put each thing in Recently changed; taking it off one thing
+    does.
+
+### Fixed
+
+- Notes: a tag typed with its # ("#car") showed as "##car", and "#car" and "car" were listed as two tags.
+
 ## 1.6.0 — 2026-12-04
 
 ### New
