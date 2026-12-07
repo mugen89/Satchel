@@ -73,7 +73,7 @@ internal sealed class RecentInterceptor : SaveChangesInterceptor
     internal static readonly HashSet<string> Bookkeeping = new(StringComparer.Ordinal)
     {
         nameof(Entity.CreatedAt), nameof(Entity.UpdatedAt), "SortOrder", "ZIndex",
-        "LastUsedAt", "UseCount", "LastOpenedAt", "OpenedAt", "OpenCount", "LastVisitedAt", "Visits", "Views",
+        "LastUsedAt", "UseCount", "LastOpenedAt", "OpenedAt", "OpenCount", "LastVisitedAt", "Visits", "Views", "Streak", "BestStreak",
         "LastPlayedAt", "PlayCount", "LastCheckedAt", "LastSyncAt", "SyncedAt", "LastPull", "LastError", "IsChecking", "IsSyncing",
         "UnreadCount", "NewCount", "IsExpanded", "IsCollapsed", "IsFolded", "Thumb", "Thumbnail", "CoverThumb",
         "WordCount", "NoteCount", "PhotoCount", "ImageCount", "TrackCount", "SheetCount", "IssueCount",

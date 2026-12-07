@@ -346,7 +346,7 @@ public sealed partial class TasksWidget : WidgetViewModel
         task.IsDone = !task.IsDone;
         await Owner.Store.UpdateAsync(task);
         if (task.IsDone && await TaskRepeat.OnCompletedAsync(Owner.Store, task) is { } next)
-            Owner.Toasts.Show($"Repeats — the next one is due {Format.FriendlyDay(next.DueDate!.Value).ToLowerInvariant()}", ToastKind.Success, durationMs: 2600);
+            Owner.Toasts.Show($"Repeats — the next one is due {Format.FriendlyDay(next.DueDate!.Value).ToLowerInvariant()}{TaskRepeat.StreakNews(task, next)}", ToastKind.Success, durationMs: 2600);
         await Task.Delay(Anim.Enabled ? 450 : 0);
         if (task.IsDone) Items.Remove(task);
         IsEmpty = Items.Count == 0;

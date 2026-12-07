@@ -75,6 +75,12 @@
                 <TextBlock Text="Repeat" Style="{StaticResource FieldLabel}" />
                 <ComboBox ItemsSource="{x:Static vm:TaskDetailViewModel.RepeatChoices}" SelectedValuePath="Value" DisplayMemberPath="Label"
                           SelectedValue="{Binding Task.Repeat}" ToolTip="When you complete it, the next one is created with the following due date" />
+                <!-- 2.0.0: its streak -->
+                <DockPanel Margin="2,8,0,0" Visibility="{Binding Task.HasStreakText, Converter={StaticResource BoolToVis}}">
+                    <TextBlock DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Flame}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Top" Margin="0,2,7,0"
+                               Foreground="{DynamicResource WarningBrush}" />
+                    <TextBlock Text="{Binding Task.StreakText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                </DockPanel>
 
                 <DockPanel Margin="0,18,0,6">
                     <TextBlock DockPanel.Dock="Right" Text="{Binding SubtaskProgress}" Style="{StaticResource Caption}" />

@@ -127,10 +127,15 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Notes: text from a picture** — Windows reads the text in a picture, on this computer and offline: New note ▾ →
   *Text from a picture…* or *Text from a copied picture* (a screenshot: Win+Shift+S) makes a note of it; the note's ⋯
   menu puts it into the note that's open (at the caret; in a checklist, as items).
+- **Tasks: streaks on repeating tasks** — a repeating task counts the times in a row it was done on time (by the end of
+  its due day) and your best: a flame and the count by it on Tasks and Today, a line in its pane, and the toast says
+  it ("5 times in a row, your best yet"; done late, it starts again). The ones you have were counted from what you'd
+  done before.
 
 ### Fixed
 
 - Notes: a tag typed with its # ("#car") showed as "##car", and "#car" and "car" were listed as two tags.
+- Tasks: a repeating task dropped on Done on the board, or checked off in a project, didn't repeat.
 
 ## 1.6.0 — 2026-12-04
 

@@ -116,6 +116,8 @@ hide each kind, and *Unlinked too* shows everything. Private items stay out of i
 **Tasks** — My day, Upcoming, lists, natural quick-add (`Call Ana tomorrow 5pm !high #work`), list and kanban views,
 subtasks, reminders and **repeating tasks** (daily, weekdays, weekly, every other week, monthly, yearly or every
 *n* days/weeks/months — also from quick-add: `Water plants every monday`). Completing one creates the next.
+**Streaks** (2.0.0): a repeating task counts the times in a row it was done on time — a flame and the count by it,
+and your best in its pane.
 **Many at once** (2.0.0): Ctrl-click tasks to pick them, Shift-click to pick every one in between, then give them
 all one date, list, priority or tag, take a tag off, mark them done or delete them — each with Undo (`Esc` lets them
 go, `Ctrl+A` picks every task shown).
@@ -981,9 +983,10 @@ damaged one, offline) and tasks many at once (Ctrl- and Shift-click, the list an
 or tag for all, done and deleted, each undone) and the outline beside long notes (which lines are headings, beside
 the text or under a button, jumping, where you are) and text from a picture (Windows reads pictures drawn for
 it — see-through, too wide, blank, not a picture — into a new note, a text note at the caret, a checklist, a code
-note), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
-`Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline` or
-`Ocr`).
+note) and streaks on repeating tasks (on time, late, the best; counted once from the ones done before; the flame on
+Tasks, the board and Today, the task's pane, the toasts; a drop on Done and a project's tasks repeat), with screenshots
+in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
+`Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr` or `Streak`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

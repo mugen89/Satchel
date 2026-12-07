@@ -578,7 +578,17 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
         task.CompletedAt = done ? DateTime.Now : null;
         if (done) DoneTasks.Insert(0, task); else TodoTasks.Insert(0, task);
         await _store.UpdateAsync(task);
+        if (done) await RepeatAsync(task);
         UpdateSelectedStats();
+    }
+
+    /// <summary>2.0.0: a repeating task done here repeats, as it does in Tasks (it didn't): the next one joins To do.</summary>
+    private async Task RepeatAsync(TaskItem task)
+    {
+        if (await TaskRepeat.OnCompletedAsync(_store, task) is not { } next) return;
+        next.PropertyChanged += OnTaskChanged;
+        TodoTasks.Insert(0, next);
+        _toasts.Show($"Repeats — next on {Format.FriendlyDay(next.DueDate!.Value)}{TaskRepeat.StreakNews(task, next)}", ToastKind.Success, durationMs: 2600);
     }
 
     [RelayCommand]
@@ -590,6 +600,7 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
             moved.State = state;
             moved.CompletedAt = state == TaskState.Done ? DateTime.Now : null;
             await _store.UpdateAsync(moved);
+            if (state == TaskState.Done) await RepeatAsync(moved);
         }
         var changed = new List<TaskItem>();
         foreach (var column in new[] { TodoTasks, DoingTasks, DoneTasks })

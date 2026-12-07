@@ -173,6 +173,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var shell = ActivatorUtilities.CreateInstance<ShellViewModel>(_services);
         shell.PaletteRequested += OpenPalette;
         CurrentView = shell;
+        // 2.0.0: the streaks of the repeating tasks there are — counted once, from the ones done before (before a page shows them)
+        try { await TaskRepeat.CountStreaksFromHistoryAsync(_services.GetRequiredService<Data.DataStore>()); }
+        catch (Exception ex) { App.Log("Tasks: counting the streaks", ex); }
         await shell.StartAsync();
         // 2.0.0: what's been in Recently deleted for 30 days goes for good
         _ = PurgeBinAsync();

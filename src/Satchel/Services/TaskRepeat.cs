@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using Satchel.Data;
 using Satchel.Models;
 using Satchel.ViewModels;
@@ -8,6 +9,7 @@ namespace Satchel.Services;
 /// <summary>
 /// Repeating tasks. When a repeating task is completed, the next one is created with the following due date
 /// (same list, priority, tags, subtasks and reminder offset); the completed one stays in the history.
+/// 2.0.0: the next one carries the streak — the times in a row it was done on time.
 /// </summary>
 public static class TaskRepeat
 {
@@ -142,6 +144,9 @@ public static class TaskRepeat
             IsPrivate = task.IsPrivate,
             Subtasks = TaskItem.SerializeSubtasks(task.SubtaskItems.Select(s => new Subtask { Text = s.Text, IsDone = false }))
         };
+        // 2.0.0: on time keeps the streak going; late starts it again
+        copy.Streak = OnTime(task) ? task.Streak + 1 : 0;
+        copy.BestStreak = Math.Max(task.BestStreak, copy.Streak);
         if (task.ReminderAt is { } reminder && task.DueDate is { } due)
         {
             var offset = (task.DueHasTime ? due : due.Date.AddHours(9)) - reminder;
@@ -155,5 +160,98 @@ public static class TaskRepeat
             db.SaveChanges();
         });
         return copy;
+    }
+
+    // ----- 2.0.0: streaks -----
+
+    /// <summary>Done on time: by the end of its due day (one with no day is on time).</summary>
+    public static bool OnTime(TaskItem task) => task.DueDate is not { } due || (task.CompletedAt ?? DateTime.Now).Date <= due.Date;
+
+    /// <summary>"Done on time 12 times in a row — your best: 15" (nothing before it was ever done on time).</summary>
+    public static string StreakText(TaskItem task) => task.Streak switch
+    {
+        >= 2 => $"Done on time {task.Streak:#,0} times in a row" + (task.BestStreak > task.Streak ? $" — your best: {task.BestStreak:#,0}" : " — your best yet"),
+        1 => "Done on time the last time" + (task.BestStreak >= 2 ? $" — your best: {task.BestStreak:#,0} in a row" : ""),
+        _ => task.BestStreak > 0 ? "Done late the last time" + (task.BestStreak >= 2 ? $" — your best: {task.BestStreak:#,0} in a row" : "") : ""
+    };
+
+    /// <summary>For the toast that says it's done: " · 12 times in a row", a best one, or a streak that starts again.</summary>
+    public static string StreakNews(TaskItem done, TaskItem next)
+    {
+        if (next.Streak >= 2) return $" · {next.Streak:#,0} times in a row" + (next.Streak > done.BestStreak && done.BestStreak >= 2 ? ", your best yet" : "");
+        if (next.Streak == 0 && done.Streak >= 2) return $" · late, so the streak of {done.Streak:#,0} starts again";
+        return "";
+    }
+
+    /// <summary>Set once a database's streaks have been counted from what was done before 2.0.0.</summary>
+    public const string StreaksCountedKey = "tasks.streaks-counted";
+
+    /// <summary>
+    /// Once (2.0.0): the streaks of the repeating tasks there already are, counted from the ones done before them. From each, back
+    /// through the one before it: the same title and list, due where the rule puts the one after it (from the day it was done, if
+    /// late). A rule changed or a task renamed ends the count there — never more than there was. Returns how many have a streak now.
+    /// </summary>
+    public static async Task<int> CountStreaksFromHistoryAsync(DataStore store, bool again = false)
+    {
+        if (!again && store.GetValue(StreaksCountedKey) == "1") return 0;
+        int counted = await store.RunAsync(db =>
+        {
+            var open = db.Tasks.AsTracking().Where(t => t.State != TaskState.Done && t.Repeat != "" && t.DueDate != null && t.Streak == 0 && t.BestStreak == 0).ToList();
+            if (open.Count == 0) return 0;
+            var lists = open.Select(t => t.ListId).Distinct().ToList();
+            // (titles are compared here: they may be encrypted in the file)
+            var done = db.Tasks.Where(t => t.State == TaskState.Done && t.CompletedAt != null && t.DueDate != null && lists.Contains(t.ListId)).ToList()
+                .ToLookup(t => (t.ListId, t.Title));
+            int n = 0;
+            foreach (var task in open)
+            {
+                var (streak, best) = CountBack(task, done[(task.ListId, task.Title)].OrderByDescending(t => t.DueDate).ToList());
+                if (streak == 0 && best == 0) continue;
+                task.Streak = streak;
+                task.BestStreak = best;
+                if (streak > 0) n++;
+            }
+            db.SaveChanges();
+            return n;
+        });
+        await store.SetValueAsync(StreaksCountedKey, "1");
+        return counted;
+    }
+
+    /// <summary>The streak and the best one, from the ones done before (latest first).</summary>
+    internal static (int Streak, int Best) CountBack(TaskItem task, IReadOnlyList<TaskItem> before)
+    {
+        if (task.DueDate is not { } due || before.Count == 0) return (0, 0);
+        var expected = due.Date;
+        int streak = 0, run = 0, best = 0;
+        bool going = true;
+        for (int i = 0; i < before.Count && i < 5000; i++)
+        {
+            // the one before: done, it made this one (from its own due day, or caught up to the day it was done)
+            var prev = before.FirstOrDefault(t => t.DueDate!.Value.Date < expected && NextAfter(task.Repeat, t).Date == expected);
+            if (prev == null) break;
+            if (OnTime(prev))
+            {
+                run++;
+                best = Math.Max(best, run);
+                if (going) streak++;
+            }
+            else
+            {
+                run = 0;
+                going = false;
+            }
+            expected = prev.DueDate!.Value.Date;
+        }
+        return (streak, Math.Max(best, streak));
+    }
+
+    /// <summary>The next due day a completed one made (as <see cref="OnCompletedAsync"/> does, on the day it was done).</summary>
+    private static DateTime NextAfter(string rule, TaskItem done)
+    {
+        var next = Next(rule, done.DueDate!.Value);
+        var day = (done.CompletedAt ?? done.DueDate!.Value).Date;
+        for (int i = 0; next.Date < day && i < 5000; i++) next = Next(rule, next);
+        return next;
     }
 }

@@ -104,6 +104,12 @@
                                 <TextBlock x:Name="dueText" Text="{Binding DueText}" FontSize="11.5" Margin="5,0,0,0" Foreground="{DynamicResource TextMutedBrush}" />
                                 <TextBlock Text="{x:Static core:Glyphs.Repeat}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextMutedBrush}" ToolTip="{Binding RepeatText}" Visibility="{Binding IsRepeating, Converter={StaticResource BoolToVis}}" />
+                                <!-- 2.0.0: the streak — done on time so many times in a row -->
+                                <StackPanel Orientation="Horizontal" Margin="6,0,0,0" ToolTip="{Binding StreakText}" Visibility="{Binding HasStreak, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{x:Static core:Glyphs.Flame}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource WarningBrush}" />
+                                    <TextBlock Text="{Binding Streak}" FontSize="11.5" Margin="2,0,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource TaskChip}" Visibility="{Binding DataContext.IsSmartView, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
@@ -165,6 +171,12 @@
                                 <TextBlock x:Name="dueText" Text="{Binding DueText}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
                                 <TextBlock Text="{x:Static core:Glyphs.Repeat}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center" Margin="6,0,0,0"
                                            Foreground="{DynamicResource TextMutedBrush}" ToolTip="{Binding RepeatText}" Visibility="{Binding IsRepeating, Converter={StaticResource BoolToVis}}" />
+                                <!-- 2.0.0: the streak — done on time so many times in a row -->
+                                <StackPanel Orientation="Horizontal" Margin="6,0,0,0" ToolTip="{Binding StreakText}" Visibility="{Binding HasStreak, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{x:Static core:Glyphs.Flame}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource WarningBrush}" />
+                                    <TextBlock Text="{Binding Streak}" FontSize="11.5" Margin="2,0,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource TaskChip}" Margin="6,0,0,4">

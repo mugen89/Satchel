@@ -239,7 +239,7 @@ public sealed partial class TodayViewModel : PageViewModel
         task.IsDone = !task.IsDone;
         await _store.UpdateAsync(task);
         if (task.IsDone && await TaskRepeat.OnCompletedAsync(_store, task) is { } nextTask)
-            _toasts.Show($"Repeats — next on {Format.FriendlyDay(nextTask.DueDate!.Value)}", ToastKind.Success, durationMs: 2600);
+            _toasts.Show($"Repeats — next on {Format.FriendlyDay(nextTask.DueDate!.Value)}{TaskRepeat.StreakNews(task, nextTask)}", ToastKind.Success, durationMs: 2600);
         await Task.Delay(Anim.Enabled ? 380 : 0);
         await LoadAsync();
     }

@@ -53,6 +53,9 @@ public partial class TaskItem : Entity
     [ObservableProperty] private DateTime? _reminderAt;
     /// <summary>Repeat rule ("" = once): daily, weekdays, weekly, biweekly, monthly, yearly, or "days:N" / "weeks:N" / "months:N".</summary>
     [ObservableProperty] private string _repeat = "";
+    /// <summary>2.0.0: a repeating task's streak — the times in a row it was done on time (by the end of its due day) — and its best.</summary>
+    [ObservableProperty] private int _streak;
+    [ObservableProperty] private int _bestStreak;
 
     private List<Subtask>? _parsedSubtasks;
 
@@ -108,6 +111,11 @@ public partial class TaskItem : Entity
     [NotMapped] public bool HasPriority => Priority != TaskPriority.None;
     [NotMapped] public bool IsRepeating => !string.IsNullOrEmpty(Repeat);
     [NotMapped] public string RepeatText => Services.TaskRepeat.Describe(Repeat);
+    /// <summary>2.0.0: a streak worth a mark by the task: done on time twice in a row or more.</summary>
+    [NotMapped] public bool HasStreak => IsRepeating && Streak >= 2;
+    /// <summary>"Done on time 12 times in a row — your best: 15".</summary>
+    [NotMapped] public string StreakText => Services.TaskRepeat.StreakText(this);
+    [NotMapped] public bool HasStreakText => IsRepeating && StreakText.Length > 0;
 
     partial void OnStateChanged(TaskState value)
     {
@@ -142,6 +150,17 @@ public partial class TaskItem : Entity
     {
         OnPropertyChanged(nameof(IsRepeating));
         OnPropertyChanged(nameof(RepeatText));
+        RaiseStreak();
+    }
+
+    partial void OnStreakChanged(int value) => RaiseStreak();
+    partial void OnBestStreakChanged(int value) => RaiseStreak();
+
+    private void RaiseStreak()
+    {
+        OnPropertyChanged(nameof(HasStreak));
+        OnPropertyChanged(nameof(StreakText));
+        OnPropertyChanged(nameof(HasStreakText));
     }
 
     partial void OnTagsChanged(string value)

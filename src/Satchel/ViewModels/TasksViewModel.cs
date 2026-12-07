@@ -402,7 +402,7 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
         await Task.Delay(Anim.Enabled ? 420 : 0);
         ApplyFilter();
         if (task.IsDone)
-            _toasts.Show(next != null ? $"Completed “{Truncate(task.Title)}” — next one {Core.Format.FriendlyDay(next.DueDate!.Value).ToLowerInvariant()}" : $"Completed “{Truncate(task.Title)}”",
+            _toasts.Show(next != null ? $"Completed “{Truncate(task.Title)}” — next one {Core.Format.FriendlyDay(next.DueDate!.Value).ToLowerInvariant()}{TaskRepeat.StreakNews(task, next)}" : $"Completed “{Truncate(task.Title)}”",
                 ToastKind.Success, "Undo", async () =>
             {
                 task.IsDone = false;
@@ -427,10 +427,13 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
         if (announce)
         {
             ApplyFilter();
-            _toasts.Show($"Repeats — the next one is due {Core.Format.FriendlyDay(next.DueDate!.Value).ToLowerInvariant()}", ToastKind.Success, durationMs: 2600);
+            RepeatsToast(task, next);
         }
         return next;
     }
+
+    private void RepeatsToast(TaskItem done, TaskItem next) =>
+        _toasts.Show($"Repeats — the next one is due {Core.Format.FriendlyDay(next.DueDate!.Value).ToLowerInvariant()}{TaskRepeat.StreakNews(done, next)}", ToastKind.Success, durationMs: 2600);
 
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "…" : s;
 
@@ -788,6 +791,8 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
         {
             moved.State = state;
             await _store.UpdateAsync(moved);
+            // 2.0.0: a repeating task dropped on Done repeats, as a click does (it didn't, unless it was the one open)
+            if (moved.IsDone && moved.IsRepeating && await HandleCompletedAsync(moved, announce: false) is { } next) RepeatsToast(moved, next);
         }
         var changed = new List<TaskItem>();
         void Renumber(IEnumerable<TaskItem> items)

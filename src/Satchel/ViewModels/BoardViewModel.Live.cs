@@ -308,7 +308,7 @@ public sealed partial class BoardViewModel
         task.IsDone = !task.IsDone;
         await _store.UpdateAsync(task);
         if (task.IsDone && await TaskRepeat.OnCompletedAsync(_store, task) is { } next)
-            _toasts.Show($"Repeats — next on {Format.FriendlyDay(next.DueDate!.Value)}", ToastKind.Success, durationMs: 2400);
+            _toasts.Show($"Repeats — next on {Format.FriendlyDay(next.DueDate!.Value)}{TaskRepeat.StreakNews(task, next)}", ToastKind.Success, durationMs: 2400);
         await Task.Delay(Anim.Enabled ? 420 : 0);
         await RefreshLiveAsync();
     }
