@@ -591,6 +591,9 @@ without connecting a profile; disconnecting keeps them.
 * **Several accounts** (1.6.0) — connect a work account beside your own (⋯ → *Add another GitHub account…*). Pick one
   above the list, or *All accounts* to see every account's repositories together. Each keeps its own token, pins, notes
   and hourly limit, and is checked on its own schedule.
+* **One issue or pull request** (2.0.0) — paste its link, or type owner/name#123, where you follow a project: you're told
+  when it's closed or merged, open again or ready for review, and of each new comment. It's listed with the projects you
+  follow (in its project's group), with its state and comments; opened, it shows the latest comments and what happened.
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -938,10 +941,11 @@ several GitHub accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN 
 their own windows, the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey),
 side by side, pins, Recently deleted, Recently changed, tags across tabs (one tag however it's written, rename and
 merge, taking one off, a tag's page, pins, suggestions, Ctrl+K), the clean-up pass (what's stale and what isn't,
-keep, put away and delete each kind with Undo, the monthly note, the page) and templates (the ready-made ones and the
+keep, put away and delete each kind with Undo, the monthly note, the page), templates (the ready-made ones and the
 words that become the day's, projects and boards made from them, your own saved, used, renamed and deleted with Undo,
-the menus), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
-`Tag`, `Clean` or `Template`).
+the menus) and following one issue or pull request (links read, GitHub's answers, following, comments, closed, merged,
+open again, the list, the panel), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such
+as `Meal`, `Recent`, `Tag`, `Clean`, `Template` or `Issue`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

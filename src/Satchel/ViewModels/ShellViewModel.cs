@@ -1147,7 +1147,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
                 {
                     // not forced: without a token each project is read at most every two hours (60 requests an hour)
                     var news = await followed.CheckFollowingAsync(quiet: true);
-                    return news.Count > 0 ? (news.Count == 1 ? news[0].Text : $"{news.Count} projects you follow have news") : null;
+                    return news.Count > 0 ? (news.Count == 1 ? news[0].Text : GitHubUpdates.NewsText(news)) : null;
                 }));
             await Task.WhenAll(jobs);
             toasts?.Show(found.Count == 0 ? "Every tab is up to date" : string.Join(" · ", found), ToastKind.Success, durationMs: 4000, title: found.Count == 0 ? null : "Refreshed");

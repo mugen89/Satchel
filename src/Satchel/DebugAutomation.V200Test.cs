@@ -38,7 +38,7 @@ namespace Satchel;
 /// RecentPage, RecentInStep, RecentLook. Tags across tabs (DebugAutomation.V200Tags.cs): TagIndex, TagRename, TagRemove, TagPage,
 /// TagPins, TagSuggest, TagPalette, TagLook. A clean-up pass (DebugAutomation.V200Cleanup.cs): CleanScan, CleanKeep, CleanPutAway,
 /// CleanMonthly, CleanPage, CleanLook. Templates (DebugAutomation.V200Templates.cs): TemplateReady, TemplateUse, TemplateSave,
-/// TemplatePage, TemplateLook.
+/// TemplatePage, TemplateLook. Follow one issue or pull request (DebugAutomation.V200Issues.cs): IssueRead, IssueFollow, IssueNews, IssueLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -163,6 +163,11 @@ internal static partial class DebugAutomation
                          ("TemplateSave", () => TemplateSave200Async(log)),
                          ("TemplatePage", () => TemplatePage200Async(vm, log)),
                          ("TemplateLook", () => TemplateLook200Async(window, vm, dir, log)),
+                         // Follow one issue or pull request
+                         ("IssueRead", () => IssueRead200(log)),
+                         ("IssueFollow", () => IssueFollow200Async(vm, log)),
+                         ("IssueNews", () => IssueNews200Async(vm, log)),
+                         ("IssueLook", () => IssueLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

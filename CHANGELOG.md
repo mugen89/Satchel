@@ -59,6 +59,17 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Rename or delete yours in the picker (Recently deleted keeps them for 30 days, with Undo). A template saved from
     something private is private, and so is what you make from it.
   - Beside another tab, Projects' Active/Ideas/Done/All filter goes under the title, which keeps its room.
+- **GitHub → Following: one issue or pull request** — the bug you're waiting on, or the feature you asked for:
+  - Paste its link (an issue's or a pull request's — one of its comments or its files will do) or type owner/name#123
+    in the box where you follow a project.
+  - You're told when it's **closed** (done, or not planned), **merged** (or closed without merging), **open again** or
+    **ready for review**, and of every **new comment** — a toast, as for a project's new release, and a "new" mark.
+  - It's listed with the projects you follow — in its project's group when you follow the project — with its title, its
+    state, how many comments and when it last changed. The filter finds it by its number (#123), its title, who opened it
+    or GitHub's labels.
+  - Opened, it shows its state, its comments and last change, GitHub's labels, the latest comments (as plain text) and
+    what happened to it, with a link to its project and *Follow the project too*.
+  - One request a check (more only when there are new comments); its project isn't read again when you follow it.
 
 ### Fixed
 

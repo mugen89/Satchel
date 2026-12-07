@@ -13,20 +13,25 @@ namespace Satchel.ViewModels;
 public sealed record FollowLine(GitHubFollow Follow, GitHubUpdate? Latest, int NewCount)
 {
     public string FullName => Follow.FullName;
-    public string Name => Follow.Repo?.Name is { Length: > 0 } n ? n : Follow.Name;
+    /// <summary>"terminal" — "terminal #812" for an issue or a pull request (2.0.0).</summary>
+    public string Name => Follow.ShortName;
     public string Owner => Follow.Owner;
     public byte[]? Avatar => Follow.Avatar;
     public bool IsNew => NewCount > 0;
-    public string NewText => NewCount == 1 ? "new" : $"{NewCount} new";
-    /// <summary>The newest release's tag (a commit's title when every commit counts).</summary>
-    public string LatestText => Latest?.Title ?? (Follow.CheckedAt == null ? "not checked yet" : "nothing yet");
+    public string NewText => Follow.IsIssue ? GitHubUpdates.IssueNewsText(GitHubUpdates.Unseen(Follow)) : NewCount == 1 ? "new" : $"{NewCount} new";
+    /// <summary>The newest release's tag (a commit's title when every commit counts; an issue's state).</summary>
+    public string LatestText => Follow.IsIssue ? GitHubUpdates.StatusText(Follow.Issue) : Latest?.Title ?? (Follow.CheckedAt == null ? "not checked yet" : "nothing yet");
 
-    public string Detail => Latest == null
-        ? Follow.Owner
-        : string.Join(" · ", new[] { GitHubFollowingSection.KindText(Latest.Kind), Latest.At is { } at ? Format.Relative(at) : "" }.Where(s => s.Length > 0));
+    public string Detail => Follow.IsIssue
+        ? Follow.Issue?.Title ?? ""
+        : Latest == null
+            ? Follow.Owner
+            : string.Join(" · ", new[] { GitHubFollowingSection.KindText(Latest.Kind), Latest.At is { } at ? Format.Relative(at) : "" }.Where(s => s.Length > 0));
 
     public string Url => Latest?.Url ?? Follow.HtmlUrl;
-    public string OpenTip => Latest == null ? "Open it on GitHub" : $"Open the {GitHubFollowingSection.KindText(Latest.Kind)} on GitHub";
+    public string OpenTip => Latest == null || Follow.IsIssue ? "Open it on GitHub" : $"Open the {GitHubFollowingSection.KindText(Latest.Kind)} on GitHub";
+    /// <summary>For the order: its newest update — an issue's last change when it has none.</summary>
+    public DateTime SortAt => Latest?.At ?? Follow.Issue?.UpdatedAt ?? DateTime.MinValue;
 }
 
 /// <summary>
@@ -82,13 +87,13 @@ public sealed partial class GitHubFollowingWidget : WidgetViewModel
             return;
         }
         var lines = following.Items.Select(f => new FollowLine(f, GitHubUpdates.Latest(f), GitHubUpdates.Unseen(f).Count))
-            .OrderByDescending(l => l.IsNew).ThenByDescending(l => l.Latest?.At ?? DateTime.MinValue).ThenBy(l => l.FullName, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(l => l.IsNew).ThenByDescending(l => l.SortAt).ThenBy(l => l.Follow.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
         foreach (var line in lines.Take(Capacity)) Items.Add(line);
         int news = lines.Count(l => l.IsNew);
         Caption = string.Join(" · ", new[]
         {
-            lines.Count == 1 ? "1 project" : $"{lines.Count} projects",
+            GitHubUpdates.CountText(following.Items),
             news switch { 0 => "", 1 => "1 with news", _ => $"{news} with news" },
             following.CheckedAt is { } at ? "checked " + Format.Relative(at) : "not checked yet"
         }.Where(s => s.Length > 0));
@@ -116,7 +121,7 @@ public sealed partial class GitHubFollowingWidget : WidgetViewModel
     [RelayCommand]
     private void Open(FollowLine? line)
     {
-        if (line != null) Owner.Navigator.NavigateTo("GitHub", GitHubService.FollowPrefix + line.FullName);
+        if (line != null) Owner.Navigator.NavigateTo("GitHub", GitHubService.FollowPrefix + line.Follow.Key);
     }
 
     /// <summary>The newest release on GitHub (its news counts as seen).</summary>
@@ -141,6 +146,6 @@ public sealed partial class GitHubFollowingWidget : WidgetViewModel
             return;
         }
         var changes = await _github.CheckFollowingAsync(quiet: true, force: true);
-        Owner.Toasts.Info(changes.Count == 0 ? (_github.Following.LastError.Length > 0 ? _github.Following.LastError : "Nothing new") : changes.Count == 1 ? changes[0].Text : $"{changes.Count} projects have news");
+        Owner.Toasts.Info(changes.Count == 0 ? (_github.Following.LastError.Length > 0 ? _github.Following.LastError : "Nothing new") : changes.Count == 1 ? changes[0].Text : GitHubUpdates.NewsText(changes));
     }
 }

@@ -45,6 +45,10 @@ public sealed class GitHubFollow
     public string Group { get; set; } = "";
     /// <summary>Your own tags for it (1.5.19) — "tags" on screen. (<see cref="Tags"/> are the project's git tags.)</summary>
     public List<string> Labels { get; set; } = [];
+    /// <summary>2.0.0: an issue's or a pull request's number — 0 for the project itself.</summary>
+    public int Number { get; set; }
+    /// <summary>2.0.0: the issue or the pull request as last read (null for a project).</summary>
+    public GitHubFollowedIssue? Issue { get; set; }
 
     public GitHubRepo? Repo { get; set; }
     public string AvatarUrl { get; set; } = "";
@@ -72,8 +76,16 @@ public sealed class GitHubFollow
 
     [JsonIgnore] public string Owner => FullName.Split('/')[0];
     [JsonIgnore] public string Name => FullName.Contains('/') ? FullName[(FullName.IndexOf('/') + 1)..] : FullName;
-    [JsonIgnore] public string HtmlUrl => Repo?.HtmlUrl is { Length: > 0 } u ? u : "https://github.com/" + FullName;
-    [JsonIgnore] public bool WatchesCommits => Watch == GitHubWatch.Commits;
+    /// <summary>An issue or a pull request (2.0.0), not a project.</summary>
+    [JsonIgnore] public bool IsIssue => Number > 0;
+    /// <summary>"owner/name" — "owner/name#123" for an issue or a pull request (2.0.0).</summary>
+    [JsonIgnore] public string Key => IsIssue ? $"{FullName}#{Number}" : FullName;
+    /// <summary>The project's name; "name #123" for an issue or a pull request.</summary>
+    [JsonIgnore] public string ShortName => (Repo?.Name is { Length: > 0 } n ? n : Name) + (IsIssue ? $" #{Number}" : "");
+    [JsonIgnore] public string ProjectUrl => Repo?.HtmlUrl is { Length: > 0 } u ? u : "https://github.com/" + FullName;
+    /// <summary>The project's page — the issue's or the pull request's own for one of those.</summary>
+    [JsonIgnore] public string HtmlUrl => !IsIssue ? ProjectUrl : Issue?.HtmlUrl is { Length: > 0 } i ? i : $"https://github.com/{FullName}/issues/{Number}";
+    [JsonIgnore] public bool WatchesCommits => !IsIssue && Watch == GitHubWatch.Commits;
 }
 
 /// <summary>An update of a followed project: a release, a pre-release, a tag or a commit.</summary>
@@ -121,6 +133,7 @@ public static partial class GitHubUpdates
     /// <summary>Its updates, newest first: commits when every commit counts, else releases, else tags.</summary>
     public static List<GitHubUpdate> Of(GitHubFollow f)
     {
+        if (f.IsIssue) return IssueUpdates(f);
         if (f.WatchesCommits)
             return f.Commits.Select(c => new GitHubUpdate(c.Sha, "commit", c.Title, string.Join(" · ", new[] { c.Short, c.Author }.Where(x => x.Length > 0)), c.At,
                 c.HtmlUrl.Length > 0 ? c.HtmlUrl : f.HtmlUrl + "/commit/" + c.Sha)).ToList();
@@ -162,6 +175,7 @@ public static partial class GitHubUpdates
     /// <summary>The toast for updates found by a check: "terminal v1.22.3 is out", "linux: 4 new commits — …".</summary>
     public static string Describe(GitHubFollow f, List<GitHubUpdate> fresh, int listed)
     {
+        if (f.IsIssue) return DescribeIssue(f, fresh);
         var name = f.Repo?.Name is { Length: > 0 } n ? n : f.Name;
         var top = fresh[0];
         return top.Kind switch
@@ -193,12 +207,17 @@ public static partial class GitHubUpdates
 
     /// <summary>
     /// What was typed: ("repo", "owner/name") from "owner/name" or any link inside a project (a release, a file, the clone address);
-    /// ("profile", "owner") from a link to someone's profile or "@owner"; ("search", words) for anything else; ("", "") for nothing.
+    /// ("issue", "owner/name#123") from "owner/name#123" or a link to an issue or a pull request (2.0.0); ("profile", "owner") from a
+    /// link to someone's profile or "@owner"; ("search", words) for anything else; ("", "") for nothing.
     /// </summary>
     public static (string Kind, string Value) ReadInput(string? input)
     {
         var s = (input ?? "").Trim().Trim('<', '>', '"', '\'', '(', ')').Trim();
         if (s.Length == 0) return ("", "");
+        // 2.0.0: "owner/name#123", as GitHub writes it
+        if (IssueShorthand().Match(s) is { Success: true } sh && !NotOwners.Contains(sh.Groups[1].Value) && sh.Groups[2].Value is not ("." or "..")
+            && int.TryParse(sh.Groups[3].Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var shortNumber) && shortNumber > 0)
+            return ("issue", $"{sh.Groups[1].Value}/{sh.Groups[2].Value}#{shortNumber}");
         bool link = false;
         if (s.StartsWith("git@github.com:", StringComparison.OrdinalIgnoreCase)) { s = s["git@github.com:".Length..]; link = true; }
         else if (GitHubUrl().Match(s) is { Success: true } m)
@@ -220,11 +239,20 @@ public static partial class GitHubUpdates
         var name = parts[1];
         if (name.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
         if (!NamePattern().IsMatch(name) || name is "." or "..") return ("", "");
+        // 2.0.0: an issue or a pull request (its comments, files or commits too; api.github.com's "pulls" as well)
+        if (parts.Length >= 4 && parts[2].ToLowerInvariant() is "issues" or "pull" or "pulls"
+            && int.TryParse(parts[3], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0)
+            return ("issue", $"{owner}/{name}#{number}");
         return ("repo", owner + "/" + name);
     }
 
-    /// <summary>"owner/name" when the text is a project, else null.</summary>
-    public static string? ParseRepo(string? input) => ReadInput(input) is ("repo", var v) ? v : null;
+    /// <summary>"owner/name" when the text is a project (or an issue or a pull request in one), else null.</summary>
+    public static string? ParseRepo(string? input) => ReadInput(input) switch
+    {
+        ("repo", var v) => v,
+        ("issue", var key) => ParseIssueKey(key)?.FullName,
+        _ => null
+    };
 
     // ----- groups and tags (1.5.19) -----
 
@@ -301,8 +329,9 @@ public sealed partial class GitHubService
     public event Action? FollowingChanged;
     public bool IsCheckingFollowing => _followBusy;
 
+    /// <summary>A project you follow (2.0.0: not an issue or a pull request of it — <see cref="FindFollowedKey"/>).</summary>
     public GitHubFollow? FindFollowed(string fullName) =>
-        Following.Items.FirstOrDefault(f => string.Equals(f.FullName, fullName, StringComparison.OrdinalIgnoreCase));
+        Following.Items.FirstOrDefault(f => !f.IsIssue && string.Equals(f.FullName, fullName, StringComparison.OrdinalIgnoreCase));
 
     private async Task LoadFollowingAsync()
     {
@@ -319,6 +348,13 @@ public sealed partial class GitHubService
                 f.Tags ??= [];
                 f.Commits ??= [];
                 f.Note ??= "";
+                if (f.Number < 0) f.Number = 0;
+                if (f.Issue != null)
+                {
+                    f.Issue.Comments ??= [];
+                    f.Issue.Events ??= [];
+                    f.Issue.Labels ??= [];
+                }
                 f.Group = GitHubUpdates.CleanGroup(f.Group);
                 f.Labels = (f.Labels ?? []).Select(GitHubUpdates.CleanLabel).Where(t => t.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
             }
@@ -551,7 +587,7 @@ public sealed partial class GitHubService
     /// <summary>Undo: follows it again where it was, with everything read of it.</summary>
     public async Task RestoreFollowAsync(GitHubFollow item, int index)
     {
-        if (FindFollowed(item.FullName) != null) return;
+        if (FindFollowedKey(item.Key) != null) return;
         Following.Items.Insert(Math.Clamp(index, 0, Following.Items.Count), item);
         await SaveFollowingAsync();
         ApplyFollowTimer();
@@ -571,7 +607,8 @@ public sealed partial class GitHubService
     /// <summary>What counts as an update changes: read again by the new rule, and what it has then counts as seen.</summary>
     public async Task SetWatchAsync(GitHubFollow f, string watch)
     {
-        if (f.Watch == watch) return;
+        // an issue or a pull request: closing, merging, reopening and its comments count, always
+        if (f.IsIssue || f.Watch == watch) return;
         f.Watch = watch;
         f.Primed = false;
         f.LastKey = "";
@@ -580,7 +617,7 @@ public sealed partial class GitHubService
         if (watch == GitHubWatch.Commits) f.Etags.Remove("commits");
         await SaveFollowingAsync();
         RaiseFollowing();
-        await CheckFollowingAsync(quiet: true, only: f.FullName);
+        await CheckFollowingAsync(quiet: true, only: f.Key);
     }
 
     // ----- checking -----
@@ -588,7 +625,8 @@ public sealed partial class GitHubService
     /// <summary>
     /// Checks the projects you follow — the ones checked longest ago first. Without a token GitHub allows 60 requests an hour, shared
     /// with your own repositories: a few projects per check, each at most every two hours. With one: all of them, each time. An
-    /// unchanged project answers "not modified". Unless <paramref name="quiet"/>, says what's new. <paramref name="only"/> checks one.
+    /// unchanged project answers "not modified". Unless <paramref name="quiet"/>, says what's new. <paramref name="only"/> checks one
+    /// (its <see cref="GitHubFollow.Key"/>: "owner/name", or "owner/name#123" for an issue or a pull request).
     /// </summary>
     public async Task<List<GitHubChange>> CheckFollowingAsync(bool quiet, bool force = false, string? only = null)
     {
@@ -608,7 +646,7 @@ public sealed partial class GitHubService
             int budget = HasFollowToken ? 400 : force || only != null ? 24 : 10;
             var minAge = HasFollowToken ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(2);
             var due = following.Items
-                .Where(f => only != null ? string.Equals(f.FullName, only, StringComparison.OrdinalIgnoreCase) : force || f.CheckedAt is not { } at || now - at >= minAge)
+                .Where(f => only != null ? string.Equals(f.Key, only, StringComparison.OrdinalIgnoreCase) : force || f.CheckedAt is not { } at || now - at >= minAge)
                 .OrderBy(f => f.CheckedAt ?? DateTime.MinValue).ToList();
             foreach (var f in due)
             {
@@ -648,6 +686,8 @@ public sealed partial class GitHubService
     /// </summary>
     private async Task<FollowCheck> CheckOneAsync(GitHubFollow f, bool force)
     {
+        // 2.0.0: an issue or a pull request
+        if (f.IsIssue) return await CheckIssueAsync(f, force);
         int spent = 0;
         var now = DateTime.Now;
         // 2.0.0: read with the token of the account shown, else of any account that has one
@@ -820,7 +860,7 @@ public sealed partial class GitHubService
             foreach (var c in changes)
                 _notifications.Notify(NotificationSort.News, c.Text, title, page: "GitHub", parameter: FollowPrefix + c.Repo, durationMs: 9000);
         else
-            _notifications.Notify(NotificationSort.News, $"{changes.Count} projects you follow have news: " + string.Join(" · ", changes.Take(3).Select(c => c.Text)) + " …",
+            _notifications.Notify(NotificationSort.News, GitHubUpdates.NewsText(changes) + ": " + string.Join(" · ", changes.Take(3).Select(c => c.Text)) + " …",
                 title, page: "GitHub", parameter: FollowPrefix, durationMs: 12000);
     }
 

@@ -369,10 +369,10 @@ internal static partial class DebugAutomation
         // not GitHub
         fol.Input = "https://gitlab.com/someone/thing";
         await fol.FollowCommand.ExecuteAsync(null);
-        Check(log, fol.InputError == "That isn't a link to a project on GitHub.", $"another site: {fol.InputError}");
+        Check(log, fol.InputError == "That isn't a link to a project, an issue or a pull request on GitHub.", $"another site: {fol.InputError}");
         fol.Input = "";
         await fol.FollowCommand.ExecuteAsync(null);
-        Check(log, fol.InputError.StartsWith("Paste a project's link", StringComparison.Ordinal), "nothing typed: what to type");
+        Check(log, fol.InputError.StartsWith("Paste a link to a project, an issue or a pull request", StringComparison.Ordinal), "nothing typed: what to type");
 
         // search, and following from it
         fol.Input = "aurora";

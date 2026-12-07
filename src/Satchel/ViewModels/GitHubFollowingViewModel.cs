@@ -94,16 +94,37 @@ public sealed class GitHubFollowRow
     public string Owner => Follow.Owner;
     public string Name => Follow.Repo?.Name is { Length: > 0 } n ? n : Follow.Name;
     public byte[]? Avatar => Follow.Avatar;
-    public string Description => Follow.Repo?.Description ?? "";
+    public string Description => Follow.IsIssue ? "" : Follow.Repo?.Description ?? "";
     public bool HasDescription => Description.Length > 0;
+
+    // ----- 2.0.0: an issue or a pull request -----
+    public bool IsIssue => Follow.IsIssue;
+    /// <summary>" #812" after the project's name ("" for a project).</summary>
+    public string NumberText => Follow.IsIssue ? $" #{Follow.Number}" : "";
+    public string IssueTitle => Follow.Issue?.Title is { Length: > 0 } t ? t : "Not read yet";
+    /// <summary>"open", "draft", "merged", "closed" or "declined" (for its colour).</summary>
+    public string Status => Follow.Issue?.Status ?? "open";
+    public string StatusText => GitHubUpdates.StatusText(Follow.Issue);
+    public string StatusTip => GitHubFollowingSection.StatusTip(Follow);
+    /// <summary>"pull request · 12 comments · updated 2 hours ago".</summary>
+    public string IssueMeta => Follow.Issue is not { } i ? "" : string.Join(" · ", new[]
+    {
+        i.KindWord, i.CommentCount == 1 ? "1 comment" : i.CommentCount > 0 ? $"{i.CommentCount:#,0} comments" : "no comments",
+        i.UpdatedAt is { } u ? "updated " + Format.Relative(u) : ""
+    }.Where(s => s.Length > 0));
+    /// <summary>For the order of the list: its newest update — an issue's last change when it has none.</summary>
+    public DateTime SortAt => Latest?.At ?? Follow.Issue?.UpdatedAt ?? DateTime.MinValue;
     public string Language => Follow.Repo?.Language ?? "";
     public bool HasLanguage => Language.Length > 0;
     public string LanguageColor => GitHubViewModel.LanguageColor(Language);
     public bool HasStars => Follow.Repo is { Stars: > 0 };
     public string StarsText => (Follow.Repo?.Stars ?? 0).ToString("#,0", CultureInfo.CurrentCulture);
     public bool IsNew => NewCount > 0;
-    public string NewText => Latest?.Kind == "commit" ? (NewCount == 1 ? "1 new commit" : $"{NewCount} new commits") : NewCount == 1 ? "new" : $"{NewCount} new";
-    public bool HasLatest => Latest != null;
+    public string NewText => Follow.IsIssue ? GitHubUpdates.IssueNewsText(GitHubUpdates.Unseen(Follow))
+        : Latest?.Kind == "commit" ? (NewCount == 1 ? "1 new commit" : $"{NewCount} new commits") : NewCount == 1 ? "new" : $"{NewCount} new";
+    /// <summary>The newest release (or commit, or tag) — an issue shows its state instead.</summary>
+    public bool HasLatest => Latest != null && !Follow.IsIssue;
+    public bool ShowEmptyText => Latest == null && !Follow.IsIssue;
     /// <summary>The newest release's tag (or the newest commit's title).</summary>
     public string LatestText => Latest?.Title ?? "";
     public bool LatestIsCommit => Latest?.Kind == "commit";
@@ -118,10 +139,11 @@ public sealed class GitHubFollowRow
     public string WatchText => GitHubFollowingSection.WatchText(Follow.Watch);
 }
 
-/// <summary>A line of "Lately": an update of a project you follow.</summary>
+/// <summary>A line of "Lately": an update of a project you follow (2.0.0: or of an issue or a pull request).</summary>
 public sealed record GitHubFollowUpdateRow(GitHubFollow Follow, GitHubUpdate Update, bool IsNew)
 {
-    public string Project => Follow.Repo?.Name is { Length: > 0 } n ? n : Follow.Name;
+    /// <summary>"terminal", "terminal #812".</summary>
+    public string Project => Follow.ShortName;
     public string FullName => Follow.FullName;
     public byte[]? Avatar => Follow.Avatar;
     public string Owner => Follow.Owner;
@@ -130,12 +152,16 @@ public sealed record GitHubFollowUpdateRow(GitHubFollow Follow, GitHubUpdate Upd
     public bool HasSubtitle => Update.Subtitle.Length > 0;
     public string KindText => GitHubFollowingSection.KindText(Update.Kind);
     public bool IsPrerelease => Update.Kind == "prerelease";
-    /// <summary>The tag (a commit: "commit"), beside the project's name.</summary>
-    public string Headline => Update.Kind == "commit" ? "commit" : Update.Title;
-    /// <summary>"release · Its name", or a commit's title and who made it.</summary>
-    public string Detail => Update.Kind == "commit"
-        ? Update.Title + (Update.Subtitle.Length > 0 ? " · " + Update.Subtitle : "")
-        : KindText + (Update.Subtitle.Length > 0 ? " · " + Update.Subtitle : "");
+    /// <summary>The tag (a commit: "commit"; an issue's: "comment", "Merged"…), beside the project's name.</summary>
+    public string Headline => Update.Kind switch { "commit" => "commit", "comment" => "comment", _ => Update.Title };
+    /// <summary>"release · Its name", a commit's title and who made it, a comment's author and its start, or the issue's title.</summary>
+    public string Detail => Update.Kind switch
+    {
+        "commit" => Update.Title + (Update.Subtitle.Length > 0 ? " · " + Update.Subtitle : ""),
+        "comment" => Update.Title + ": " + Update.Subtitle,
+        _ when Follow.IsIssue => Update.Subtitle,
+        _ => KindText + (Update.Subtitle.Length > 0 ? " · " + Update.Subtitle : "")
+    };
     public string When => Update.At is { } at ? Format.Relative(at) : "";
     public string Url => Update.Url;
 }
@@ -167,6 +193,12 @@ public sealed record GitHubCommitLine(string Title, string Meta, string When, st
 
 /// <summary>A tag of a project with no releases.</summary>
 public sealed record GitHubTagLine(string Name, string When, string Url, bool IsNew);
+
+/// <summary>2.0.0: a comment on an issue or a pull request you follow — or what happened to it ("Merged", "Reopened").</summary>
+public sealed record GitHubIssueLine(string Title, string Text, string When, string Url, bool IsNew, bool IsEvent)
+{
+    public bool HasText => Text.Length > 0;
+}
 
 /// <summary>A project to pick from: a search result, someone's project or one you starred.</summary>
 public sealed record GitHubPick(GitHubRepo Repo, bool IsFollowed)
@@ -206,8 +238,42 @@ public sealed partial class GitHubFollowDetail : ObservableObject
 
     public GitHubFollow Follow { get; }
     public string FullName => Follow.FullName;
-    public string Description => Follow.Repo?.Description is { Length: > 0 } d ? d : "No description";
+    /// <summary>The project's name — an issue's or a pull request's title (2.0.0).</summary>
+    public string Heading => Follow.IsIssue ? Follow.Issue?.Title is { Length: > 0 } t ? t : $"#{Follow.Number}" : Follow.FullName;
+    /// <summary>The project's description — "microsoft/terminal #812 · pull request by someone · opened 3 Mar 2026" for an issue.</summary>
+    public string Description => Follow.IsIssue ? IssueLine() : Follow.Repo?.Description is { Length: > 0 } d ? d : "No description";
     public string Url => Follow.HtmlUrl;
+
+    // ----- 2.0.0: an issue or a pull request -----
+    public bool IsIssue => Follow.IsIssue;
+    public bool IsProject => !Follow.IsIssue;
+    public string Status => Follow.Issue?.Status ?? "open";
+    public string StatusText => GitHubUpdates.StatusText(Follow.Issue);
+    public string StatusTip => GitHubFollowingSection.StatusTip(Follow);
+    /// <summary>GitHub's labels on it: "bug · help wanted".</summary>
+    public string IssueLabels => Follow.Issue is { Labels.Count: > 0 } i ? string.Join(" · ", i.Labels) : "";
+    public bool HasIssueLabels => IssueLabels.Length > 0;
+    /// <summary>You don't follow its project: "Follow the project too".</summary>
+    public bool CanFollowProject => Follow.IsIssue && !_owner.FollowsProject(Follow.FullName);
+    /// <summary>You follow its project: a link opens it here.</summary>
+    public bool ProjectFollowed => Follow.IsIssue && _owner.FollowsProject(Follow.FullName);
+    public string ProjectName => Follow.FullName;
+    [ObservableProperty] private IReadOnlyList<GitHubIssueLine> _timeline = [];
+    public bool HasTimeline => Timeline.Count > 0;
+    /// <summary>An issue with no comments yet (its timeline shows how it started).</summary>
+    public bool NoTimeline => Follow.IsIssue && (Follow.Issue?.Comments.Count ?? 0) == 0;
+    partial void OnTimelineChanged(IReadOnlyList<GitHubIssueLine> value) { OnPropertyChanged(nameof(HasTimeline)); OnPropertyChanged(nameof(NoTimeline)); }
+
+    private string IssueLine()
+    {
+        var i = Follow.Issue;
+        return string.Join(" · ", new[]
+        {
+            $"{Follow.FullName} #{Follow.Number}",
+            i == null ? "" : i.Author.Length > 0 ? $"{i.KindWord} by {i.Author}" : i.KindWord,
+            i?.CreatedAt is { } c ? "opened " + c.ToString("d MMM yyyy", CultureInfo.CurrentCulture) : ""
+        }.Where(s => s.Length > 0));
+    }
     public byte[]? Avatar => Follow.Avatar;
     public string Owner => Follow.Owner;
     public bool WatchReleases => Follow.Watch == GitHubWatch.Releases;
@@ -240,7 +306,7 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     public bool HasTags => Tags.Count > 0;
     public bool HasLabels => Labels.Count > 0;
     public bool HasError => ErrorText.Length > 0;
-    public bool IsEmpty => Releases.Count == 0 && Commits.Count == 0 && Tags.Count == 0;
+    public bool IsEmpty => !Follow.IsIssue && Releases.Count == 0 && Commits.Count == 0 && Tags.Count == 0;
     partial void OnLabelsChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasLabels));
     partial void OnReleasesChanged(IReadOnlyList<GitHubReleaseCard> value) { OnPropertyChanged(nameof(HasReleases)); OnPropertyChanged(nameof(IsEmpty)); }
     partial void OnCommitsChanged(IReadOnlyList<GitHubCommitLine> value) { OnPropertyChanged(nameof(HasCommits)); OnPropertyChanged(nameof(IsEmpty)); }
@@ -271,12 +337,18 @@ public sealed partial class GitHubFollowDetail : ObservableObject
         GroupOptions = _owner.GroupOptionsFor(f);
         OnPropertyChanged(nameof(Avatar));
         OnPropertyChanged(nameof(FullName));
+        OnPropertyChanged(nameof(Heading));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(WatchReleases));
         OnPropertyChanged(nameof(WatchPrereleases));
         OnPropertyChanged(nameof(WatchCommits));
         CheckedText = f.CheckedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet";
         ErrorText = f.Error;
+        if (f.IsIssue)
+        {
+            RefillIssue();
+            return;
+        }
         WatchNote = f.Watch switch
         {
             GitHubWatch.Prereleases => "Betas, release candidates and nightlies count too.",
@@ -318,8 +390,42 @@ public sealed partial class GitHubFollowDetail : ObservableObject
         MoreText = f.Releases.Count >= 10 ? "Older releases on GitHub" : "";
     }
 
+    /// <summary>2.0.0: an issue or a pull request — its state, comments, what happened to it.</summary>
+    private void RefillIssue()
+    {
+        var f = Follow;
+        var i = f.Issue;
+        foreach (var name in new[] { nameof(Status), nameof(StatusText), nameof(StatusTip), nameof(IssueLabels), nameof(HasIssueLabels), nameof(CanFollowProject), nameof(ProjectFollowed), nameof(ProjectName), nameof(IsEmpty) })
+            OnPropertyChanged(name);
+        WatchNote = i?.IsPull == true
+            ? "Merging or closing it counts, reopening, being marked ready for review — and every new comment."
+            : "Closing it counts, reopening — and every new comment.";
+        LatestText = "";
+        var newest = i?.Comments.FirstOrDefault();
+        var done = i?.MergedAt ?? i?.ClosedAt;
+        Tiles = i == null ? [] :
+        [
+            new("State", GitHubUpdates.StatusText(i), i.IsOpen
+                ? i.CreatedAt is { } c ? "open since " + c.ToString("d MMM yyyy", CultureInfo.CurrentCulture) : ""
+                : done is { } d ? $"{d.ToString("d MMM yyyy", CultureInfo.CurrentCulture)} · {Format.Relative(d)}" : "", i.IsOpen ? 0 : 1),
+            new("Comments", i.CommentCount.ToString("#,0", CultureInfo.CurrentCulture), newest?.At is { } na ? $"the last {Format.Relative(na)}" + (newest.Author.Length > 0 ? " · " + newest.Author : "") : "none yet"),
+            new("Last change", i.UpdatedAt is { } u ? Format.Relative(u) : "—", i.UpdatedAt is { } u2 ? u2.ToString("d MMM yyyy, HH:mm", CultureInfo.CurrentCulture) : "")
+        ];
+        // its comments and what happened to it, newest first ("new" stays on while it's open)
+        Timeline = GitHubUpdates.Of(f).Select(u => new GitHubIssueLine(u.Title, u.Kind == "comment" ? u.Subtitle : "", u.At is { } at ? Format.Relative(at) : "", u.Url,
+            _newKeys.Contains(u.Key), u.Kind != "comment")).ToList();
+        Releases = [];
+        Commits = [];
+        Tags = [];
+        MoreText = "";
+    }
+
     [RelayCommand] private void OpenOnGitHub() => UiCommands.OpenUrl.Execute(Url);
-    [RelayCommand] private void OpenPath(string? path) => UiCommands.OpenUrl.Execute(Url + (path ?? ""));
+    [RelayCommand] private void OpenPath(string? path) => UiCommands.OpenUrl.Execute(Follow.ProjectUrl + (path ?? ""));
+    /// <summary>2.0.0: follow the project of the issue too (it stays open here).</summary>
+    [RelayCommand] private Task FollowProject() => _owner.FollowProjectOfAsync(this);
+    /// <summary>2.0.0: the project of the issue, opened here (you follow it).</summary>
+    [RelayCommand] private Task ShowProject() => _owner.OpenAsync(Follow.FullName);
     [RelayCommand] private void OpenLink(string? url) { if (!string.IsNullOrWhiteSpace(url)) UiCommands.OpenUrl.Execute(url); }
     [RelayCommand] private Task SetWatch(string? watch) => _owner.SetWatchAsync(this, watch ?? GitHubWatch.Releases);
     [RelayCommand] private Task Refresh() => _owner.CheckOneAsync(this);
@@ -469,7 +575,28 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         _ = _github.SaveFollowingAsync();
     }
 
-    public static string KindText(string kind) => kind switch { "prerelease" => "pre-release", "tag" => "tag", "commit" => "commit", _ => "release" };
+    public static string KindText(string kind) => kind switch
+    {
+        "prerelease" => "pre-release", "tag" => "tag", "commit" => "commit",
+        // 2.0.0: an issue's or a pull request's
+        "comment" => "comment", "merged" => "merge", "closed" or "declined" => "closing", "reopened" => "reopening", "ready" => "change",
+        _ => "release"
+    };
+
+    /// <summary>2.0.0: an issue's state with when: "Merged 2 days ago", "Open since 3 Mar 2026".</summary>
+    public static string StatusTip(GitHubFollow f)
+    {
+        if (f.Issue is not { } i) return "Not read yet";
+        var text = GitHubUpdates.StatusText(i);
+        if (i.IsOpen) return i.CreatedAt is { } c ? $"{text} since {c.ToString("d MMM yyyy", CultureInfo.CurrentCulture)}" : text;
+        return (i.MergedAt ?? i.ClosedAt) is { } d ? $"{text} {Format.Relative(d)}" : text;
+    }
+
+    /// <summary>"microsoft/terminal", "microsoft/terminal #812" — in toasts and dialogs.</summary>
+    private static string Shown(GitHubFollow f) => f.IsIssue ? $"{f.FullName} #{f.Number}" : f.FullName;
+
+    /// <summary>You follow the project itself (2.0.0: an issue's panel offers to follow it).</summary>
+    public bool FollowsProject(string fullName) => _github.FindFollowed(fullName) != null;
 
     public static string WatchText(string watch) => watch switch
     {
@@ -491,8 +618,13 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         if (q.Length > 1 && q[0] == '#')
         {
             var tag = q[1..].Trim();
-            return tag.Length == 0 || f.Labels.Any(t => t.Contains(tag, StringComparison.CurrentCultureIgnoreCase));
+            // 2.0.0: "#812" finds the issue or pull request too
+            return tag.Length == 0 || f.Labels.Any(t => t.Contains(tag, StringComparison.CurrentCultureIgnoreCase))
+                   || (f.IsIssue && int.TryParse(tag, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n == f.Number);
         }
+        if (f.Issue is { } i && (i.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase) || i.Author.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                 || i.Labels.Any(l => l.Contains(q, StringComparison.CurrentCultureIgnoreCase))))
+            return true;
         return f.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) || (f.Repo?.Description ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
                || (f.Repo?.Language ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) || f.Note.Contains(q, StringComparison.CurrentCultureIgnoreCase)
                || f.Group.Contains(q, StringComparison.CurrentCultureIgnoreCase) || f.Labels.Any(t => t.Contains(q, StringComparison.CurrentCultureIgnoreCase));
@@ -521,7 +653,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
                 Follow = f, Latest = GitHubUpdates.Latest(f), NewCount = GitHubUpdates.Unseen(f).Count, IsSelected = ReferenceEquals(Selected?.Follow, f),
                 GroupOptions = GroupOptionsFor(f)
             })
-            .OrderByDescending(r => r.IsNew).ThenByDescending(r => r.Latest?.At ?? DateTime.MinValue).ThenBy(r => r.FullName, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(r => r.IsNew).ThenByDescending(r => r.SortAt).ThenBy(r => r.Follow.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
         Rows = rows;
 
@@ -550,12 +682,13 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         Chips = BuildChips(items);
 
         NewCount = items.Count(GitHubUpdates.IsNew);
-        CountText = rows.Count == items.Count ? (items.Count == 1 ? "1 project" : $"{items.Count:#,0} projects") : $"{rows.Count:#,0} of {items.Count:#,0}";
+        CountText = rows.Count == items.Count ? GitHubUpdates.CountText(items) : $"{rows.Count:#,0} of {items.Count:#,0}";
         // what came out lately, across them all (the ones the chips show)
         Updates = chipped.SelectMany(f =>
             {
                 var unseen = GitHubUpdates.Unseen(f).Select(u => u.Key).ToHashSet(StringComparer.Ordinal);
-                return GitHubUpdates.Of(f).Where(u => u.At != null).Take(f.WatchesCommits ? 3 : 4).Select(u => new GitHubFollowUpdateRow(f, u, unseen.Contains(u.Key)));
+                // (an issue's start isn't news)
+                return GitHubUpdates.Of(f).Where(u => u.At != null && u.Kind != "opened").Take(f.WatchesCommits ? 3 : 4).Select(u => new GitHubFollowUpdateRow(f, u, unseen.Contains(u.Key)));
             })
             .OrderByDescending(u => u.Update.At).Take(30).ToList();
         LatelyTitle = string.Join(" · ", new[]
@@ -568,7 +701,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         // 2.0.0: the limit of the token these are read with (each account has its own)
         var r = _github.FollowRate;
         var rate = r.Limit > 0 && r.Remaining >= 0 ? $" · {r.Remaining:#,0} of {r.Limit:#,0} requests left this hour" : "";
-        StatusText = items.Count == 0 ? "" : _github.IsCheckingFollowing ? "Checking the projects you follow…"
+        StatusText = items.Count == 0 ? "" : _github.IsCheckingFollowing ? (items.All(f => !f.IsIssue) ? "Checking the projects you follow…" : "Checking what you follow…")
             : (following.CheckedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet") + rate + (following.LastError.Length > 0 ? " · " + following.LastError : "");
         Notify = following.Notify;
         OnPropertyChanged(nameof(HasRows));
@@ -591,10 +724,15 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         switch (kind)
         {
             case "":
-                InputError = Input.Trim().Length == 0 ? "Paste a project's link, type owner/name — or a few words to search GitHub." : "That isn't a link to a project on GitHub.";
+                InputError = Input.Trim().Length == 0
+                    ? "Paste a link to a project, an issue or a pull request, type owner/name — or a few words to search GitHub."
+                    : "That isn't a link to a project, an issue or a pull request on GitHub.";
                 return;
             case "repo":
                 await FollowNameAsync(value);
+                return;
+            case "issue":
+                await FollowIssueKeyAsync(value);
                 return;
             case "profile":
                 await ShowPicksAsync("profile", value, $"{value}'s projects");
@@ -636,15 +774,21 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         finally { IsWorking = false; }
     }
 
-    private async Task FollowNameAsync(string name)
+    /// <param name="open">Open it once it's followed (else what's open stays: an issue's "Follow the project too").</param>
+    private async Task<bool> FollowNameAsync(string name, bool open = true)
     {
         IsWorking = true;
         try
         {
             var already = _github.FindFollowed(name);
             var (item, problem) = await _github.FollowAsync(name);
-            if (problem != null || item == null) { InputError = problem ?? "Couldn't follow it."; return; }
-            Input = "";
+            if (problem != null || item == null)
+            {
+                if (open) InputError = problem ?? "Couldn't follow it.";
+                else _toasts.Warning(problem ?? "Couldn't follow it.");
+                return false;
+            }
+            if (open) Input = "";
             if (already != null) _toasts.Info($"You follow {already.FullName} already");
             else
             {
@@ -653,9 +797,37 @@ public sealed partial class GitHubFollowingSection : ObservableObject
             }
             if (HasPicks) Picks = Picks.Select(p => p with { IsFollowed = _github.FindFollowed(p.FullName) != null }).ToList();
             Fill();
-            await OpenAsync(item.FullName);
+            if (open) await OpenAsync(item.Key);
+            return true;
         }
         finally { IsWorking = false; }
+    }
+
+    /// <summary>2.0.0: follows an issue or a pull request ("owner/name#123"), and opens it.</summary>
+    private async Task FollowIssueKeyAsync(string key)
+    {
+        if (GitHubUpdates.ParseIssueKey(key) is not { } k) return;
+        IsWorking = true;
+        try
+        {
+            var already = _github.FindFollowedIssue(k.FullName, k.Number);
+            var (item, problem) = await _github.FollowIssueAsync(k.FullName, k.Number);
+            if (problem != null || item == null) { InputError = problem ?? "Couldn't follow it."; return; }
+            Input = "";
+            if (already != null) _toasts.Info($"You follow {Shown(already)} already");
+            else if (item.Issue is { } i)
+                _toasts.Success($"Following {item.ShortName} — {(i.IsPull ? "a pull request" : "an issue")}, {GitHubUpdates.StatusText(i).ToLowerInvariant()}"
+                                + (i.CommentCount == 1 ? ", 1 comment" : i.CommentCount > 0 ? $", {i.CommentCount:#,0} comments" : ""));
+            Fill();
+            await OpenAsync(item.Key);
+        }
+        finally { IsWorking = false; }
+    }
+
+    /// <summary>2.0.0: an issue's project, followed too (the issue stays open).</summary>
+    public async Task FollowProjectOfAsync(GitHubFollowDetail detail)
+    {
+        if (await FollowNameAsync(detail.Follow.FullName, open: false)) detail.Refill();
     }
 
     [RelayCommand]
@@ -667,7 +839,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         if (index < 0) return;
         if (ReferenceEquals(Selected?.Follow, f)) Selected = null;
         Fill();
-        _toasts.Show($"Stopped following {f.FullName}", ToastKind.Info, "Undo", async () =>
+        _toasts.Show($"Stopped following {Shown(f)}", ToastKind.Info, "Undo", async () =>
         {
             try { await _github.RestoreFollowAsync(f, index); }
             catch (Exception ex) { App.Log("GitHub following: undo", ex); }
@@ -679,13 +851,16 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     [RelayCommand]
     private async Task Open(GitHubFollowRow? row)
     {
-        if (row != null) await OpenAsync(row.FullName);
+        if (row != null) await OpenAsync(row.Follow.Key);
     }
 
-    /// <summary>Opens a project you follow; what's new in it counts as seen (it stays marked while it's open).</summary>
-    public async Task OpenAsync(string fullName)
+    /// <summary>
+    /// Opens a project you follow — "owner/name", or "owner/name#123" for an issue or a pull request (2.0.0); what's new in it
+    /// counts as seen (it stays marked while it's open).
+    /// </summary>
+    public async Task OpenAsync(string key)
     {
-        var f = _github.FindFollowed(fullName);
+        var f = _github.FindFollowedKey(key);
         if (f == null) return;
         var unseen = GitHubUpdates.Unseen(f).Select(u => u.Key).ToList();
         Selected = new GitHubFollowDetail(this, f, unseen);
@@ -751,8 +926,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         var name = GitHubUpdates.CleanGroup(group);
         if (Same(before, name)) return;
         await _github.SetGroupAsync([f], name);
-        var project = f.Repo?.Name is { Length: > 0 } n ? n : f.Name;
-        _toasts.Show($"{project} → {GroupText(f.Group)}", ToastKind.Info, "Undo", async () =>
+        _toasts.Show($"{f.ShortName} → {GroupText(f.Group)}", ToastKind.Info, "Undo", async () =>
         {
             try { await _github.SetGroupAsync([f], before); }
             catch (Exception ex) { App.Log("GitHub following: undo the group", ex); }
@@ -761,7 +935,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
 
     private async Task MoveToNewGroupAsync(GitHubFollow f)
     {
-        var name = await _dialogs.PromptAsync("New group", $"A group for {f.FullName} — and for others you'll add to it.", "", "e.g. Tools, Libraries, Games", "Create");
+        var name = await _dialogs.PromptAsync("New group", $"A group for {Shown(f)} — and for others you'll add to it.", "", "e.g. Tools, Libraries, Games", "Create");
         if (string.IsNullOrWhiteSpace(name)) return;
         await MoveToGroupAsync(f, name);
     }
@@ -828,7 +1002,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     /// <summary>A project's tags: tick among every tag you use, or add new ones.</summary>
     public async Task EditTagsAsync(GitHubFollow f)
     {
-        var dialog = new FollowTagsDialogViewModel(f.FullName, f.Labels, _github.AllLabels());
+        var dialog = new FollowTagsDialogViewModel(Shown(f), f.Labels, _github.AllLabels());
         if (await _dialogs.ShowAsync(dialog) is not List<string> labels) return;
         await _github.SetLabelsAsync(f, labels);
     }
@@ -844,7 +1018,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     private async Task EditNote(object? target)
     {
         if (FollowOf(target) is not { } f) return;
-        if (!ReferenceEquals(Selected?.Follow, f)) await OpenAsync(f.FullName);
+        if (!ReferenceEquals(Selected?.Follow, f)) await OpenAsync(f.Key);
         if (Selected != null) Selected.NoteFocusTick++;
     }
 
@@ -903,7 +1077,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         detail.IsLoading = true;
         try
         {
-            var changes = await _github.CheckFollowingAsync(quiet: true, only: detail.Follow.FullName);
+            var changes = await _github.CheckFollowingAsync(quiet: true, only: detail.Follow.Key);
             if (changes.Count > 0) _toasts.Info(changes[0].Text);
             else if (detail.Follow.Error.Length > 0) _toasts.Warning(detail.Follow.Error);
         }
@@ -919,7 +1093,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         if (!_web.IsAvailable) { _toasts.Info(_web.Enabled ? "You're offline" : "Online features are off (Settings → Sidebar & online)"); return; }
         if (_github.Following.Items.Count == 0) { FocusTick++; return; }
         var changes = await _github.CheckFollowingAsync(quiet: true, force: true);
-        _toasts.Info(changes.Count == 0 ? (_github.Following.LastError.Length > 0 ? _github.Following.LastError : "Nothing new") : changes.Count == 1 ? changes[0].Text : $"{changes.Count} projects have news");
+        _toasts.Info(changes.Count == 0 ? (_github.Following.LastError.Length > 0 ? _github.Following.LastError : "Nothing new") : changes.Count == 1 ? changes[0].Text : GitHubUpdates.NewsText(changes));
     }
 
     [RelayCommand] private Task MarkAllSeen() => _github.MarkSeenAsync();

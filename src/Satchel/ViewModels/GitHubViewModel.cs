@@ -415,11 +415,17 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
         Fill();
         Following.Fill();
         // 1.5.3: "following" or "following:owner/name" (a toast's Open), or a project you follow by its name
+        // (2.0.0: "following:owner/name#123" or "owner/name#123" for an issue or a pull request you follow)
         if (parameter is string p && p.StartsWith("following", StringComparison.Ordinal))
         {
             Section = "following";
             if (p.StartsWith(GitHubService.FollowPrefix, StringComparison.Ordinal) && p.Length > GitHubService.FollowPrefix.Length)
                 await Following.OpenAsync(p[GitHubService.FollowPrefix.Length..]);
+        }
+        else if (parameter is string key && GitHubUpdates.ParseIssueKey(key) != null)
+        {
+            Section = "following";
+            await Following.OpenAsync(key);
         }
         else if (parameter is string fullName && fullName.Contains('/'))
         {

@@ -152,6 +152,44 @@
         </Style>
 
         <!-- a project you follow -->
+        <!-- 2.0.0: an issue's or a pull request's state (no purple: merged and done in the accent, declined and drafts grey) -->
+        <DataTemplate x:Key="IssueStatusPill">
+            <Border x:Name="pill" CornerRadius="9" Padding="7,1" Background="{DynamicResource SuccessSubtleBrush}" ToolTip="{Binding StatusTip}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Target}" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="0,0,5,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SuccessBrush}" />
+                    <TextBlock x:Name="text" Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="draft">
+                    <Setter TargetName="pill" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Edit}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="merged">
+                    <Setter TargetName="pill" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.CheckFilled}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="closed">
+                    <Setter TargetName="pill" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Completed}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="declined">
+                    <Setter TargetName="pill" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Close}" />
+                    <Setter TargetName="glyph" Property="FontSize" Value="8.5" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <DataTemplate x:Key="FollowRow" DataType="{x:Type vm:GitHubFollowRow}">
             <Grid x:Name="row" Background="Transparent" Margin="0,0,0,2" b:DnD.DragData="{Binding}" b:DnD.Group="ghfollow"
                   Tag="{Binding DataContext.Following, RelativeSource={RelativeSource AncestorType=UserControl}}">
@@ -182,12 +220,18 @@
                                 <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.BellOff}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextFaintBrush}" ToolTip="No toasts for this one" Visibility="{Binding IsQuiet, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock TextTrimming="CharacterEllipsis">
-                                    <Run Text="{Binding Owner, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="/" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                    <Run Text="{Binding Owner, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="/" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding NumberText, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" />
                                 </TextBlock>
                             </DockPanel>
                             <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="WordEllipsis" Margin="0,2,0,0"
                                        Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                            <!-- 2.0.0: an issue's or a pull request's title -->
+                            <TextBlock Text="{Binding IssueTitle}" TextWrapping="Wrap" MaxHeight="40" TextTrimming="WordEllipsis" Margin="0,2,0,0"
+                                       Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
                             <WrapPanel Margin="0,5,0,0">
+                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource IssueStatusPill}" Margin="0,0,8,2" VerticalAlignment="Center"
+                                                  Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding IssueMeta}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
                                 <Border CornerRadius="9" Padding="7,1" Margin="0,0,8,2" Background="{DynamicResource AccentSubtleBrush}" ToolTip="{Binding LatestTip}"
                                         Visibility="{Binding HasLatest, Converter={StaticResource BoolToVis}}">
                                     <StackPanel Orientation="Horizontal">
@@ -198,7 +242,7 @@
                                 </Border>
                                 <TextBlock Text="{Binding LatestWhen}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding HasLatest, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center"
-                                           Visibility="{Binding HasLatest, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                           Visibility="{Binding ShowEmptyText, Converter={StaticResource BoolToVis}}" />
                                 <StackPanel Orientation="Horizontal" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding HasLanguage, Converter={StaticResource BoolToVis}}">
                                     <Ellipse Width="8" Height="8" Margin="0,0,5,0" VerticalAlignment="Center" Fill="{Binding LanguageColor, Converter={StaticResource PaletteBrush}}" />
                                     <TextBlock Text="{Binding Language}" Style="{StaticResource Caption}" />
@@ -654,7 +698,7 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Following" Style="{StaticResource Title}" FontSize="22" />
                                 <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" MaxWidth="660" HorizontalAlignment="Left"
-                                           Text="Other people's projects: Satchel checks them and says when a new release comes out — with its notes and its downloads." />
+                                           Text="Other people's projects: Satchel checks them and says when a new release comes out — with its notes and its downloads. An issue or a pull request you're waiting on, too: when it's closed or merged, or gets a new comment." />
                             </StackPanel>
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -681,13 +725,13 @@
                     <!-- follow one -->
                     <Border Style="{StaticResource Card}" Padding="18,14" Margin="0,0,0,18">
                         <StackPanel>
-                            <TextBlock Text="Follow a project" Style="{StaticResource Subtitle}" FontSize="15" Margin="0,0,0,8" />
+                            <TextBlock Text="Follow a project — or an issue or a pull request" Style="{StaticResource Subtitle}" FontSize="15" Margin="0,0,0,8" />
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Follow" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding FollowCommand}" MinWidth="104"
-                                        Margin="10,0,0,0" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" ToolTip="Follow the project — or search, or list someone's projects" />
+                                        Margin="10,0,0,0" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" ToolTip="Follow the project, the issue or the pull request — or search, or list someone's projects" />
                                 <c:Spinner DockPanel.Dock="Right" Width="18" Height="18" Margin="10,0,0,0" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}" />
                                 <TextBox x:Name="FollowBox" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" MinHeight="36"
-                                         b:Ui.Placeholder="Paste a project's link, type owner/name (like microsoft/terminal) — or a few words to search GitHub"
+                                         b:Ui.Placeholder="Paste a link to a project, an issue or a pull request, type owner/name (like microsoft/terminal) or owner/name#123 — or a few words to search GitHub"
                                          b:Ui.EnterCommand="{Binding FollowCommand}" b:Ui.EscapeCommand="{Binding ClosePicksCommand}" b:Ui.FocusOnChange="{Binding FocusTick}" />
                             </DockPanel>
                             <TextBlock Text="{Binding InputError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding InputError, Converter={StaticResource HasValueToVis}}" />
@@ -874,15 +918,31 @@
                                         </StackPanel>
                                         <c:Avatar DockPanel.Dock="Left" Image="{Binding Avatar}" Text="{Binding Owner}" ColorKey="slate" Size="44" Roundness="-1" Margin="0,0,12,0" VerticalAlignment="Top" />
                                         <StackPanel>
-                                            <TextBlock Text="{Binding FullName}" Style="{StaticResource Title}" FontSize="19" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DockPanel>
+                                    <!-- 2.0.0: an issue's state and GitHub's labels on it -->
+                                    <WrapPanel Margin="0,10,0,0" Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}">
+                                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource IssueStatusPill}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding IssueLabels}" Style="{StaticResource Caption}" VerticalAlignment="Center" ToolTip="Its labels on GitHub"
+                                                   Visibility="{Binding HasIssueLabels, Converter={StaticResource BoolToVis}}" />
+                                    </WrapPanel>
                                     <WrapPanel Margin="0,8,0,0">
-                                        <Button Style="{StaticResource LinkButton}" Content="Releases" Command="{Binding OpenPathCommand}" CommandParameter="/releases" FontSize="12" Margin="0,0,14,0" />
-                                        <Button Style="{StaticResource LinkButton}" Content="Issues" Command="{Binding OpenPathCommand}" CommandParameter="/issues" FontSize="12" Margin="0,0,14,0" />
-                                        <Button Style="{StaticResource LinkButton}" Content="Pull requests" Command="{Binding OpenPathCommand}" CommandParameter="/pulls" FontSize="12" Margin="0,0,14,0" />
-                                        <Button Style="{StaticResource LinkButton}" Content="Commits" Command="{Binding OpenPathCommand}" CommandParameter="/commits" FontSize="12" Margin="0,0,14,0" />
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}">
+                                            <Button Style="{StaticResource LinkButton}" Content="Releases" Command="{Binding OpenPathCommand}" CommandParameter="/releases" FontSize="12" Margin="0,0,14,0" />
+                                            <Button Style="{StaticResource LinkButton}" Content="Issues" Command="{Binding OpenPathCommand}" CommandParameter="/issues" FontSize="12" Margin="0,0,14,0" />
+                                            <Button Style="{StaticResource LinkButton}" Content="Pull requests" Command="{Binding OpenPathCommand}" CommandParameter="/pulls" FontSize="12" Margin="0,0,14,0" />
+                                            <Button Style="{StaticResource LinkButton}" Content="Commits" Command="{Binding OpenPathCommand}" CommandParameter="/commits" FontSize="12" Margin="0,0,14,0" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}">
+                                            <Button Style="{StaticResource LinkButton}" Content="The project on GitHub" Command="{Binding OpenPathCommand}" CommandParameter="" FontSize="12" Margin="0,0,14,0"
+                                                    ToolTip="{Binding ProjectName}" />
+                                            <Button Style="{StaticResource LinkButton}" Content="Follow the project too" Command="{Binding FollowProjectCommand}" FontSize="12" Margin="0,0,14,0"
+                                                    ToolTip="Its new releases, with the projects you follow" Visibility="{Binding CanFollowProject, Converter={StaticResource BoolToVis}}" />
+                                            <Button Style="{StaticResource LinkButton}" Content="The project here" Command="{Binding ShowProjectCommand}" FontSize="12" Margin="0,0,14,0"
+                                                    ToolTip="You follow it: its releases, their notes and downloads" Visibility="{Binding ProjectFollowed, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
                                         <TextBlock Text="{Binding CheckedText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
                                     </WrapPanel>
                                     <Border Background="{DynamicResource WarningSubtleBrush}" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,6" Margin="0,10,0,0"
@@ -894,7 +954,9 @@
                                     <TextBlock Text="What counts as news" Style="{StaticResource FieldLabel}" />
                                     <DockPanel>
                                         <CheckBox DockPanel.Dock="Right" Content="Tell me" IsChecked="{Binding Notify}" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="A toast when it has news" />
-                                        <Border Style="{StaticResource SegmentHost}">
+                                        <TextBlock Text="{Binding WatchNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                   Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
+                                        <Border Style="{StaticResource SegmentHost}" Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}">
                                             <StackPanel Orientation="Horizontal">
                                                 <RadioButton Style="{StaticResource Segment}" Content="Releases" Padding="10,0" IsChecked="{Binding WatchReleases, Mode=OneWay}"
                                                              Command="{Binding SetWatchCommand}" CommandParameter="releases" ToolTip="New releases (and its tags, when it has no releases)" />
@@ -905,7 +967,7 @@
                                             </StackPanel>
                                         </Border>
                                     </DockPanel>
-                                    <TextBlock Text="{Binding WatchNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                    <TextBlock Text="{Binding WatchNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}" />
 
                                     <!-- 1.5.19: its group and your tags -->
                                     <TextBlock Text="Group" Style="{StaticResource FieldLabel}" />
@@ -990,6 +1052,42 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
+
+                                    <!-- 2.0.0: an issue's comments and what happened to it -->
+                                    <StackPanel Margin="0,16,0,0" Visibility="{Binding HasTimeline, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Latest" Style="{StaticResource Subtitle}" FontSize="15" Margin="0,0,0,6" />
+                                        <ItemsControl ItemsSource="{Binding Timeline}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:GitHubIssueLine}">
+                                                    <Button Style="{StaticResource RowButton}" Padding="8,5" Margin="-8,0" HorizontalContentAlignment="Stretch" ToolTip="Open it on GitHub"
+                                                            Command="{Binding DataContext.Following.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Url}">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Top" />
+                                                            <Border DockPanel.Dock="Right" Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Top"
+                                                                    Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="New" FontSize="10.5" FontWeight="SemiBold" Foreground="White" />
+                                                            </Border>
+                                                            <TextBlock x:Name="glyph" DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Chat}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,3,10,0"
+                                                                       VerticalAlignment="Top" Foreground="{DynamicResource TextFaintBrush}" />
+                                                            <StackPanel>
+                                                                <TextBlock x:Name="title" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding Text}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="52" TextTrimming="WordEllipsis"
+                                                                           Visibility="{Binding HasText, Converter={StaticResource BoolToVis}}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Button>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEvent}" Value="True">
+                                                            <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Flag}" />
+                                                            <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                            <Setter TargetName="title" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <TextBlock Text="No comments yet — the first one is news." Style="{StaticResource Muted}" Margin="0,16,0,0" Visibility="{Binding NoTimeline, Converter={StaticResource BoolToVis}}" />
 
                                     <!-- releases -->
                                     <StackPanel Margin="0,16,0,0" Visibility="{Binding HasReleases, Converter={StaticResource BoolToVis}}">
