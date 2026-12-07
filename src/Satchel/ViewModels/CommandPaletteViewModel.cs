@@ -309,6 +309,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Go("Insights", Glyphs.Pulse, "charts stats statistics activity"),
             Go("Recent", Glyphs.History, "recently changed edited modified recent history latest last edits what changed", "Recently changed"),
             Go("Bin", Glyphs.Delete, "recently deleted trash bin recycle restore undelete put back", "Recently deleted"),
+            Go("Cleanup", Glyphs.Broom, "clean up cleanup stale tidy declutter overdue unread feeds unwatched channels never opened bookmarks old notes archive unfollow", "Clean-up"),
             Go("Settings", Glyphs.Settings, "preferences options"),
             new() { Title = "Lock now", Glyph = Glyphs.Lock, Kind = "Security", Keywords = "lock sign out", Run = () => _session.LockAsync() },
             // 2.0.0: quick capture (its keys work in any app), and quitting even with Satchel kept in the tray

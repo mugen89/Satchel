@@ -640,6 +640,11 @@ together), take it off everything (Recently deleted keeps it for 30 days), or pi
 snippets, songs, contacts, accounts and files open their page, every tag box suggests the tags you use as you type, and
 `#car` in `Ctrl+K` goes to that tag.
 
+**Clean-up** (2.0.0, under Tools) — what went stale: tasks overdue for weeks, feeds you don't read, channels you stopped
+watching, bookmarks never opened and notes untouched for a year. Keep each (not asked about again for half a year) or put
+it away in one click — a task's date comes off, a feed or a channel is unfollowed, a bookmark or a note is archived —
+each with Undo. Once a month a note in the bell says how many there are (Settings → General).
+
 ## Customization
 
 Settings → Appearance: 9 themes (none purple), 14 accent colours or any hex, font, interface size,
@@ -925,9 +930,10 @@ and notes, with screenshots (`--debug-v1519-only <part,part>` runs some); `--deb
 `--debug-v200-test <dir>` checks the 2.0.0 work so far (items 1–11 are in 1.6.0) on made-up data, a part per feature:
 several GitHub accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN checks, numbering, sums, the page), tabs in
 their own windows, the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey),
-side by side, pins, Recently deleted, Recently changed and tags across tabs (one tag however it's written, rename and
-merge, taking one off, a tag's page, pins, suggestions, Ctrl+K), with screenshots in light and dark
-(`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent` or `Tag`).
+side by side, pins, Recently deleted, Recently changed, tags across tabs (one tag however it's written, rename and
+merge, taking one off, a tag's page, pins, suggestions, Ctrl+K) and the clean-up pass (what's stale and what isn't,
+keep, put away and delete each kind with Undo, the monthly note, the page), with screenshots in light and dark
+(`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag` or `Clean`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

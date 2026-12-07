@@ -182,6 +182,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _mail.Start();
         _stocks.Start();
         _links.Start();
+        // 2.0.0: once a month, what went stale (a note in the bell)
+        _services.GetRequiredService<CleanupService>().Start();
         BadgeGitHub();
         _ = _backups.AutoBackupIfDueAsync();
         _ = AfterUnlockUpdatesAsync();
@@ -261,6 +263,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _mail.Stop();
         _stocks.Stop();
         _links.Stop();
+        _services.GetRequiredService<CleanupService>().Stop();
         Palette = null;
         // Cancel every open dialog (removal is animated/async, so iterate over a snapshot).
         foreach (var dialog in _dialogs.Dialogs.ToList()) dialog.Cancel();

@@ -222,6 +222,8 @@ public static class Glyphs
     public const string Terminal = "";
     /// <summary>A chat bubble with sparkles: an AI prompt.</summary>
     public const string Sparkle = "";
+    /// <summary>2.0.0: the clean-up pass.</summary>
+    public const string Broom = "";
     /// <summary>A slice of pizza: the Recipe book.</summary>
     public const string Food = "";
     /// <summary>A clipboard with a list: Cheat sheets.</summary>

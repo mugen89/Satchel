@@ -154,6 +154,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<RecentChange> RecentChanges => Set<RecentChange>();
     // 2.0.0: Tags across tabs — a tag pinned to the sidebar, or taken off everything (the tags stay in each thing's own Tags)
     public DbSet<TagInfo> TagInfos => Set<TagInfo>();
+    // 2.0.0: A clean-up pass — what you kept when it asked (a kind and an id)
+    public DbSet<CleanupMark> CleanupMarks => Set<CleanupMark>();
 
     /// <summary>2.0.0: a delete into Recently deleted is running on this context: what it changes on the way isn't anybody's edit.</summary>
     internal bool Binning { get; set; }
@@ -258,6 +260,7 @@ public sealed class AppDbContext : DbContext
 
         b.Entity<RecentChange>().HasIndex(r => r.ChangedAt);
         b.Entity<RecentChange>().HasIndex(r => new { r.ItemType, r.ItemId });
+        b.Entity<CleanupMark>().HasIndex(m => new { m.Kind, m.ItemId });
 
         b.Entity<Note>().HasOne<Notebook>().WithMany().HasForeignKey(n => n.NotebookId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Note>().HasIndex(n => n.NotebookId);

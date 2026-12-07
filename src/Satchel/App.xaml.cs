@@ -74,6 +74,8 @@ public partial class App : Application
         services.AddSingleton<SearchService>();
         services.AddSingleton<PinService>();
         services.AddSingleton<TagService>();
+        // 2.0.0: what went stale, once a month
+        services.AddSingleton<CleanupService>();
         services.AddSingleton<WebService>();
         services.AddSingleton<VideoFeedService>();
         services.AddSingleton<PrivacyService>();

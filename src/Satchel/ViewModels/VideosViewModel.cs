@@ -389,6 +389,8 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
             case "add": await SaveVideo(); break;
             case "Downloads": Section = "Downloads"; break;
             case "follow": await FollowChannel(); break;
+            // 2.0.0: a channel (the clean-up pass opens one)
+            case ItemRef { Id: 0 } channelRef when Channels.FirstOrDefault(c => c.Id == channelRef.ParentId) is { } channel: SelectChannel(channel); break;
         }
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(IsMiniOpen));

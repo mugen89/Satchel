@@ -113,6 +113,10 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _trayNoticeShown;
     /// <summary>2.0.0: what the quick-capture keys open: "note" or "task" (the kind used last).</summary>
     [ObservableProperty] private string _captureKind = "note";
+    /// <summary>2.0.0: once a month, a note in the bell when things went stale (the clean-up pass).</summary>
+    [ObservableProperty] private bool _cleanupMonthly = true;
+    /// <summary>2.0.0: the last clean-up pass (the page opened, or the monthly note); null = not yet (the first note a month on).</summary>
+    [ObservableProperty] private DateTime? _cleanupLastAt;
 
     // Security
     [ObservableProperty] private int _autoLockMinutes = 10;

@@ -445,6 +445,14 @@
                                 <TextBlock Text="Files in the File vault, cards or tokens in the Vault, and warranties in Home &amp; car: a reminder before, a week before and on the day." Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
+                        <!-- 2.0.0: the clean-up pass, once a month -->
+                        <DockPanel Style="{StaticResource Row}">
+                            <CheckBox x:Name="CleanupSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.CleanupMonthly}" />
+                            <StackPanel>
+                                <TextBlock Text="A clean-up pass once a month" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="A note in the bell when things went stale: tasks overdue for weeks, feeds you don't read, channels you stopped watching, bookmarks never opened, notes untouched for a year. Tools → Clean-up shows them whenever you look." Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
                         <DockPanel Style="{StaticResource Row}">
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding S.EpisodeAlerts}" />
                             <StackPanel>

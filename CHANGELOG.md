@@ -31,6 +31,21 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Renaming a tag or taking it off everything doesn't put each thing in Recently changed; taking it off one thing
     does.
 
+- **A clean-up pass** — the new **Clean-up** page, under Tools, lists what went stale, the longest stale first:
+  - **Tasks overdue for weeks** (three weeks or more, not done), **feeds you don't read** (followed two months, five
+    posts or more and none read, or nothing new for half a year), **channels you stopped watching** (followed three
+    months, three videos or more and none watched), **bookmarks never opened** (saved half a year ago; favourites
+    aren't asked about) and **notes untouched for a year** (pinned notes, journal pages and the archive aren't).
+  - **Keep** it, and it isn't asked about again for half a year. Or put it away in one click: a task's date comes off
+    (a task that repeats **catches up** to its next date from today), a feed or a channel is unfollowed (Recently
+    deleted keeps it for 30 days; a channel's saved, downloaded and playlist videos stay), a bookmark moves into an
+    "Archive" group, a note into the Notes archive. Tasks, bookmarks and notes can be deleted from here too.
+  - Every one has **Undo**. **Keep all** and **Unfollow all** or **Archive all** do a whole section (asked first).
+  - A click on a row opens the thing where it is. A chip per kind shows only that kind.
+  - **Once a month** a note in the bell says how many things went stale; looking at the page starts the month again.
+    Settings → General → *A clean-up pass once a month* turns the note off.
+  - A tab taken off the sidebar isn't asked about, and private things stay hidden while private items are hidden.
+
 ### Fixed
 
 - Notes: a tag typed with its # ("#car") showed as "##car", and "#car" and "car" were listed as two tags.

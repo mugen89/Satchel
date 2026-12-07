@@ -112,6 +112,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             // 2.0.0: what was deleted in any tab, for 30 days
             new NavItem("Recent", "Recently changed", Glyphs.History, typeof(RecentViewModel), "Tools"),
             new NavItem("Bin", "Recently deleted", Glyphs.Delete, typeof(BinViewModel), "Tools"),
+            // 2.0.0: what went stale (overdue tasks, unread feeds, unwatched channels, unopened bookmarks, old notes)
+            new NavItem("Cleanup", "Clean-up", Glyphs.Broom, typeof(CleanupViewModel), "Tools"),
         ];
         SettingsItem = new NavItem("Settings", "Settings", Glyphs.Settings, typeof(SettingsViewModel), shortcut: "Ctrl+,");
         // 2.0.0: the bell at the top — the tabs' icons, and which tab a toast came from
