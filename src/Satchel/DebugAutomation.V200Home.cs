@@ -39,17 +39,21 @@ internal static partial class DebugAutomation
         await Task.Delay(200);
     }
 
-    /// <summary>A small picture of a made-up receipt, as a PNG file.</summary>
+    /// <summary>
+    /// A small picture of a made-up receipt, as a PNG file — as wide as its text, so two receipts are never the same file (while
+    /// Windows is locked, pictures drawn in code come out blank: the size still tells them apart).
+    /// </summary>
     private static string ReceiptPng200(string dir, string name, string text)
     {
+        int width = Math.Max(260, 24 + text.Length * 8);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            dc.DrawRectangle(System.Windows.Media.Brushes.White, null, new Rect(0, 0, 260, 120));
+            dc.DrawRectangle(System.Windows.Media.Brushes.White, null, new Rect(0, 0, width, 120));
             dc.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight, new Typeface("Segoe UI"), 13,
                 System.Windows.Media.Brushes.Black, 1.0), new System.Windows.Point(12, 12));
         }
-        var bitmap = new RenderTargetBitmap(260, 120, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(width, 120, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));

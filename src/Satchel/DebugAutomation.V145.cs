@@ -392,7 +392,8 @@ internal static partial class DebugAutomation
         Check(log, Has("Harbour Lights", "S01E02") && Has("Harbour Lights", "out today"), "a new episode of a show you're watching, out today");
         Check(log, Has("Vitamin D", "1 tablet"), "the medicine at its time");
         Check(log, Has("Vitamin D", "left — time to get more"), "and that it's running low (5 left, refill at 7)");
-        Check(log, Has("Yearly check-up", "Check-up today at") && Has("Yearly check-up", "Dr. Smith"), "a visit, the chosen time before");
+        // the visit is two hours away: after 10 pm, that's tomorrow
+        Check(log, (Has("Yearly check-up", "Check-up today at") || Has("Yearly check-up", "Check-up tomorrow at")) && Has("Yearly check-up", "Dr. Smith"), "a visit, the chosen time before");
         var med = seen.FirstOrDefault(t => t.Title?.Contains("Vitamin D") == true && t.ActionText == "Taken");
         Check(log, med != null, "the medicine reminder has “Taken” on it");
         int before = seen.Count;
