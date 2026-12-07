@@ -84,16 +84,46 @@ public sealed partial class GitHubRepoDetail : ObservableObject
     [ObservableProperty] private StatTable _issues = new();
     [ObservableProperty] private StatTable _runs = new();
     [ObservableProperty] private string _releaseText = "";
-    [ObservableProperty] private string _trafficText = "";
+
+    // ----- 2.0.0: who visits it — kept day by day past GitHub's 14 days -----
+    [ObservableProperty] private bool _hasVisitors;
+    /// <summary>"Kept since 3 Oct 2026 — 65 days (GitHub keeps 14)."</summary>
+    [ObservableProperty] private string _visitorsKept = "";
+    [ObservableProperty] private string _visitorsProblem = "";
+    [ObservableProperty] private IReadOnlyList<MoneyStat> _visitorTiles = [];
+    /// <summary>Views (or clones) a day — a week, when more than 13 weeks are kept.</summary>
+    [ObservableProperty] private IReadOnlyList<ChartPoint> _visitorPoints = [];
+    [ObservableProperty] private string _visitorChartText = "";
+    /// <summary>The chart shows clones (else views).</summary>
+    [ObservableProperty] private bool _showClones;
+    [ObservableProperty] private StatTable _referrers = new();
+    [ObservableProperty] private StatTable _pages = new();
+    public bool ShowViews => !ShowClones;
+    public bool HasVisitorDays => VisitorPoints.Count > 0;
+    public bool HasReferrers => Referrers.Rows.Count > 0;
+    public bool HasPages => Pages.Rows.Count > 0;
+    public bool HasVisitorsProblem => VisitorsProblem.Length > 0;
+    private GitHubTrafficHistory? _visits;
+    partial void OnShowClonesChanged(bool value) => OnPropertyChanged(nameof(ShowViews));
+    partial void OnVisitorPointsChanged(IReadOnlyList<ChartPoint> value) => OnPropertyChanged(nameof(HasVisitorDays));
+    partial void OnReferrersChanged(StatTable value) => OnPropertyChanged(nameof(HasReferrers));
+    partial void OnPagesChanged(StatTable value) => OnPropertyChanged(nameof(HasPages));
+    partial void OnVisitorsProblemChanged(string value) => OnPropertyChanged(nameof(HasVisitorsProblem));
+
+    /// <summary>The chart: "views" or "clones".</summary>
+    [RelayCommand]
+    private void ShowTraffic(string? kind)
+    {
+        ShowClones = kind == "clones";
+        FillVisitorChart();
+    }
 
     public bool HasLanguages => Languages.Count > 0;
     public bool HasRuns => Runs.Rows.Count > 0;
     public bool HasReleases => Releases.Rows.Count > 0;
-    public bool HasTraffic => TrafficText.Length > 0;
     partial void OnLanguagesChanged(IReadOnlyList<GitHubLanguageShare> value) => OnPropertyChanged(nameof(HasLanguages));
     partial void OnRunsChanged(StatTable value) => OnPropertyChanged(nameof(HasRuns));
     partial void OnReleasesChanged(StatTable value) => OnPropertyChanged(nameof(HasReleases));
-    partial void OnTrafficTextChanged(string value) => OnPropertyChanged(nameof(HasTraffic));
 
     partial void OnNoteChanged(string value)
     {
@@ -126,7 +156,6 @@ public sealed partial class GitHubRepoDetail : ObservableObject
             if (d.Traffic is { } t)
                 tiles.Add(new MoneyStat("Visitors (14 days)", t.Visitors.ToString("#,0", CultureInfo.CurrentCulture), $"{t.Views:#,0} views · {t.Clones:#,0} clones by {t.Cloners:#,0}"));
             ReleaseText = latest != null ? $"Latest: {latest.Tag}{(latest.Name.Length > 0 && latest.Name != latest.Tag ? " — " + latest.Name : "")} · {(latest.PublishedAt is { } pa ? Day(pa) : "")}" : "";
-            TrafficText = d.Traffic is { } tr ? $"{tr.Views:#,0} views by {tr.Visitors:#,0} people and {tr.Clones:#,0} clones in the last 14 days" : "";
             long total = d.Languages.Values.Sum();
             Languages = total <= 0 ? [] : d.Languages.OrderByDescending(kv => kv.Value).Take(8)
                 .Select(kv => new GitHubLanguageShare(kv.Key, (double)kv.Value / total, GitHubViewModel.LanguageColor(kv.Key), $"{kv.Key} {(double)kv.Value / total:P0}")).ToList();
@@ -183,7 +212,6 @@ public sealed partial class GitHubRepoDetail : ObservableObject
         else
         {
             ReleaseText = "";
-            TrafficText = "";
             Languages = [];
             Releases = new StatTable();
             Commits = new StatTable();
@@ -192,6 +220,116 @@ public sealed partial class GitHubRepoDetail : ObservableObject
         }
         Tiles = tiles;
         OnPropertyChanged(nameof(IsPinned));
+        FillVisitors();
+    }
+
+    /// <summary>2.0.0: who visits it — what's kept of its traffic (read with its details and once a day by the checks).</summary>
+    private void FillVisitors()
+    {
+        var h = _visits = _owner.TrafficOf(Repo.FullName);
+        var now = DateTime.Now;
+        HasVisitors = h != null && (h.Days.Count > 0 || h.Referrers.Count > 0 || h.Problem.Length > 0);
+        if (h == null || !HasVisitors)
+        {
+            VisitorsKept = VisitorsProblem = VisitorChartText = "";
+            VisitorTiles = [];
+            VisitorPoints = [];
+            Referrers = new StatTable();
+            Pages = new StatTable();
+            return;
+        }
+        VisitorsKept = GitHubTrafficKeeping.KeptText(h, now) + (h.ReadAt is { } at ? " Read " + Format.Relative(at) + "." : "");
+        VisitorsProblem = h.Problem;
+        var tiles = new List<MoneyStat>();
+        if (h.Last14 is { } t)
+        {
+            tiles.Add(new MoneyStat("Views, 14 days", t.Views.ToString("#,0", CultureInfo.CurrentCulture), t.Visitors == 1 ? "by 1 person" : $"by {t.Visitors:#,0} people"));
+            tiles.Add(new MoneyStat("Clones, 14 days", t.Clones.ToString("#,0", CultureInfo.CurrentCulture), t.Cloners == 1 ? "by 1 person" : $"by {t.Cloners:#,0} people"));
+        }
+        if (h.Days.Count > 0)
+        {
+            tiles.Add(new MoneyStat("Views kept", h.Days.Sum(x => x.Views).ToString("#,0", CultureInfo.CurrentCulture),
+                $"{h.Days.Sum(x => x.Clones):#,0} clones · since {Day(h.Days[0].Date)}"));
+            if (GitHubTrafficKeeping.Busiest(h) is { } b)
+                tiles.Add(new MoneyStat("Busiest day", b.Views.ToString("#,0", CultureInfo.CurrentCulture), $"{Day(b.Date)} · {(b.Visitors == 1 ? "1 person" : $"{b.Visitors:#,0} people")}"));
+        }
+        VisitorTiles = tiles;
+        FillVisitorChart();
+        // where they came from, and what they looked at: the last 14 days — and, faint, the ones from before
+        string Seen(GitHubTrafficSource s) => s.IsNow ? "now" : Day(s.LastSeen);
+        string Tip(GitHubTrafficSource s, string what) => s.IsNow
+            ? $"{s.Count:#,0} {what} by {s.Uniques:#,0} {(s.Uniques == 1 ? "person" : "people")} in the last 14 days · first seen {Day(s.FirstSeen)}"
+            : $"Up to {s.Best:#,0} {what} in two weeks · last seen {Day(s.LastSeen)}";
+        IEnumerable<GitHubTrafficSource> Order(List<GitHubTrafficSource> list) =>
+            list.OrderByDescending(s => s.IsNow).ThenByDescending(s => s.IsNow ? s.Count : s.Best).ThenByDescending(s => s.LastSeen);
+        int topSite = h.Referrers.Where(s => s.IsNow).Select(s => s.Count).DefaultIfEmpty(0).Max();
+        Referrers = new StatTable
+        {
+            Title = "Where they came from",
+            Note = "Sites that sent visitors over the last 14 days, as GitHub counts them — the faint ones came before (their best two weeks).",
+            Limit = 10,
+            Empty = "No sites yet",
+            Columns = [new StatColumn("Site", Left: true), new StatColumn("Views"), new StatColumn("People"), new StatColumn("Seen")],
+            Rows = Order(h.Referrers).Select(s => new StatRow(
+            [
+                new StatCell(s.Name),
+                new StatCell(s.IsNow ? s.Count.ToString("#,0", CultureInfo.CurrentCulture) : "—", Bar: s.IsNow && topSite > 0 ? (double)s.Count / topSite : null, Sort: s.IsNow ? s.Count : -1),
+                new StatCell(s.IsNow ? s.Uniques.ToString("#,0", CultureInfo.CurrentCulture) : "—", 2, Sort: s.Uniques),
+                new StatCell(Seen(s), 2, Sort: s.LastSeen.Ticks)
+            ], GitHubTrafficKeeping.SiteUrl(s.Name) is { Length: > 0 } url ? url : null, Tip(s, "views"), Faint: !s.IsNow)).ToList()
+        };
+        int topPage = h.Paths.Where(s => s.IsNow).Select(s => s.Count).DefaultIfEmpty(0).Max();
+        Pages = new StatTable
+        {
+            Title = "What they looked at",
+            Note = "Its most visited pages over the last 14 days. Click one to open it.",
+            Limit = 10,
+            Empty = "No pages yet",
+            Columns = [new StatColumn("Page", Left: true), new StatColumn("Views"), new StatColumn("People"), new StatColumn("Seen")],
+            Rows = Order(h.Paths).Select(s => new StatRow(
+            [
+                new StatCell(PageText(s)),
+                new StatCell(s.IsNow ? s.Count.ToString("#,0", CultureInfo.CurrentCulture) : "—", Bar: s.IsNow && topPage > 0 ? (double)s.Count / topPage : null, Sort: s.IsNow ? s.Count : -1),
+                new StatCell(s.IsNow ? s.Uniques.ToString("#,0", CultureInfo.CurrentCulture) : "—", 2, Sort: s.Uniques),
+                new StatCell(Seen(s), 2, Sort: s.LastSeen.Ticks)
+            ], "https://github.com" + (s.Name.StartsWith('/') ? s.Name : "/" + s.Name), s.Name + " · " + Tip(s, "views"), Faint: !s.IsNow)).ToList()
+        };
+    }
+
+    /// <summary>A page as it reads: what's after the repository in its address ("README.md", "Issues") — its home page is "Its page".</summary>
+    private string PageText(GitHubTrafficSource s)
+    {
+        var path = s.Name.Trim('/');
+        var prefix = Repo.FullName + "/";
+        if (string.Equals(path, Repo.FullName, StringComparison.OrdinalIgnoreCase)) return "Its page";
+        var rest = path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : path;
+        // "blob/main/docs/setup.md" → "docs/setup.md"; "tree/main/src" → "src/"
+        var parts = rest.Split('/');
+        if (parts.Length >= 3 && parts[0] is "blob" or "tree") rest = string.Join('/', parts.Skip(2)) + (parts[0] == "tree" ? "/" : "");
+        if (rest.Length == 0) return "Its page";
+        // a section ("issues", "pulls") reads as a word; a file or a folder as it's written
+        bool word = !rest.Contains('.') && !rest.Contains('/');
+        return word ? char.ToUpper(rest[0], CultureInfo.CurrentCulture) + rest[1..] : rest;
+    }
+
+    /// <summary>The chart of views (or clones): a day each — a week each when more than 13 weeks are kept.</summary>
+    private void FillVisitorChart()
+    {
+        var h = _visits;
+        if (h == null || h.Days.Count == 0)
+        {
+            VisitorPoints = [];
+            VisitorChartText = "";
+            return;
+        }
+        var now = DateTime.Now;
+        var series = GitHubTrafficKeeping.Series(h, ShowClones, now);
+        bool weeks = series.Count > 0 && series[0].Week;
+        var what = ShowClones ? "clones" : "views";
+        VisitorPoints = series.Select(x => new ChartPoint(x.Start.ToString("d MMM", CultureInfo.CurrentCulture), x.Count,
+            (weeks ? "Week of " : "") + x.Start.ToString(weeks ? "d MMM yyyy" : "ddd d MMM yyyy", CultureInfo.CurrentCulture))).ToList();
+        int total = series.Sum(x => x.Count);
+        VisitorChartText = (ShowClones ? "Clones" : "Views") + (weeks ? " a week" : " a day") + $" since {Day(series[0].Start)} — {total:#,0} {what} in all";
     }
 
     [RelayCommand] private void OpenOnGitHub() => UiCommands.OpenUrl.Execute(Repo.HtmlUrl);
@@ -802,6 +940,9 @@ public sealed partial class GitHubViewModel : PageViewModel, IDisposable
 
     /// <summary>Pinned by the account the repository is read with.</summary>
     public bool IsPinned(string fullName) => _github.AccountOfRepo(fullName) is { } a && IsPinned(a, fullName);
+
+    /// <summary>2.0.0: a repository's visitors, kept.</summary>
+    public GitHubTrafficHistory? TrafficOf(string fullName) => _github.TrafficOf(fullName);
 
     private GitHubRepoDetails? DetailsOf(string fullName) => _github.AccountOfRepo(fullName) is { } a ? _github.SnapshotOf(a).Details.GetValueOrDefault(fullName) : null;
 

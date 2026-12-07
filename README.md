@@ -605,6 +605,9 @@ without connecting a profile; disconnecting keeps them.
   until its next release (an issue: until it's closed or merged). It stays in the list and is still checked.
 * **Everything since your version** (2.0.0) — type the version you have (or read it from the app's .exe) and every
   release note since it is on one page, with how many speak of breaking changes.
+* **Who visits** (2.0.0) — open one of your repositories: its views and clones, where visitors came from and which
+  pages they looked at. GitHub keeps 14 days; Satchel keeps every day it reads (each repository once a day, with a
+  token that can push to it).
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -959,9 +962,10 @@ open again, the list, the panel) and whether a project is alive (GitHub's answer
 "still counting", "not modified", quiet, archived, empty and big projects, the list's marks, kept) and following many at
 once (pasted links, awesome lists and Markdown files read, the hour's limit, the next check, ones GitHub doesn't have)
 and snoozing (for a time, till its next release or till it's closed, what wakes it, what's counted) and everything
-since your version (versions read and compared, the page, pages back, a program's version), with screenshots in light
-and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`,
-`Alive`, `Many`, `Snooze` or `Since`).
+since your version (versions read and compared, the page, pages back, a program's version) and who visits your
+repositories (days kept past GitHub's 14, sites and pages that drop out, what a check reads, the panel, kept and
+forgotten), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
+`Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since` or `Visit`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

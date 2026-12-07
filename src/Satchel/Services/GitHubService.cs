@@ -471,6 +471,8 @@ public sealed partial class GitHubService
             foreach (var r in wanted)
                 if (await FetchDetailsAsync(account, r, save: false) is null) break;
             await FetchReleaseListsAsync(account);
+            // 2.0.0: who visits its repositories, every day kept
+            await SweepTrafficAsync(account, next);
             if (!IsListed(account)) return changes;
             changes = Compare(before, next);
             await SaveSnapshotAsync(account);
@@ -518,12 +520,17 @@ public sealed partial class GitHubService
         {
             var (_, runs, _) = await SendAsync(HttpMethod.Get, path + "/actions/runs?per_page=15", token);
             if (runs != null) d.Runs = ReadRuns(runs);
-            if (account.OwnToken && string.Equals(r.Owner, account.Login, StringComparison.OrdinalIgnoreCase))
+            // 2.0.0: day by day, with where visitors came from and what they looked at — kept past GitHub's 14 days
+            if (ReadsTraffic(account, r))
             {
-                var (sv, views, _) = await SendAsync(HttpMethod.Get, path + "/traffic/views", token);
-                var (_, clones, _) = await SendAsync(HttpMethod.Get, path + "/traffic/clones", token);
-                if (views != null || clones != null) d.Traffic = ReadTraffic(views, clones);
-                _ = sv;
+                // read in the last half hour (by the check, say): what's kept is new enough
+                if (TrafficOf(r.FullName) is { ReadAt: { } at, Problem.Length: 0 } kept && DateTime.Now - at < TimeSpan.FromMinutes(30)) d.Traffic = kept.Last14;
+                else
+                {
+                    var (last14, _) = await ReadTrafficAsync(account, r);
+                    d.Traffic = last14;
+                    if (save) await SaveTrafficAsync(account);
+                }
             }
         }
         else if (snapshot.Details.TryGetValue(r.FullName, out var old)) d.Runs = old.Runs;
@@ -821,14 +828,6 @@ public sealed partial class GitHubService
         foreach (var p in doc.RootElement.EnumerateObject())
             if (p.Value.ValueKind == JsonValueKind.Number) map[p.Name] = p.Value.GetInt64();
         return map;
-    }
-
-    private static GitHubTraffic ReadTraffic(string? views, string? clones)
-    {
-        var t = new GitHubTraffic();
-        if (views != null) { using var d = JsonDocument.Parse(views); t.Views = Int(d.RootElement, "count"); t.Visitors = Int(d.RootElement, "uniques"); }
-        if (clones != null) { using var d = JsonDocument.Parse(clones); t.Clones = Int(d.RootElement, "count"); t.Cloners = Int(d.RootElement, "uniques"); }
-        return t;
     }
 
     public static List<GitHubEvent> ReadEvents(string json)

@@ -733,9 +733,36 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <TextBlock Text="{Binding ReleaseText}" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="{Binding ReleaseText, Converter={StaticResource HasValueToVis}}" />
-                                <TextBlock Text="{Binding TrafficText}" Style="{StaticResource Caption}" Visibility="{Binding HasTraffic, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="Your note" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="48" b:Ui.Placeholder="What's next for it, ideas — kept in Satchel only" />
+
+                                <!-- 2.0.0: who visits it — kept day by day past GitHub's 14 days -->
+                                <StackPanel Margin="0,18,0,0" Visibility="{Binding HasVisitors, Converter={StaticResource BoolToVis}}">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource SegmentHost}" VerticalAlignment="Center" Visibility="{Binding HasVisitorDays, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource Segment}" Content="Views" Padding="10,0" IsChecked="{Binding ShowViews, Mode=OneWay}"
+                                                             Command="{Binding ShowTrafficCommand}" CommandParameter="views" ToolTip="Pages of it looked at" />
+                                                <RadioButton Style="{StaticResource Segment}" Content="Clones" Padding="10,0" IsChecked="{Binding ShowClones, Mode=OneWay}"
+                                                             Command="{Binding ShowTrafficCommand}" CommandParameter="clones" ToolTip="Copies of it taken with git" />
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="Visitors" Style="{StaticResource Subtitle}" FontSize="15" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding VisitorsKept}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    <TextBlock Text="{Binding VisitorsProblem}" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Visibility="{Binding HasVisitorsProblem, Converter={StaticResource BoolToVis}}" />
+                                    <ContentPresenter Content="{Binding VisitorTiles}" ContentTemplate="{StaticResource StatTiles}" Margin="0,10,0,0" />
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasVisitorDays, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding VisitorChartText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                        <c:ColumnChart Points="{Binding VisitorPoints}" Unit="views" Height="120" Margin="0,4,0,0" Visibility="{Binding ShowViews, Converter={StaticResource BoolToVis}}" />
+                                        <c:ColumnChart Points="{Binding VisitorPoints}" Unit="clones" Height="120" Margin="0,4,0,0" Visibility="{Binding ShowClones, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                    <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Referrers}" ContentTemplate="{StaticResource StatTablePlain}" Margin="0,14,0,0"
+                                                    Visibility="{Binding HasReferrers, Converter={StaticResource BoolToVis}}" />
+                                    <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Pages}" ContentTemplate="{StaticResource StatTablePlain}"
+                                                    Visibility="{Binding HasPages, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
                                 <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Releases}" ContentTemplate="{StaticResource StatTablePlain}" Margin="0,16,0,0" Visibility="{Binding HasReleases, Converter={StaticResource BoolToVis}}" />
                                 <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Runs}" ContentTemplate="{StaticResource StatTablePlain}" Visibility="{Binding HasRuns, Converter={StaticResource BoolToVis}}" />
                                 <ContentControl Focusable="False" IsTabStop="False" Content="{Binding Issues}" ContentTemplate="{StaticResource StatTablePlain}" Visibility="{Binding HasDetails, Converter={StaticResource BoolToVis}}" />

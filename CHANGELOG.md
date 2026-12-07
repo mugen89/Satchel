@@ -102,6 +102,14 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - It says how many releases are out since yours (the list too: "You have 1.21 — 4 newer"), marks the release
     that's yours, and *Everything since 1.21* shows their notes in full — newest or oldest first, with pre-releases if
     you like, and how many speak of breaking changes.
+- **GitHub: who visits your repositories** — GitHub shows only the last 14 days of a repository's traffic; Satchel
+  now keeps every day it reads:
+  - Open one of your repositories: *Visitors* has its views and clones (and by how many people), a chart of every
+    view or clone kept (a day each, a week each past 13 weeks) and the busiest day.
+  - Where visitors came from and what they looked at — a site that drops out of GitHub's top ten stays, faint, with
+    its best two weeks. Click one to open it.
+  - Each of your repositories is read once a day while Satchel is open, even the ones you don't open. It needs a
+    token that can push to it (a fine-grained one: Administration, read-only); without one, the panel says so.
 
 ### Fixed
 

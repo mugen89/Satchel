@@ -154,11 +154,19 @@ public sealed partial class GitHubService
             a.Notes = new Dictionary<string, string>(a.Notes ?? [], StringComparer.OrdinalIgnoreCase);
             if (!snapshots.ContainsKey(a.Login)) snapshots[a.Login] = await ReadSnapshotAsync(SnapshotKeyOf(a.Login));
         }
+        // 2.0.0: each account's repositories' traffic, kept apart
+        var books = new Dictionary<string, GitHubTrafficBook>(StringComparer.OrdinalIgnoreCase);
+        foreach (var a in list.Items) books[a.Login] = await ReadTrafficBookAsync(a.Login);
         _accounts = list;
         lock (_snapshots)
         {
             _snapshots.Clear();
             foreach (var (login, s) in snapshots) _snapshots[login] = s;
+        }
+        lock (_traffic)
+        {
+            _traffic.Clear();
+            foreach (var (login, b) in books) _traffic[login] = b;
         }
         if (!moved) return;
         await SaveAccountsAsync();
@@ -205,6 +213,9 @@ public sealed partial class GitHubService
         {
             lock (_snapshots) _snapshots.Remove(replacing.Login);
             await _store.SetSecureAsync(SnapshotKeyOf(replacing.Login), null);
+            // 2.0.0: its repositories' traffic goes with it (the same profile again keeps it)
+            lock (_traffic) _traffic.Remove(replacing.Login);
+            await _store.SetSecureAsync(TrafficKeyOf(replacing.Login), null);
         }
         if (!keepSnapshot) SetSnapshot(account, new GitHubSnapshot());
         _accounts.Current = account.Login;
@@ -220,6 +231,9 @@ public sealed partial class GitHubService
         if (_accounts.Items.Count < 2) _accounts.ShowAll = false;
         await SaveAccountsAsync();
         await _store.SetSecureAsync(SnapshotKeyOf(account.Login), null);
+        // 2.0.0: and the visitors kept for its repositories
+        lock (_traffic) _traffic.Remove(account.Login);
+        await _store.SetSecureAsync(TrafficKeyOf(account.Login), null);
     }
 
     /// <summary>On lock: nothing of the accounts stays in memory.</summary>
@@ -227,6 +241,7 @@ public sealed partial class GitHubService
     {
         _accounts = new GitHubAccountList();
         lock (_snapshots) _snapshots.Clear();
+        lock (_traffic) _traffic.Clear();
         lock (_rates) _rates.Clear();
     }
 
