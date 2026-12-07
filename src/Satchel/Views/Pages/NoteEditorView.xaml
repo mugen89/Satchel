@@ -46,6 +46,10 @@
                             <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.AddBox}" Command="{Binding Owner.DuplicateCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="Save as a template…" Icon="{x:Static core:Glyphs.Page}" Command="{Binding Owner.SaveAsTemplateCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="Export as Markdown…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding Owner.ExportCommand}" CommandParameter="{Binding Note}" />
+                            <MenuItem Header="{Binding Owner.ShowOutline, Converter={StaticResource BoolToString}, ConverterParameter='Hide the outline|Show the outline'}"
+                                      Icon="{x:Static core:Glyphs.List}" Command="{Binding Owner.ToggleOutlineCommand}"
+                                      Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"
+                                      ToolTip="Beside a long note with two headings or more: its headings, to jump to" />
                             <MenuItem Header="Archive" Icon="{x:Static core:Glyphs.Archive}" Command="{Binding Owner.ToggleArchiveCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="{Binding Note.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"
                                       Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Note}" />
@@ -120,7 +124,8 @@
         <!-- Body -->
         <Grid>
             <!-- Rich text -->
-            <c:RichTextEditor x:Name="Rich" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" LinkSelf="{Binding Note.Id, StringFormat=note/{0}}">
+            <c:RichTextEditor x:Name="Rich" Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" LinkSelf="{Binding Note.Id, StringFormat=note/{0}}"
+                              ShowOutline="{Binding Owner.ShowOutline}">
                 <c:RichTextEditor.Style>
                     <Style TargetType="c:RichTextEditor">
                         <Style.Triggers>

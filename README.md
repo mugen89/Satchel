@@ -94,6 +94,8 @@ from earlier years. Step back through past days.
 **Notes** — rich text (formatting, colours, pasted or dropped images, and checklist lines you tick right in the text —
 `Ctrl+Shift+C`, or type `[] ` at the start of a line), checklists, lists, code snippets and journal entries. Notebooks,
 tags, pinning, colours, archive, trash with undo, Markdown export.
+* **An outline beside long notes** (2.0.0): a long text note with two headings or more (H1, H2) lists them beside
+  the text — or under an *Outline* button when there's no room — to jump to, with the one you're in marked.
 * **Checklists with sub-items**: Tab / Shift+Tab move an item (and everything under it) a level in or out; ticking an item
   ticks everything under it, and an item is ticked when all its sub-items are. Parents show "2/3". Paste a list from
   anywhere: indents become levels and `- [ ]`, `[x]`, ☐ ☑, bullets and numbers are understood. Same rules in text notes
@@ -973,9 +975,10 @@ since your version (versions read and compared, the page, pages back, a program'
 repositories (days kept past GitHub's 14, sites and pages that drop out, what a check reads, the panel, kept and
 forgotten) and the list as a file (.json and Markdown written and read back, added back, merged, other files, a
 damaged one, offline) and tasks many at once (Ctrl- and Shift-click, the list and the board, one date, list, priority
-or tag for all, done and deleted, each undone), with screenshots in light and dark (`--debug-v200-only <part,part>`
-runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`,
-`AsFile` or `Pick`).
+or tag for all, done and deleted, each undone) and the outline beside long notes (which lines are headings, beside
+the text or under a button, jumping, where you are), with screenshots in light and dark (`--debug-v200-only
+<part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`,
+`Since`, `Visit`, `AsFile`, `Pick` or `Outline`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

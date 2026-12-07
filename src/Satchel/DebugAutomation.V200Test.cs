@@ -44,6 +44,7 @@ namespace Satchel;
 /// Everything since your version (DebugAutomation.V200Since.cs): SinceRead, SinceFollow, SinceLook. Who visits your repositories
 /// (DebugAutomation.V200Visitors.cs): VisitRead, VisitCheck, VisitLook. The list as a file (DebugAutomation.V200ListFile.cs):
 /// AsFileRead, AsFileAdd, AsFileLook. Tasks: many at once (DebugAutomation.V200PickTasks.cs): PickTasks, PickApply, PickLook.
+/// Notes: an outline beside long notes (DebugAutomation.V200Outline.cs): OutlineRead, OutlineShow, OutlineJump, OutlineLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -197,6 +198,10 @@ internal static partial class DebugAutomation
                          ("PickTasks", () => PickTasks200Async(vm, log)),
                          ("PickApply", () => PickApply200Async(vm, log)),
                          ("PickLook", () => PickLook200Async(window, vm, dir, log)),
+                         ("OutlineRead", () => OutlineRead200Async(log)),
+                         ("OutlineShow", () => OutlineShow200Async(window, vm, log)),
+                         ("OutlineJump", () => OutlineJump200Async(window, vm, log)),
+                         ("OutlineLook", () => OutlineLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

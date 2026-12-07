@@ -95,6 +95,7 @@ public partial class RichTextEditor : UserControl
         DataObject.AddPastingHandler(Rtb, OnPasting);
         Rtb.PreviewDragOver += OnPreviewDragOver;
         Rtb.PreviewDrop += OnPreviewDrop;
+        InitOutline();
         Loaded += (_, _) => { if (AutoFocus) Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusEditor); };
     }
 
@@ -617,6 +618,8 @@ public partial class RichTextEditor : UserControl
         {
             _loading = false;
         }
+        _jumped = null;
+        QueueOutline(1);
     }
 
     private (string Content, string Plain) Serialize() => SerializeDocument(Rtb.Document);
@@ -726,6 +729,7 @@ public partial class RichTextEditor : UserControl
         _dirty = true;
         _debounce.Stop();
         _debounce.Start();
+        if (ShowOutline) QueueOutline();
     }
 
     private void OnSelectionChanged(object sender, RoutedEventArgs e)
@@ -812,6 +816,7 @@ public partial class RichTextEditor : UserControl
         _dirty = true;
         _debounce.Stop();
         _debounce.Start();
+        if (ShowOutline) QueueOutline();
     }
 
     private void OnCode(object sender, RoutedEventArgs e)

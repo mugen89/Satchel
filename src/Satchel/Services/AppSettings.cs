@@ -117,6 +117,8 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _cleanupMonthly = true;
     /// <summary>2.0.0: the last clean-up pass (the page opened, or the monthly note); null = not yet (the first note a month on).</summary>
     [ObservableProperty] private DateTime? _cleanupLastAt;
+    /// <summary>2.0.0: an outline beside long notes — their headings, to jump to (its ✕ turns it off; the note's ⋯ menu back on).</summary>
+    [ObservableProperty] private bool _notesOutline = true;
 
     // Security
     [ObservableProperty] private int _autoLockMinutes = 10;

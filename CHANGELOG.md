@@ -121,6 +121,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - A bar in place of the quick add gives them all one date (today, tomorrow, next week or one you pick — a task with
     a time keeps its time — or none), one list, one priority, a tag or a few, or takes a tag off; Done and Delete too.
   - Each says how many it changed, with Undo. Esc lets them go, Ctrl+A picks every task shown. The board too.
+- **Notes: an outline beside long notes** — a text note with two headings or more that doesn't fit on the
+  screen lists its headings beside the text (in focus mode or on a wide window) or under an *Outline* button by the
+  toolbar. A click on one goes there; the one you're in is marked as you scroll. Its ✕ hides it, ⋯ brings it back.
 
 ### Fixed
 

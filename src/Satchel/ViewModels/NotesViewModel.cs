@@ -110,6 +110,21 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable, Control
     public bool ShowSectionHeaders => HasPinned && HasOthers;
     public bool IsEmpty => !HasPinned && !HasOthers;
     public bool HasEditor => Editor != null;
+
+    /// <summary>2.0.0: an outline beside long notes (a setting: its ✕ turns it off, the note's ⋯ menu on again).</summary>
+    public bool ShowOutline
+    {
+        get => _settings.Current.NotesOutline;
+        set
+        {
+            if (_settings.Current.NotesOutline == value) return;
+            _settings.Current.NotesOutline = value;
+            OnPropertyChanged();
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleOutline() => ShowOutline = !ShowOutline;
     public bool HasTrash => TrashFilter.Count > 0;
 
     public string EmptyTitle => !string.IsNullOrWhiteSpace(SearchText) ? "No matching notes"
