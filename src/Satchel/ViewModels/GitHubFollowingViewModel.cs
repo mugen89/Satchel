@@ -832,8 +832,8 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     private int _total;
 
     public bool HasPicks => Picks.Count > 0;
-    /// <summary>2.0.0: many to follow at once — pasted links or a list.</summary>
-    public bool IsBatch => PicksKind is "paste" or "list";
+    /// <summary>2.0.0: many to follow at once — pasted links, a list or a file.</summary>
+    public bool IsBatch => PicksKind is "paste" or "list" or "file";
     public bool ShowPicksFilter => IsBatch && Picks.Count > 8;
     /// <summary>Not followed yet, of the ones the filter finds.</summary>
     public int ToFollowCount => MatchingPicks().Count(p => !p.IsFollowed);
@@ -1232,6 +1232,146 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         if (_list is not { IsReadme: true } list) return;
         await FollowNameAsync(list.FullName, open: false);
         PicksChanged();
+    }
+
+    // ----- 2.0.0: the list as a file -----
+
+    /// <summary>A list bigger than this isn't read (a list of 2,000 with long notes is about 2 MB).</summary>
+    private const long MostFileBytes = 8L * 1024 * 1024;
+
+    /// <summary>What you follow, saved as a file: Satchel's .json (everything, to add back) or Markdown (to read or share).</summary>
+    [RelayCommand]
+    private async Task SaveList()
+    {
+        if (_github.Following.Items.Count == 0 && _github.Following.Groups.Count == 0) { _toasts.Info("You don't follow anything yet"); return; }
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save what you follow as a file",
+            Filter = "Satchel's list — everything, to add back (*.json)|*.json|Markdown — to read or share (*.md)|*.md",
+            FileName = $"Following on GitHub {DateTime.Now:yyyy-MM-dd}",
+            DefaultExt = ".json",
+            AddExtension = true
+        };
+        if (dialog.ShowDialog() == true) await SaveListAsync(dialog.FileName);
+    }
+
+    /// <summary>Writes what you follow to <paramref name="path"/>: Markdown for a .md (.markdown, .txt), Satchel's .json for anything else.</summary>
+    public async Task<bool> SaveListAsync(string path)
+    {
+        var now = DateTime.Now;
+        var following = _github.Following;
+        var markdown = Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown" or ".txt";
+        var text = markdown ? GitHubFollowFiles.ToMarkdown(following, now) : GitHubFollowFiles.ToJson(GitHubFollowFiles.From(following, now));
+        try
+        {
+            await File.WriteAllTextAsync(path, text, new System.Text.UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _toasts.Warning($"Couldn't save {Path.GetFileName(path)}: {ex.Message}");
+            return false;
+        }
+        int issues = following.Items.Count(f => f.IsIssue);
+        _toasts.Success($"Saved {GitHubFollowFiles.CountText(following.Items.Count - issues, issues, following.Groups.Count)} — {Path.GetFileName(path)}");
+        return true;
+    }
+
+    /// <summary>Adds what's in a file: a list Satchel saved, or any with links to GitHub (listed, to follow all or some).</summary>
+    [RelayCommand]
+    private async Task AddFromFile()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Add what's in a list — one Satchel saved, or any with links to GitHub",
+            Filter = "Lists (*.json;*.md;*.markdown;*.txt)|*.json;*.md;*.markdown;*.txt|All files|*.*"
+        };
+        if (dialog.ShowDialog() == true) await AddFromFileAsync(dialog.FileName);
+    }
+
+    /// <summary>
+    /// Adds what's in the file at <paramref name="path"/>. A list Satchel saved (its .json or its Markdown) is added after asking
+    /// first, groups, tags and notes and all; any other text with links to GitHub is listed, to follow all or some (as a pasted list).
+    /// </summary>
+    public async Task AddFromFileAsync(string path)
+    {
+        var name = Path.GetFileName(path);
+        string text;
+        try
+        {
+            var size = new FileInfo(path).Length;
+            if (size > MostFileBytes) { _toasts.Warning($"{name} is too big for a list ({size / 1048576.0:0.#} MB)"); return; }
+            text = await File.ReadAllTextAsync(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _toasts.Warning($"Couldn't read {name}: {ex.Message}");
+            return;
+        }
+        var file = GitHubFollowFiles.Read(text, out var problem);
+        if (problem != null) { _toasts.Warning(problem); return; }
+        if (file == null)
+        {
+            // another list: its projects (with what it says of them and their headings), and the issues it links to
+            var picks = GitHubUpdates.ReadListProjects(text, "").Select(p => PickOf(p.Key, p.Description, p.Section)).ToList();
+            var keys = picks.Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            picks.AddRange(GitHubUpdates.ReadMany(text).Where(keys.Add).Take(Math.Max(0, GitHubUpdates.MostListed - picks.Count)).Select(k => PickOf(k, "", "")).ToList());
+            if (picks.Count == 0) { _toasts.Warning($"There are no GitHub projects in {name}"); return; }
+            _list = null;
+            PicksFilter = "";
+            PicksKind = "file";
+            PicksTitle = $"In {name}";
+            Picks = picks;
+            return;
+        }
+        var plan = _github.PlanFollowFile(file);
+        if (!plan.Changes)
+        {
+            if (plan.Already > 0) _toasts.Info($"You follow everything in {name} already");
+            else _toasts.Warning($"There's nothing to follow in {name}");
+            return;
+        }
+        if (!await _dialogs.ConfirmAsync($"Add what's in {name}?", PlanText(plan), "Add")) return;
+        IsWorking = true;
+        try
+        {
+            var r = await _github.AddFollowFileAsync(file);
+            if (r.Problem != null) { _toasts.Warning(r.Problem); return; }
+            if (AddedText(r, name) is { Length: > 0 } done) _toasts.Success(done);
+            if (r.Missing.Count > 0) _toasts.Warning(GitHubUpdates.MissingText(r.Missing));
+            RefreshPicks();
+            Fill();
+        }
+        finally { IsWorking = false; }
+    }
+
+    /// <summary>What adding a list will do, in words — asked first.</summary>
+    private string PlanText(GitHubFollowFilePlan p)
+    {
+        var parts = new List<string>();
+        if (p.New > 0) parts.Add($"It follows {GitHubUpdates.ManyText(p.Projects, p.Issues)}, with their groups, tags and notes.");
+        if (p.NewGroups > 0) parts.Add(p.NewGroups == 1 ? "It adds a group." : $"It adds {p.NewGroups:#,0} groups.");
+        if (p.Merged > 0) parts.Add((p.Merged == 1 ? "One you follow already gets" : $"{p.Merged:#,0} you follow already get") + " its tags — and its note and group where they have none.");
+        if (p.Already > 0) parts.Add(p.Already == 1 ? "One you follow already stays as it is." : $"{p.Already:#,0} you follow already stay as they are.");
+        if (p.Skipped > 0) parts.Add(p.Skipped == 1 ? "One line isn't a project and is left out." : $"{p.Skipped:#,0} lines aren't projects and are left out.");
+        if (p.New > 0 && !_github.HasFollowToken) parts.Add("Without a token GitHub allows 60 requests an hour, so they're read a few at a time, over the next checks.");
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>"Following 12 projects from list.json — 5 read now, the other 7 at the next check; 2 you followed already got its tags and notes".</summary>
+    private static string AddedText(GitHubFollowMany r, string name)
+    {
+        var parts = new List<string>();
+        if (r.Added.Count > 0)
+        {
+            var s = $"Following {GitHubUpdates.ManyText(r.Added.Count(f => !f.IsIssue), r.Added.Count(f => f.IsIssue))} from {name}";
+            if (r.Offline) s += " — they're read when Satchel is online again";
+            else if (r.Waiting > 0) s += r.Read == 0 ? " — they're read at the next check" : $" — {r.Read:#,0} read now, the other {r.Waiting:#,0} at the next check";
+            parts.Add(s);
+        }
+        if (r.Merged > 0) parts.Add((r.Merged == 1 ? "one you followed already got" : $"{r.Merged:#,0} you followed already got") + " its tags and notes");
+        if (parts.Count == 0 && r.GroupsAdded > 0) parts.Add(r.GroupsAdded == 1 ? $"A group added from {name}" : $"{r.GroupsAdded:#,0} groups added from {name}");
+        var text = string.Join("; ", parts);
+        return text.Length > 0 ? char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..] : "";
     }
 
     [RelayCommand] private Task ShowStars() => ShowPicksAsync("stars", "", "Projects you starred");

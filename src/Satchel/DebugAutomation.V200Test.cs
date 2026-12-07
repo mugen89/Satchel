@@ -42,7 +42,8 @@ namespace Satchel;
 /// Is it alive? (DebugAutomation.V200Alive.cs): AliveRead, AliveFollow, AliveLook. Follow many at once (DebugAutomation.V200Many.cs):
 /// ManyRead, ManyFollow, ManyList, ManyLook. Snooze a project (DebugAutomation.V200Snooze.cs): SnoozeRead, SnoozeFollow, SnoozeLook.
 /// Everything since your version (DebugAutomation.V200Since.cs): SinceRead, SinceFollow, SinceLook. Who visits your repositories
-/// (DebugAutomation.V200Visitors.cs): VisitRead, VisitCheck, VisitLook.
+/// (DebugAutomation.V200Visitors.cs): VisitRead, VisitCheck, VisitLook. The list as a file (DebugAutomation.V200ListFile.cs):
+/// AsFileRead, AsFileAdd, AsFileLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -190,6 +191,9 @@ internal static partial class DebugAutomation
                          ("VisitRead", () => VisitRead200(log)),
                          ("VisitCheck", () => VisitCheck200Async(vm, log)),
                          ("VisitLook", () => VisitLook200Async(window, vm, dir, log)),
+                         ("AsFileRead", () => AsFileRead200(log)),
+                         ("AsFileAdd", () => AsFileAdd200Async(vm, dir, log)),
+                         ("AsFileLook", () => AsFileLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

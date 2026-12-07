@@ -608,6 +608,9 @@ without connecting a profile; disconnecting keeps them.
 * **Who visits** (2.0.0) — open one of your repositories: its views and clones, where visitors came from and which
   pages they looked at. GitHub keeps 14 days; Satchel keeps every day it reads (each repository once a day, with a
   token that can push to it).
+* **The list as a file** (2.0.0) — ⋯ → *Save the list as a file…*: Satchel's .json (everything, to add back here or on
+  another computer) or Markdown (to read or share). *Add from a file…* adds one back with its groups, tags and notes —
+  or lists the projects in any file with links to GitHub, to pick from.
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -964,8 +967,9 @@ once (pasted links, awesome lists and Markdown files read, the hour's limit, the
 and snoozing (for a time, till its next release or till it's closed, what wakes it, what's counted) and everything
 since your version (versions read and compared, the page, pages back, a program's version) and who visits your
 repositories (days kept past GitHub's 14, sites and pages that drop out, what a check reads, the panel, kept and
-forgotten), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
-`Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since` or `Visit`).
+forgotten) and the list as a file (.json and Markdown written and read back, added back, merged, other files, a
+damaged one, offline), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`,
+`Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit` or `AsFile`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

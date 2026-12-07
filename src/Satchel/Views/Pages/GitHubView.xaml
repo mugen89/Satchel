@@ -803,7 +803,7 @@
                             <c:Spinner Width="18" Height="18" Margin="0,0,10,0" Visibility="{Binding IsChecking, Converter={StaticResource BoolToVis}}" />
                             <Button Style="{StaticResource AccentButton}" Content="Check now" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding CheckNowCommand}" Margin="0,0,8,0"
                                     ToolTip="Check every project you follow now" />
-                            <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Tag="{Binding}" ToolTip="Toasts, how often, mark as seen">
+                            <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Tag="{Binding}" ToolTip="Toasts, how often, mark as seen — the list as a file">
                                 <Button.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Tell me when one has news" IsCheckable="True" IsChecked="{Binding PlacementTarget.Tag.Notify, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -813,6 +813,11 @@
                                         <MenuItem Header="Check only when I press Check now" Command="{Binding PlacementTarget.Tag.SetEveryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="0" />
                                         <Separator />
                                         <MenuItem Header="Mark everything as seen" Icon="{x:Static core:Glyphs.CheckFilled}" Command="{Binding PlacementTarget.Tag.MarkAllSeenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <Separator />
+                                        <MenuItem Header="Save the list as a file…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding PlacementTarget.Tag.SaveListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  ToolTip="Satchel's .json keeps everything, to add back here or on another computer; Markdown is to read or share" />
+                                        <MenuItem Header="Add from a file…" Icon="{x:Static core:Glyphs.Import}" Command="{Binding PlacementTarget.Tag.AddFromFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  ToolTip="A list Satchel saved — with its groups, tags and notes — or any file with links to GitHub, to pick from" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>

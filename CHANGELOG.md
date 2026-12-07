@@ -110,6 +110,13 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
     its best two weeks. Click one to open it.
   - Each of your repositories is read once a day while Satchel is open, even the ones you don't open. It needs a
     token that can push to it (a fine-grained one: Administration, read-only); without one, the panel says so.
+- **GitHub → Following: the list as a file** — ⋯ → *Save the list as a file…* and *Add from a file…*:
+  - Satchel's .json keeps everything — groups and their colours, and each one's group, tags, note, what counts as
+    news, toasts and the version you have — to add back here or on another computer.
+  - Markdown is to read or share: a heading for each group, a line for each with its link and your tags, your note
+    under it. Satchel reads it back too, with its groups, tags and notes.
+  - Adding one back asks first. One you follow already keeps its own and gets the list's tags (and its note and
+    group when it has none). Any other file with links to GitHub lists its projects to follow all or some.
 
 ### Fixed
 

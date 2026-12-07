@@ -32,6 +32,14 @@ public sealed class GitHubFollowMany
     public bool Limited { get; set; }
     public string? Problem { get; set; }
     public int Waiting => Added.Count(GitHubUpdates.IsWaiting);
+    /// <summary>2.0.0 (a list from a file): ones you follow that got its tags, note or group.</summary>
+    public int Merged { get; set; }
+    /// <summary>2.0.0 (a list from a file): its groups that weren't there.</summary>
+    public int GroupsAdded { get; set; }
+    /// <summary>2.0.0 (a list from a file): lines that aren't a project, an issue or a pull request.</summary>
+    public int Skipped { get; set; }
+    /// <summary>2.0.0 (a list from a file): added while Satchel is offline — read when it's back.</summary>
+    public bool Offline { get; set; }
 }
 
 public static partial class GitHubUpdates
@@ -248,6 +256,16 @@ public sealed partial class GitHubService
             result.Added.Add(item);
         }
         if (result.Added.Count == 0) return result;
+        await ReadAddedAsync(result);
+        return result;
+    }
+
+    /// <summary>
+    /// The ones just listed, read now as far as the hour allows (without a token: what's left of it less 10, at most 40 requests) —
+    /// the rest by the next checks, first. One GitHub doesn't have isn't followed; one renamed to one you follow joins it.
+    /// </summary>
+    private async Task ReadAddedAsync(GitHubFollowMany result)
+    {
         _followBusy = true;
         RaiseFollowing();
         try
@@ -290,6 +308,5 @@ public sealed partial class GitHubService
             _followBusy = false;
             RaiseFollowing();
         }
-        return result;
     }
 }
