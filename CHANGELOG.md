@@ -90,6 +90,11 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
     *Follow awesome-… itself* follows the list's own project.
   - Without a token they're read a few at a time, as GitHub's hourly limit allows — the rest at the next check, first.
     One GitHub doesn't have isn't followed (you're told which). Following more than 20 at once asks first.
+- **GitHub → Following: snooze a project** — no toasts for a week, a month or three months, or until its next real
+  release (an issue or a pull request: until it's closed or merged):
+  - Right-click it → *Snooze*, or the Snooze line in its panel; *Wake it up* ends it.
+  - It stays in the list and is still checked; its news wait there without counting as new, and the list says
+    "Snoozed until …". A release (not a pre-release, a tag or a commit) wakes one snoozed till then — with a toast.
 
 ### Fixed
 

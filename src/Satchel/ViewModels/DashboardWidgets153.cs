@@ -90,7 +90,9 @@ public sealed partial class GitHubFollowingWidget : WidgetViewModel
             IsEmpty = true;
             return;
         }
-        var lines = following.Items.Select(f => new FollowLine(f, GitHubUpdates.Latest(f), GitHubUpdates.Unseen(f).Count))
+        // 2.0.0: a snoozed one's news don't count as new
+        var now = DateTime.Now;
+        var lines = following.Items.Select(f => new FollowLine(f, GitHubUpdates.Latest(f), GitHubUpdates.NewsCount(f, now)))
             .OrderByDescending(l => l.IsNew).ThenByDescending(l => l.SortAt).ThenBy(l => l.Follow.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
         foreach (var line in lines.Take(Capacity)) Items.Add(line);

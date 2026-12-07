@@ -373,8 +373,11 @@ public sealed partial class GitHubService
         else
         {
             var fresh = GitHubUpdates.NewerThan(updates, before, beforeAt).Where(u => u.Kind != "opened").ToList();
-            if (fresh.Count > 0 && f.Notify) change = new GitHubChange(f.Key, GitHubUpdates.Describe(f, fresh, updates.Count), fresh[0].Url);
+            // 2.0.0: snoozed — quiet until the time's up, or (snoozed till it's closed or merged) anything but a comment wakes it
+            if (f.SnoozedTillRelease && GitHubUpdates.WakesIt(f, fresh)) f.SnoozedTillRelease = false;
+            if (fresh.Count > 0 && f.Notify && !GitHubUpdates.IsSnoozed(f, now)) change = new GitHubChange(f.Key, GitHubUpdates.Describe(f, fresh, updates.Count), fresh[0].Url);
         }
+        if (f.SnoozedUntil is { } until && until <= now) f.SnoozedUntil = null;
         f.LastKey = updates.FirstOrDefault()?.Key ?? "";
         return new FollowCheck(spent, change, false, false, false);
     }

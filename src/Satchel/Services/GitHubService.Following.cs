@@ -38,6 +38,10 @@ public sealed class GitHubFollow
     public string Watch { get; set; } = GitHubWatch.Releases;
     /// <summary>A toast when it has an update.</summary>
     public bool Notify { get; set; } = true;
+    /// <summary>2.0.0: snoozed — no toasts, and its news don't count as new, until then (null = not snoozed for a time).</summary>
+    public DateTime? SnoozedUntil { get; set; }
+    /// <summary>2.0.0: snoozed until its next release — for an issue or a pull request, until it's closed, merged or opened again.</summary>
+    public bool SnoozedTillRelease { get; set; }
     public DateTime AddedAt { get; set; } = DateTime.Now;
     /// <summary>A note of your own about it.</summary>
     public string Note { get; set; } = "";
@@ -819,11 +823,20 @@ public sealed partial class GitHubService
         else
         {
             var fresh = GitHubUpdates.NewerThan(updates, before, beforeAt);
-            if (fresh.Count > 0 && f.Notify) change = new GitHubChange(f.FullName, GitHubUpdates.Describe(f, fresh, updates.Count), fresh[0].Url);
+            // 2.0.0: snoozed — quiet until the time's up, or (snoozed till its next release) a release wakes it, and is news
+            if (f.SnoozedTillRelease && GitHubUpdates.WakesIt(f, fresh)) f.SnoozedTillRelease = false;
+            if (fresh.Count > 0 && f.Notify && !GitHubUpdates.IsSnoozed(f, now)) change = new GitHubChange(f.FullName, GitHubUpdates.Describe(f, fresh, updates.Count), fresh[0].Url);
         }
-        // 2.0.0: archived — read-only from now on
-        if (wasPrimed && !wasArchived && f.Repo?.Archived == true && f.Notify)
-            change = change == null ? new GitHubChange(f.FullName, GitHubAlive.ArchivedNews(f), f.HtmlUrl) : change with { Text = change.Text + " — and it was archived" };
+        // 2.0.0: archived — read-only from now on (that wakes one snoozed: nothing more is coming)
+        if (wasPrimed && !wasArchived && f.Repo?.Archived == true)
+        {
+            f.SnoozedTillRelease = false;
+            f.SnoozedUntil = null;
+            if (f.Notify)
+                change = change == null ? new GitHubChange(f.FullName, GitHubAlive.ArchivedNews(f), f.HtmlUrl) : change with { Text = change.Text + " — and it was archived" };
+        }
+        // 2.0.0: a snooze whose time is up goes
+        if (f.SnoozedUntil is { } until && until <= now) f.SnoozedUntil = null;
         f.LastKey = updates.FirstOrDefault()?.Key ?? "";
         return new FollowCheck(spent, change, false, false, false);
 

@@ -40,7 +40,7 @@ namespace Satchel;
 /// CleanMonthly, CleanPage, CleanLook. Templates (DebugAutomation.V200Templates.cs): TemplateReady, TemplateUse, TemplateSave,
 /// TemplatePage, TemplateLook. Follow one issue or pull request (DebugAutomation.V200Issues.cs): IssueRead, IssueFollow, IssueNews, IssueLook.
 /// Is it alive? (DebugAutomation.V200Alive.cs): AliveRead, AliveFollow, AliveLook. Follow many at once (DebugAutomation.V200Many.cs):
-/// ManyRead, ManyFollow, ManyList, ManyLook.
+/// ManyRead, ManyFollow, ManyList, ManyLook. Snooze a project (DebugAutomation.V200Snooze.cs): SnoozeRead, SnoozeFollow, SnoozeLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -179,6 +179,9 @@ internal static partial class DebugAutomation
                          ("ManyFollow", () => ManyFollow200Async(vm, log)),
                          ("ManyList", () => ManyList200Async(vm, log)),
                          ("ManyLook", () => ManyLook200Async(window, vm, dir, log)),
+                         ("SnoozeRead", () => SnoozeRead200(log)),
+                         ("SnoozeFollow", () => SnoozeFollow200Async(vm, log)),
+                         ("SnoozeLook", () => SnoozeLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

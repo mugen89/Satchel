@@ -163,7 +163,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly GitHubService _github;
 
     /// <summary>GitHub's badge: how many of the projects you follow have news (1.5.3).</summary>
-    private void BadgeGitHub() => Shell?.SetBadge("GitHub", _github.Following.Items.Count(GitHubUpdates.IsNew));
+    // 2.0.0: a snoozed project's news don't count
+    private void BadgeGitHub() => Shell?.SetBadge("GitHub", _github.Following.Items.Count(f => GitHubUpdates.HasNews(f, DateTime.Now)));
 
     private async void OnUnlocked()
     {

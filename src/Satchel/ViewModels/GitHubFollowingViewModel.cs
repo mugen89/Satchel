@@ -26,6 +26,16 @@ public sealed class GitHubGroupOption
     public bool IsGroup => !IsNone && !IsNew;
 }
 
+/// <summary>2.0.0: a way to snooze a project you follow (or to wake it), in its menu.</summary>
+public sealed class GitHubSnoozeOption
+{
+    /// <summary>"week", "month", "quarter", "release" — "" wakes it.</summary>
+    public required string Kind { get; init; }
+    public required string Label { get; init; }
+    public bool IsOn { get; init; }
+    public required ICommand Pick { get; init; }
+}
+
 /// <summary>A colour for a group, in its menu.</summary>
 public sealed record GitHubColorOption(string Key, string Name, bool IsOn, ICommand Pick);
 
@@ -82,6 +92,25 @@ public sealed class GitHubFollowRow
     public bool IsSelected { get; init; }
     /// <summary>The groups to move it to, from its menu (1.5.19).</summary>
     public IReadOnlyList<GitHubGroupOption> GroupOptions { get; init; } = [];
+    /// <summary>2.0.0: the ways to snooze it (or wake it), from its menu.</summary>
+    public IReadOnlyList<GitHubSnoozeOption> SnoozeOptions { get; init; } = [];
+
+    // ----- 2.0.0: snoozed -----
+    public bool IsSnoozed => GitHubUpdates.IsSnoozed(Follow, DateTime.Now);
+    /// <summary>"until 14 Dec", "until its next release".</summary>
+    public string SnoozeText => IsSnoozed ? GitHubUpdates.SnoozeText(Follow, DateTime.Now)["Snoozed ".Length..] : "";
+    /// <summary>"Snoozed until 14 Dec".</summary>
+    public string SnoozeLabel => GitHubUpdates.SnoozeText(Follow, DateTime.Now);
+    public string SnoozeTip
+    {
+        get
+        {
+            if (!IsSnoozed) return "";
+            int waiting = GitHubUpdates.Unseen(Follow).Count;
+            return GitHubUpdates.SnoozeText(Follow, DateTime.Now) + " — no toasts, and it isn't counted as new"
+                   + (waiting == 0 ? "" : waiting == 1 ? " (1 new while it sleeps)" : $" ({waiting} new while it sleeps)");
+        }
+    }
 
     /// <summary>Your tags for it (1.5.19).</summary>
     public IReadOnlyList<string> Labels => Follow.Labels;
@@ -260,6 +289,19 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     /// <summary>The project's name — an issue's or a pull request's title (2.0.0).</summary>
     public string Heading => Follow.IsIssue ? Follow.Issue?.Title is { Length: > 0 } t ? t : $"#{Follow.Number}" : Follow.FullName;
     /// <summary>The project's description — "microsoft/terminal #812 · pull request by someone · opened 3 Mar 2026" for an issue.</summary>
+    // ----- 2.0.0: snoozed -----
+    public bool IsSnoozed => GitHubUpdates.IsSnoozed(Follow, DateTime.Now);
+    public bool NotSnoozed => !IsSnoozed;
+    public string SnoozeText => GitHubUpdates.SnoozeText(Follow, DateTime.Now);
+    public string SnoozeRealText => Follow.IsIssue ? "Until it's closed or merged" : "Until its next release";
+    public string SnoozeRealTip => Follow.IsIssue
+        ? "Quiet until it's closed, merged, opened again or ready for review — comments don't wake it"
+        : "Quiet until a release comes out (and that's a toast) — pre-releases, tags and commits don't wake it";
+
+    /// <summary>Snoozes it ("week", "month", "quarter", "release") — or wakes it ("").</summary>
+    [RelayCommand]
+    private Task Snooze(string? kind) => _owner.SnoozeAsync(Follow, kind ?? "");
+
     public string Description => Follow.IsIssue ? IssueLine()
         : Follow.Repo == null ? "Not read from GitHub yet — it's read at the next check."
         : Follow.Repo.Description is { Length: > 0 } d ? d : "No description";
@@ -387,6 +429,9 @@ public sealed partial class GitHubFollowDetail : ObservableObject
         OnPropertyChanged(nameof(WatchReleases));
         OnPropertyChanged(nameof(WatchPrereleases));
         OnPropertyChanged(nameof(WatchCommits));
+        OnPropertyChanged(nameof(IsSnoozed));
+        OnPropertyChanged(nameof(NotSnoozed));
+        OnPropertyChanged(nameof(SnoozeText));
         CheckedText = f.CheckedAt is { } at ? "Checked " + Format.Relative(at) : "Not checked yet";
         ErrorText = f.Error;
         OnPropertyChanged(nameof(Identity));
@@ -784,11 +829,13 @@ public sealed partial class GitHubFollowingSection : ObservableObject
 
         var chipped = items.Where(PassesChips).ToList();
         var q = Filter.Trim();
+        var now = DateTime.Now;
         var rows = chipped.Where(f => Matches(f, q))
             .Select(f => new GitHubFollowRow
             {
-                Follow = f, Latest = GitHubUpdates.Latest(f), NewCount = GitHubUpdates.Unseen(f).Count, IsSelected = ReferenceEquals(Selected?.Follow, f),
-                GroupOptions = GroupOptionsFor(f)
+                // 2.0.0: a snoozed one's news don't count as new
+                Follow = f, Latest = GitHubUpdates.Latest(f), NewCount = GitHubUpdates.NewsCount(f, now), IsSelected = ReferenceEquals(Selected?.Follow, f),
+                GroupOptions = GroupOptionsFor(f), SnoozeOptions = SnoozeOptionsFor(f)
             })
             .OrderByDescending(r => r.IsNew).ThenByDescending(r => r.SortAt).ThenBy(r => r.Follow.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -818,12 +865,12 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         Sections = sections;
         Chips = BuildChips(items);
 
-        NewCount = items.Count(GitHubUpdates.IsNew);
+        NewCount = items.Count(f => GitHubUpdates.HasNews(f, now));
         CountText = rows.Count == items.Count ? GitHubUpdates.CountText(items) : $"{rows.Count:#,0} of {items.Count:#,0}";
-        // what came out lately, across them all (the ones the chips show)
+        // what came out lately, across them all (the ones the chips show; a snoozed one's aren't marked new)
         Updates = chipped.SelectMany(f =>
             {
-                var unseen = GitHubUpdates.Unseen(f).Select(u => u.Key).ToHashSet(StringComparer.Ordinal);
+                var unseen = GitHubUpdates.IsSnoozed(f, now) ? new HashSet<string>() : GitHubUpdates.Unseen(f).Select(u => u.Key).ToHashSet(StringComparer.Ordinal);
                 // (an issue's start isn't news)
                 return GitHubUpdates.Of(f).Where(u => u.At != null && u.Kind != "opened").Take(f.WatchesCommits ? 3 : 4).Select(u => new GitHubFollowUpdateRow(f, u, unseen.Contains(u.Key)));
             })
@@ -1161,6 +1208,25 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         list.Add(new GitHubGroupOption { Name = "", Color = "slate", IsOn = f.Group.Length == 0, Pick = new AsyncRelayCommand(() => MoveToGroupAsync(f, "")) });
         list.Add(new GitHubGroupOption { Name = "+", Color = "slate", Pick = new AsyncRelayCommand(() => MoveToNewGroupAsync(f)) });
         return list;
+    }
+
+    /// <summary>2.0.0: a week, a month, three months, until its next release — and, when it's snoozed, waking it.</summary>
+    public IReadOnlyList<GitHubSnoozeOption> SnoozeOptionsFor(GitHubFollow f)
+    {
+        var list = GitHubUpdates.SnoozeChoices(f)
+            .Select(c => new GitHubSnoozeOption { Kind = c.Kind, Label = c.Label, IsOn = c.Kind == "release" && f.SnoozedTillRelease, Pick = new AsyncRelayCommand(() => SnoozeAsync(f, c.Kind)) })
+            .ToList();
+        if (GitHubUpdates.IsSnoozed(f, DateTime.Now)) list.Add(new GitHubSnoozeOption { Kind = "", Label = "Wake it up", Pick = new AsyncRelayCommand(() => SnoozeAsync(f, "")) });
+        return list;
+    }
+
+    /// <summary>2.0.0: snoozes it ("week", "month", "quarter", "release") or wakes it (""); a toast says until when.</summary>
+    public async Task SnoozeAsync(GitHubFollow f, string kind)
+    {
+        await _github.SnoozeAsync(f, kind);
+        _toasts.Info(GitHubUpdates.SnoozedNews(f, DateTime.Now));
+        Fill();
+        if (ReferenceEquals(Selected?.Follow, f)) Selected.Refill();
     }
 
     private static string GroupText(string group) => group.Length == 0 ? "no group" : group;

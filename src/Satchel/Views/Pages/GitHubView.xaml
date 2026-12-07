@@ -151,6 +151,13 @@
             </Setter>
         </Style>
 
+        <!-- 2.0.0: a way to snooze it, in its menu -->
+        <Style x:Key="SnoozeOptionItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Setter Property="Header" Value="{Binding Label}" />
+            <Setter Property="Command" Value="{Binding Pick}" />
+            <Setter Property="IsChecked" Value="{Binding IsOn, Mode=OneWay}" />
+        </Style>
+
         <!-- 2.0.0, "Is it alive?": active in green, slowing down grey, quiet and archived in the warning colour (no purple) -->
         <DataTemplate x:Key="AlivePill">
             <Border x:Name="pill" CornerRadius="9" Padding="7,1" Background="{DynamicResource SuccessSubtleBrush}" ToolTip="{Binding AliveTip}">
@@ -227,6 +234,7 @@
                 <Grid.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="Move to group" Icon="{x:Static core:Glyphs.Folder}" ItemsSource="{Binding GroupOptions}" ItemContainerStyle="{StaticResource GroupOptionItem}" />
+                        <MenuItem Header="Snooze" Icon="{x:Static core:Glyphs.CalendarClock}" ItemsSource="{Binding SnoozeOptions}" ItemContainerStyle="{StaticResource SnoozeOptionItem}" />
                         <MenuItem Header="Tags…" Icon="{x:Static core:Glyphs.Tag}"
                                   Command="{Binding PlacementTarget.Tag.EditTagsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
                         <MenuItem Header="Note…" Icon="{x:Static core:Glyphs.Edit}"
@@ -265,6 +273,15 @@
                                                   Visibility="{Binding HasMark, Converter={StaticResource BoolToVis}}" />
                                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource IssueStatusPill}" Margin="0,0,8,2" VerticalAlignment="Center"
                                                   Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
+                                <!-- 2.0.0: snoozed -->
+                                <Border CornerRadius="9" Padding="7,1" Margin="0,0,8,2" Background="{DynamicResource HoverOverlayBrush}" VerticalAlignment="Center" ToolTip="{Binding SnoozeTip}"
+                                        Visibility="{Binding IsSnoozed, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{x:Static core:Glyphs.CalendarClock}" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SnoozeLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </Border>
                                 <TextBlock Text="{Binding IssueMeta}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding IsIssue, Converter={StaticResource BoolToVis}}" />
                                 <Border CornerRadius="9" Padding="7,1" Margin="0,0,8,2" Background="{DynamicResource AccentSubtleBrush}" ToolTip="{Binding LatestTip}"
                                         Visibility="{Binding HasLatest, Converter={StaticResource BoolToVis}}">
@@ -1038,6 +1055,25 @@
                                         </Border>
                                     </DockPanel>
                                     <TextBlock Text="{Binding WatchNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}" />
+
+                                    <!-- 2.0.0: snoozed — no toasts for a while; it stays here and is still checked -->
+                                    <TextBlock Text="Snooze" Style="{StaticResource FieldLabel}" />
+                                    <DockPanel Visibility="{Binding IsSnoozed, Converter={StaticResource BoolToVis}}">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Wake it up" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                Command="{Binding SnoozeCommand}" CommandParameter="" ToolTip="Its news are toasts again" />
+                                        <TextBlock Text="{x:Static core:Glyphs.CalendarClock}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SnoozeText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <WrapPanel Visibility="{Binding NotSnoozed, Converter={StaticResource BoolToVis}}">
+                                        <Button Style="{StaticResource GhostButton}" Content="A week" Margin="0,0,6,6" Command="{Binding SnoozeCommand}" CommandParameter="week" />
+                                        <Button Style="{StaticResource GhostButton}" Content="A month" Margin="0,0,6,6" Command="{Binding SnoozeCommand}" CommandParameter="month" />
+                                        <Button Style="{StaticResource GhostButton}" Content="Three months" Margin="0,0,6,6" Command="{Binding SnoozeCommand}" CommandParameter="quarter" />
+                                        <Button Style="{StaticResource GhostButton}" Content="{Binding SnoozeRealText}" Margin="0,0,6,6" Command="{Binding SnoozeCommand}" CommandParameter="release"
+                                                ToolTip="{Binding SnoozeRealTip}" />
+                                    </WrapPanel>
+                                    <TextBlock Text="No toasts while it's snoozed, and its news don't count as new — it stays here and is still checked." Style="{StaticResource Caption}"
+                                               TextWrapping="Wrap" Margin="0,2,0,0" />
 
                                     <!-- 1.5.19: its group and your tags -->
                                     <TextBlock Text="Group" Style="{StaticResource FieldLabel}" />

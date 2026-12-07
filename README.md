@@ -601,6 +601,8 @@ without connecting a profile; disconnecting keeps them.
 * **Many at once** (2.0.0) — paste a list of links into the box, or an awesome list's address: they're listed (a list's
   projects with what it says of each, under its headings) — find in the list and *Follow all*. Without a token they're
   read a few at a time, as GitHub's hourly limit allows.
+* **Snooze** (2.0.0) — right-click a project you follow → *Snooze*: no toasts for a week, a month, three months, or
+  until its next release (an issue: until it's closed or merged). It stays in the list and is still checked.
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -953,9 +955,10 @@ words that become the day's, projects and boards made from them, your own saved,
 the menus), following one issue or pull request (links read, GitHub's answers, following, comments, closed, merged,
 open again, the list, the panel) and whether a project is alive (GitHub's answers read, the words, when it's read again,
 "still counting", "not modified", quiet, archived, empty and big projects, the list's marks, kept) and following many at
-once (pasted links, awesome lists and Markdown files read, the hour's limit, the next check, ones GitHub doesn't have),
-with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
-`Clean`, `Template`, `Issue`, `Alive` or `Many`).
+once (pasted links, awesome lists and Markdown files read, the hour's limit, the next check, ones GitHub doesn't have)
+and snoozing (for a time, till its next release or till it's closed, what wakes it, what's counted), with screenshots
+in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
+`Issue`, `Alive`, `Many` or `Snooze`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited
