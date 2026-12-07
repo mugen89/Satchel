@@ -82,6 +82,14 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - It's read when you follow it, then once a day (every three days without a token); what hasn't changed answers "not
     modified".
   - Its language, licence and age are a line under its description now.
+- **GitHub → Following: many at once** — paste a list of links, or an awesome list's address:
+  - Paste several links (or lines of owner/name) into the box: they're listed, and **Follow all** follows them together.
+    The box takes several lines now (Shift+Enter starts one).
+  - An awesome list's address — a project called awesome-something, or a link to a README or a Markdown file — lists the
+    projects it names, with what it says of each and the heading it's under. Find in the list, then *Follow these*;
+    *Follow awesome-… itself* follows the list's own project.
+  - Without a token they're read a few at a time, as GitHub's hourly limit allows — the rest at the next check, first.
+    One GitHub doesn't have isn't followed (you're told which). Following more than 20 at once asks first.
 
 ### Fixed
 

@@ -656,19 +656,32 @@ public sealed partial class GitHubService
         {
             var now = DateTime.Now;
             int budget = HasFollowToken ? 400 : force || only != null ? 24 : 10;
+            // 2.0.0: ones followed with many at once and not read yet go first (never checked), with more of the hour
+            if (only == null && following.Items.Any(GitHubUpdates.IsWaiting)) budget = Math.Max(budget, ManyBudget);
             var minAge = HasFollowToken ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(2);
             var due = following.Items
                 .Where(f => only != null ? string.Equals(f.Key, only, StringComparison.OrdinalIgnoreCase) : force || f.CheckedAt is not { } at || now - at >= minAge)
                 .OrderBy(f => f.CheckedAt ?? DateTime.MinValue).ToList();
+            var missing = new List<string>();
             foreach (var f in due)
             {
                 if (budget <= 0) break;
+                bool waiting = GitHubUpdates.IsWaiting(f);
                 var r = await CheckOneAsync(f, force: force || only != null);
                 budget -= r.Spent;
                 if (r.Change != null) changes.Add(r.Change);
                 if (r.Limited) { limited = true; break; }
-                // 2.0.0: how lively it is — once a day with a token, every three days without (and only with enough of the budget left)
-                if (HealthReads && !r.Failed && !r.NotFound && !f.IsIssue)
+                // 2.0.0: one followed with many at once that GitHub doesn't have (or not for this token) isn't followed after all —
+                // nor one that turns out to be renamed to one you follow
+                if (waiting && (r.NotFound || following.Items.Any(x => x != f && string.Equals(x.Key, f.Key, StringComparison.OrdinalIgnoreCase))))
+                {
+                    following.Items.Remove(f);
+                    if (r.NotFound) missing.Add(f.Key);
+                    continue;
+                }
+                // 2.0.0: how lively it is — once a day with a token, every three days without (and only with enough of the budget left;
+                // not yet for one just read for the first time without a token: the others waiting go first)
+                if (HealthReads && !r.Failed && !r.NotFound && !f.IsIssue && (HasFollowToken || !waiting))
                 {
                     bool full = HealthDue(f, now, HasFollowToken, byHand: only != null) && (HasFollowToken || budget >= GitHubAlive.Cost);
                     bool weeks = !full && f.Health is { WeeksPending: true } && budget > 0;
@@ -686,6 +699,8 @@ public sealed partial class GitHubService
                 : "";
             await SaveFollowingAsync();
             if (!quiet && following.Notify) AnnounceFollowing(changes);
+            // 2.0.0: said even in a quiet check — you asked for them a moment ago (a hidden private tab says nothing)
+            if (missing.Count > 0 && !Core.PrivacyState.IsTabHidden("GitHub")) _toasts.Warning(GitHubUpdates.MissingText(missing));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {

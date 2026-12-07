@@ -210,11 +210,18 @@ public sealed record GitHubIssueLine(string Title, string Text, string When, str
 }
 
 /// <summary>A project to pick from: a search result, someone's project or one you starred.</summary>
-public sealed record GitHubPick(GitHubRepo Repo, bool IsFollowed)
+/// <param name="Known">Read from GitHub (stars, language, the last push) — 2.0.0: not for pasted links and a list's projects.</param>
+/// <param name="Section">2.0.0: the list's heading it's under.</param>
+/// <param name="Number">2.0.0: an issue's or a pull request's number (0 = the project).</param>
+public sealed record GitHubPick(GitHubRepo Repo, bool IsFollowed, bool Known = true, string Section = "", int Number = 0)
 {
     public string FullName => Repo.FullName;
+    /// <summary>"owner/name", or "owner/name#123".</summary>
+    public string Key => Number > 0 ? $"{Repo.FullName}#{Number}" : Repo.FullName;
     public string Owner => Repo.Owner;
-    public string Name => Repo.Name;
+    public string Name => Number > 0 ? $"{Repo.Name} #{Number}" : Repo.Name;
+    public bool HasSection => Section.Length > 0;
+    public string SectionText => Section.Length > 0 ? "under " + Section : "";
     public string Description => Repo.Description;
     public bool HasDescription => Repo.Description.Length > 0;
     public string Language => Repo.Language;
@@ -253,7 +260,9 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     /// <summary>The project's name — an issue's or a pull request's title (2.0.0).</summary>
     public string Heading => Follow.IsIssue ? Follow.Issue?.Title is { Length: > 0 } t ? t : $"#{Follow.Number}" : Follow.FullName;
     /// <summary>The project's description — "microsoft/terminal #812 · pull request by someone · opened 3 Mar 2026" for an issue.</summary>
-    public string Description => Follow.IsIssue ? IssueLine() : Follow.Repo?.Description is { Length: > 0 } d ? d : "No description";
+    public string Description => Follow.IsIssue ? IssueLine()
+        : Follow.Repo == null ? "Not read from GitHub yet — it's read at the next check."
+        : Follow.Repo.Description is { Length: > 0 } d ? d : "No description";
     /// <summary>2.0.0: "C# · MIT licence · on GitHub since 2019" — a project's language and licence (they were a tile before).</summary>
     public string Identity => Follow.IsIssue || Follow.Repo is not { } r ? "" : string.Join(" · ", new[]
     {
@@ -548,6 +557,17 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     [ObservableProperty] private bool _isWorking;
     [ObservableProperty] private IReadOnlyList<GitHubPick> _picks = [];
     [ObservableProperty] private string _picksTitle = "";
+    /// <summary>Where the picks came from: "search", "profile", "stars" — 2.0.0: "paste" (links pasted), "list" (an awesome list).</summary>
+    [ObservableProperty] private string _picksKind = "";
+    /// <summary>2.0.0: finds in a long list of picks (a name, a word, a heading).</summary>
+    [ObservableProperty] private string _picksFilter = "";
+    /// <summary>The picks the filter finds — at most <see cref="MostShownPicks"/>.</summary>
+    [ObservableProperty] private IReadOnlyList<GitHubPick> _shownPicks = [];
+    /// <summary>2.0.0: the list the picks came from.</summary>
+    private GitHubListAddress? _list;
+    public const int MostShownPicks = 100;
+    /// <summary>2.0.0: following more than this many at once asks first.</summary>
+    public const int ManyAsk = 20;
     [ObservableProperty] private IReadOnlyList<GitHubFollowRow> _rows = [];
     /// <summary>The list in its groups (1.5.19); one plain section while there are no groups.</summary>
     [ObservableProperty] private IReadOnlyList<GitHubFollowGroupView> _sections = [];
@@ -571,6 +591,33 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     private int _total;
 
     public bool HasPicks => Picks.Count > 0;
+    /// <summary>2.0.0: many to follow at once — pasted links or a list.</summary>
+    public bool IsBatch => PicksKind is "paste" or "list";
+    public bool ShowPicksFilter => IsBatch && Picks.Count > 8;
+    /// <summary>Not followed yet, of the ones the filter finds.</summary>
+    public int ToFollowCount => MatchingPicks().Count(p => !p.IsFollowed);
+    public bool CanFollowAll => IsBatch && ToFollowCount > 0;
+    public string FollowAllText => ToFollowCount == 1 ? "Follow it" : PicksFilter.Trim().Length > 0 ? $"Follow these {ToFollowCount:#,0}" : $"Follow all {ToFollowCount:#,0}";
+    public string PicksCountText
+    {
+        get
+        {
+            if (!IsBatch) return "";
+            var matching = MatchingPicks().Count();
+            int followed = Picks.Count(p => p.IsFollowed);
+            var parts = new List<string>
+            {
+                PicksFilter.Trim().Length > 0 ? $"{matching:#,0} of {Picks.Count:#,0} found"
+                : PicksKind == "list" ? (Picks.Count == 1 ? "1 project" : $"{Picks.Count:#,0} projects") : $"{Picks.Count:#,0} found"
+            };
+            if (matching > ShownPicks.Count) parts.Add($"the first {ShownPicks.Count:#,0} shown — find to narrow it");
+            if (followed > 0) parts.Add($"you follow {followed:#,0} already");
+            return string.Join(" · ", parts);
+        }
+    }
+    /// <summary>2.0.0: the awesome list itself can be followed too (its README's project).</summary>
+    public bool CanFollowList => PicksKind == "list" && _list is { IsReadme: true } l && _github.FindFollowed(l.FullName) == null;
+    public string FollowListText => _list == null ? "" : $"Follow {_list.Name} itself";
     public bool HasRows => _total > 0;
     public bool IsEmpty => _total == 0;
     public bool HasChips => Chips.Count > 0;
@@ -600,7 +647,37 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         }
     }
 
-    partial void OnPicksChanged(IReadOnlyList<GitHubPick> value) => OnPropertyChanged(nameof(HasPicks));
+    partial void OnPicksChanged(IReadOnlyList<GitHubPick> value) => PicksChanged();
+    partial void OnPicksFilterChanged(string value) => PicksChanged();
+    partial void OnPicksKindChanged(string value) => PicksChanged();
+
+    private void PicksChanged()
+    {
+        ShownPicks = MatchingPicks().Take(MostShownPicks).ToList();
+        OnPropertyChanged(nameof(HasPicks));
+        OnPropertyChanged(nameof(IsBatch));
+        OnPropertyChanged(nameof(ShowPicksFilter));
+        OnPropertyChanged(nameof(ToFollowCount));
+        OnPropertyChanged(nameof(CanFollowAll));
+        OnPropertyChanged(nameof(FollowAllText));
+        OnPropertyChanged(nameof(PicksCountText));
+        OnPropertyChanged(nameof(CanFollowList));
+        OnPropertyChanged(nameof(FollowListText));
+    }
+
+    /// <summary>The picks the filter finds: every word in the name, what the list says of it or its heading.</summary>
+    private IEnumerable<GitHubPick> MatchingPicks()
+    {
+        var words = PicksFilter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return words.Length == 0 ? Picks : Picks.Where(p => words.All(w => p.Key.Contains(w, StringComparison.CurrentCultureIgnoreCase)
+            || p.Description.Contains(w, StringComparison.CurrentCultureIgnoreCase) || p.Section.Contains(w, StringComparison.CurrentCultureIgnoreCase)));
+    }
+
+    /// <summary>Which picks you follow now.</summary>
+    private void RefreshPicks()
+    {
+        if (HasPicks) Picks = Picks.Select(p => p with { IsFollowed = _github.FindFollowedKey(p.Key) != null }).ToList();
+    }
     partial void OnUpdatesChanged(IReadOnlyList<GitHubFollowUpdateRow> value) => OnPropertyChanged(nameof(HasUpdates));
     partial void OnNewCountChanged(int value) => OnPropertyChanged(nameof(HasNew));
     partial void OnFilterChanged(string value) => Fill();
@@ -780,12 +857,19 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     private async Task Follow()
     {
         InputError = "";
+        // 2.0.0: several links at once — listed, to follow all of them or some
+        var many = GitHubUpdates.ReadMany(Input);
+        if (many.Count > 1) { ShowPasted(many); return; }
+        // 2.0.0: an awesome list (or a Markdown file of links) — its projects, to pick from
+        if (GitHubUpdates.ReadListAddress(Input) is { } list) { await ShowListAsync(list); return; }
         var (kind, value) = GitHubUpdates.ReadInput(Input);
+        // 2.0.0: one link among other words
+        if (kind is "" or "search" && many.Count == 1) (kind, value) = (many[0].Contains('#', StringComparison.Ordinal) ? "issue" : "repo", many[0]);
         switch (kind)
         {
             case "":
                 InputError = Input.Trim().Length == 0
-                    ? "Paste a link to a project, an issue or a pull request, type owner/name — or a few words to search GitHub."
+                    ? "Paste a link to a project, an issue or a pull request (or several, or an awesome list's), type owner/name — or a few words to search GitHub."
                     : "That isn't a link to a project, an issue or a pull request on GitHub.";
                 return;
             case "repo":
@@ -807,8 +891,97 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     private async Task Pick(GitHubPick? pick)
     {
         if (pick == null) return;
-        if (pick.IsFollowed) { await OpenAsync(pick.FullName); return; }
-        await FollowNameAsync(pick.FullName);
+        if (pick.IsFollowed) { await OpenAsync(pick.Key); return; }
+        if (pick.Number > 0) await FollowIssueKeyAsync(pick.Key);
+        else await FollowNameAsync(pick.FullName);
+        RefreshPicks();
+    }
+
+    /// <summary>2.0.0: the links pasted, listed.</summary>
+    private void ShowPasted(List<string> keys)
+    {
+        _list = null;
+        PicksFilter = "";
+        PicksKind = "paste";
+        PicksTitle = "In what you pasted";
+        Picks = keys.Select(k => PickOf(k, "", "")).ToList();
+    }
+
+    /// <summary>2.0.0: an awesome list's projects (or a Markdown file's), listed — one request.</summary>
+    private async Task ShowListAsync(GitHubListAddress list)
+    {
+        IsWorking = true;
+        try
+        {
+            var (text, problem) = await _github.ReadListAsync(list);
+            if (problem != null || text == null) { InputError = problem ?? "Couldn't read the list."; return; }
+            var found = GitHubUpdates.ReadListProjects(text, list.FullName);
+            // a README or a file that names no other projects: its project is followed, as a link inside a project always was
+            if (found.Count == 0) { await FollowNameAsync(list.FullName); return; }
+            _list = list;
+            PicksFilter = "";
+            PicksKind = "list";
+            PicksTitle = $"Listed in {list.Name}";
+            Picks = found.Select(p => PickOf(p.Key, p.Description, p.Section)).ToList();
+        }
+        finally { IsWorking = false; }
+    }
+
+    /// <summary>A pick from a name alone (and what a list says of it): not read from GitHub.</summary>
+    private GitHubPick PickOf(string key, string description, string section)
+    {
+        var issue = GitHubUpdates.ParseIssueKey(key);
+        var full = issue?.FullName ?? key;
+        var slash = full.IndexOf('/');
+        var repo = new GitHubRepo
+        {
+            FullName = full, Owner = full[..slash], Name = full[(slash + 1)..],
+            HtmlUrl = issue is { } i ? $"https://github.com/{full}/issues/{i.Number}" : "https://github.com/" + full,
+            Description = issue != null && description.Length == 0 ? "An issue or a pull request" : description
+        };
+        return new GitHubPick(repo, _github.FindFollowedKey(key) != null, Known: false, Section: section, Number: issue?.Number ?? 0);
+    }
+
+    /// <summary>2.0.0: follows every one listed (that the filter finds) you don't follow yet — more than <see cref="ManyAsk"/> asks first.</summary>
+    [RelayCommand]
+    private async Task FollowAll()
+    {
+        var keys = MatchingPicks().Where(p => !p.IsFollowed).Select(p => p.Key).ToList();
+        if (keys.Count == 0) return;
+        if (keys.Count > ManyAsk && !await _dialogs.ConfirmAsync($"Follow {keys.Count:#,0} at once?",
+                _github.HasFollowToken
+                    ? "They're listed now and read from GitHub straight away — the rest of them at the next check, if there are very many."
+                    : "Without a token GitHub allows 60 requests an hour, so they're listed now and read a few at a time, over the next checks. A token (under Yours) reads them all at once.",
+                "Follow them"))
+            return;
+        IsWorking = true;
+        try
+        {
+            var r = await _github.FollowManyAsync(keys);
+            if (r.Problem != null) { InputError = r.Problem; return; }
+            if (PicksKind == "paste") Input = "";
+            if (r.Added.Count > 0)
+            {
+                var text = "Following " + GitHubUpdates.ManyText(r.Added.Count(f => !f.IsIssue), r.Added.Count(f => f.IsIssue));
+                if (r.Waiting > 0) text += r.Read == 0 ? " — they're read at the next check" : $" — {r.Read:#,0} read now, the other {r.Waiting:#,0} at the next check";
+                if (r.Already > 0) text += r.Already == 1 ? " (one you followed already)" : $" ({r.Already:#,0} you followed already)";
+                _toasts.Success(text);
+            }
+            else if (r.Missing.Count == 0) _toasts.Info("You follow them all already");
+            if (r.Missing.Count > 0) _toasts.Warning(GitHubUpdates.MissingText(r.Missing));
+            RefreshPicks();
+            Fill();
+        }
+        finally { IsWorking = false; }
+    }
+
+    /// <summary>2.0.0: the awesome list's own project, followed too.</summary>
+    [RelayCommand]
+    private async Task FollowList()
+    {
+        if (_list is not { IsReadme: true } list) return;
+        await FollowNameAsync(list.FullName, open: false);
+        PicksChanged();
     }
 
     [RelayCommand] private Task ShowStars() => ShowPicksAsync("stars", "", "Projects you starred");
@@ -816,8 +989,11 @@ public sealed partial class GitHubFollowingSection : ObservableObject
     [RelayCommand]
     private void ClosePicks()
     {
+        _list = null;
         Picks = [];
         PicksTitle = "";
+        PicksKind = "";
+        PicksFilter = "";
     }
 
     private async Task ShowPicksAsync(string kind, string value, string title)
@@ -828,6 +1004,9 @@ public sealed partial class GitHubFollowingSection : ObservableObject
             var (repos, problem) = await _github.FindProjectsAsync(kind, value);
             if (problem != null) { InputError = problem; return; }
             if (repos.Count == 0) { InputError = kind == "stars" ? "You haven't starred any projects yet." : kind == "profile" ? $"{value} has no public projects." : "Nothing found on GitHub."; return; }
+            _list = null;
+            PicksFilter = "";
+            PicksKind = kind;
             PicksTitle = title;
             Picks = repos.Select(r => new GitHubPick(r, _github.FindFollowed(r.FullName) != null)).ToList();
         }
@@ -857,7 +1036,7 @@ public sealed partial class GitHubFollowingSection : ObservableObject
                 // 2.0.0: how lively it is, read now
                 _ = _github.ReadHealthAsync(item);
             }
-            if (HasPicks) Picks = Picks.Select(p => p with { IsFollowed = _github.FindFollowed(p.FullName) != null }).ToList();
+            RefreshPicks();
             Fill();
             if (open) await OpenAsync(item.Key);
             return true;

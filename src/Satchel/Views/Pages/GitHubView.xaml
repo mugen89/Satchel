@@ -364,8 +364,10 @@
                                     <Ellipse Width="7" Height="7" Margin="0,0,4,0" VerticalAlignment="Center" Fill="{Binding LanguageColor, Converter={StaticResource PaletteBrush}}" />
                                     <TextBlock Text="{Binding Language}" Style="{StaticResource Caption}" FontSize="11" />
                                 </StackPanel>
-                                <TextBlock Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0"><Run Text="★ " /><Run Text="{Binding StarsText, Mode=OneWay}" /></TextBlock>
-                                <TextBlock Text="{Binding PushedText}" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" />
+                                <!-- 2.0.0: the list's heading it's under -->
+                                <TextBlock Text="{Binding SectionText}" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" Visibility="{Binding HasSection, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" Visibility="{Binding Known, Converter={StaticResource BoolToVis}}"><Run Text="★ " /><Run Text="{Binding StarsText, Mode=OneWay}" /></TextBlock>
+                                <TextBlock Text="{Binding PushedText}" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" Visibility="{Binding PushedText, Converter={StaticResource HasValueToVis}}" />
                                 <TextBlock Text="fork" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" Visibility="{Binding IsFork, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="archived" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,10,0" Foreground="{DynamicResource WarningBrush}"
                                            Visibility="{Binding IsArchived, Converter={StaticResource BoolToVis}}" />
@@ -767,8 +769,10 @@
                                 <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Follow" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding FollowCommand}" MinWidth="104"
                                         Margin="10,0,0,0" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" ToolTip="Follow the project, the issue or the pull request — or search, or list someone's projects" />
                                 <c:Spinner DockPanel.Dock="Right" Width="18" Height="18" Margin="10,0,0,0" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}" />
-                                <TextBox x:Name="FollowBox" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" MinHeight="36"
-                                         b:Ui.Placeholder="Paste a link to a project, an issue or a pull request, type owner/name (like microsoft/terminal) or owner/name#123 — or a few words to search GitHub"
+                                <!-- 2.0.0: a list of links pastes whole (Shift+Enter starts a line) -->
+                                <TextBox x:Name="FollowBox" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" MaxHeight="140"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                         b:Ui.Placeholder="Paste a link to a project, an issue or a pull request — or several, or an awesome list's — type owner/name (like microsoft/terminal) or owner/name#123, or a few words to search GitHub"
                                          b:Ui.EnterCommand="{Binding FollowCommand}" b:Ui.EscapeCommand="{Binding ClosePicksCommand}" b:Ui.FocusOnChange="{Binding FocusTick}" />
                             </DockPanel>
                             <TextBlock Text="{Binding InputError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding InputError, Converter={StaticResource HasValueToVis}}" />
@@ -780,10 +784,25 @@
                             <StackPanel Margin="0,12,0,0" Visibility="{Binding HasPicks, Converter={StaticResource BoolToVis}}">
                                 <DockPanel Margin="0,0,0,6">
                                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding ClosePicksCommand}" ToolTip="Close the list (Esc)" />
+                                    <!-- 2.0.0: an awesome list can be followed itself too -->
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{Binding FollowListText}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
+                                            Command="{Binding FollowListCommand}" Visibility="{Binding CanFollowList, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="Follow the list's own project too — its new commits are the projects it adds" />
                                     <TextBlock Text="{Binding PicksTitle}" Style="{StaticResource Overline}" VerticalAlignment="Center" />
                                 </DockPanel>
+                                <!-- 2.0.0: many at once — pasted links, an awesome list -->
+                                <DockPanel Margin="0,0,0,6" Visibility="{Binding IsBatch, Converter={StaticResource BoolToVis}}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{Binding FollowAllText}" b:Ui.Icon="{x:Static core:Glyphs.Add}" MinWidth="120" Margin="10,0,0,0"
+                                            VerticalAlignment="Top" Command="{Binding FollowAllCommand}" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}"
+                                            Visibility="{Binding CanFollowAll, Converter={StaticResource BoolToVis}}" ToolTip="Follow every one listed here that you don't follow yet" />
+                                    <StackPanel>
+                                        <TextBox Style="{StaticResource SearchBox}" Text="{Binding PicksFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}" MinHeight="32" Margin="0,0,0,6"
+                                                 b:Ui.Placeholder="Find in the list — a name, a word, a heading" Visibility="{Binding ShowPicksFilter, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Text="{Binding PicksCountText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
                                 <ScrollViewer MaxHeight="400" VerticalScrollBarVisibility="Auto" b:Ui.WheelPassThrough="True">
-                                    <ItemsControl ItemsSource="{Binding Picks}" ItemTemplate="{StaticResource PickRow}" Focusable="False" />
+                                    <ItemsControl ItemsSource="{Binding ShownPicks}" ItemTemplate="{StaticResource PickRow}" Focusable="False" />
                                 </ScrollViewer>
                             </StackPanel>
                         </StackPanel>
@@ -794,7 +813,7 @@
                         <StackPanel>
                             <TextBlock Text="You don't follow any projects yet" Style="{StaticResource Subtitle}" FontSize="15" />
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" TextTrimming="None"
-                                       Text="Follow the apps and libraries you use: when one puts out a release it shows here marked New, with its notes and download links, and a toast says so. Paste a link to any project on GitHub (or to anything inside it), a link to someone's profile to pick from their projects, or search by name. For each one you choose what counts as news: releases, pre-releases too, or every commit." />
+                                       Text="Follow the apps and libraries you use: when one puts out a release it shows here marked New, with its notes and download links, and a toast says so. Paste a link to any project on GitHub (or to anything inside it), a list of links, an awesome list's address or a link to someone's profile to pick from, or search by name. For each one you choose what counts as news: releases, pre-releases too, or every commit." />
                         </StackPanel>
                     </Border>
 

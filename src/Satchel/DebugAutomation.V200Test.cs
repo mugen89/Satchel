@@ -39,7 +39,8 @@ namespace Satchel;
 /// TagPins, TagSuggest, TagPalette, TagLook. A clean-up pass (DebugAutomation.V200Cleanup.cs): CleanScan, CleanKeep, CleanPutAway,
 /// CleanMonthly, CleanPage, CleanLook. Templates (DebugAutomation.V200Templates.cs): TemplateReady, TemplateUse, TemplateSave,
 /// TemplatePage, TemplateLook. Follow one issue or pull request (DebugAutomation.V200Issues.cs): IssueRead, IssueFollow, IssueNews, IssueLook.
-/// Is it alive? (DebugAutomation.V200Alive.cs): AliveRead, AliveFollow, AliveLook.
+/// Is it alive? (DebugAutomation.V200Alive.cs): AliveRead, AliveFollow, AliveLook. Follow many at once (DebugAutomation.V200Many.cs):
+/// ManyRead, ManyFollow, ManyList, ManyLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -174,6 +175,10 @@ internal static partial class DebugAutomation
                          ("AliveRead", () => AliveRead200(log)),
                          ("AliveFollow", () => AliveFollow200Async(vm, log)),
                          ("AliveLook", () => AliveLook200Async(window, vm, dir, log)),
+                         ("ManyRead", () => ManyRead200(log)),
+                         ("ManyFollow", () => ManyFollow200Async(vm, log)),
+                         ("ManyList", () => ManyList200Async(vm, log)),
+                         ("ManyLook", () => ManyLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
@@ -271,6 +276,12 @@ internal static partial class DebugAutomation
         public int LeftOf(string token)
         {
             lock (_left) return _left.TryGetValue(token, out var n) ? n : -1;
+        }
+
+        /// <summary>Item 17: what's left of a token's hour, from now on.</summary>
+        public void SetLeft(string token, int left)
+        {
+            lock (_left) _left[token] = left;
         }
     }
 

@@ -598,6 +598,9 @@ without connecting a profile; disconnecting keeps them.
   why (its last commit, releases a year, how its issues are answered), with stars lately, open issues apart from pull
   requests and a chart of its commits a week. Quiet and archived ones are marked in the list; you're told when one is
   archived. Read once a day (every three days without a token).
+* **Many at once** (2.0.0) — paste a list of links into the box, or an awesome list's address: they're listed (a list's
+  projects with what it says of each, under its headings) — find in the list and *Follow all*. Without a token they're
+  read a few at a time, as GitHub's hourly limit allows.
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -949,9 +952,10 @@ keep, put away and delete each kind with Undo, the monthly note, the page), temp
 words that become the day's, projects and boards made from them, your own saved, used, renamed and deleted with Undo,
 the menus), following one issue or pull request (links read, GitHub's answers, following, comments, closed, merged,
 open again, the list, the panel) and whether a project is alive (GitHub's answers read, the words, when it's read again,
-"still counting", "not modified", quiet, archived, empty and big projects, the list's marks, kept), with screenshots in
-light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
-`Issue` or `Alive`).
+"still counting", "not modified", quiet, archived, empty and big projects, the list's marks, kept) and following many at
+once (pasted links, awesome lists and Markdown files read, the hour's limit, the next check, ones GitHub doesn't have),
+with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
+`Clean`, `Template`, `Issue`, `Alive` or `Many`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited
