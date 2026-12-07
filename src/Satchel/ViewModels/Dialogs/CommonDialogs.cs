@@ -33,6 +33,33 @@ public sealed partial class ConfirmDialogViewModel : DialogViewModel
     private void Confirm() => Close(true);
 }
 
+/// <summary>2.0.0: a date to pick — "A due date for 3 tasks". Gives the date (no time), or nothing when cancelled.</summary>
+public sealed partial class PickDateDialogViewModel : DialogViewModel
+{
+    public PickDateDialogViewModel(string title, string? message, DateTime initial, string confirmText = "Set")
+    {
+        Title = title;
+        Message = message;
+        ConfirmText = confirmText;
+        _date = initial.Date;
+    }
+
+    public string Title { get; }
+    public string? Message { get; }
+    public string ConfirmText { get; }
+    public bool HasMessage => !string.IsNullOrWhiteSpace(Message);
+    public override double DialogWidth => 400;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    private DateTime? _date;
+
+    private bool CanConfirm => Date.HasValue;
+
+    [RelayCommand(CanExecute = nameof(CanConfirm))]
+    private void Confirm() => Close(Date!.Value.Date);
+}
+
 public sealed partial class PromptDialogViewModel : DialogViewModel
 {
     private readonly bool _allowEmpty;

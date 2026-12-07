@@ -50,6 +50,22 @@ public partial class TasksView : UserControl
 
     private void FocusQuickAdd() => QuickAddBox.Focus();
 
+    /// <summary>2.0.0: Esc lets the picked tasks go; Ctrl+A picks every task shown — not while typing in a box.</summary>
+    private void OnPreviewKey(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (_vm == null || System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox) return;
+        if (e.Key == System.Windows.Input.Key.Escape && _vm.IsPicking)
+        {
+            _vm.ClearPicks();
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.A && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control && _vm.Detail == null)
+        {
+            _vm.PickAllCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnQuickAddFocus(object sender, RoutedEventArgs e) =>
         QuickAddBorder.SetResourceReference(Border.BorderBrushProperty, QuickAddBox.IsKeyboardFocused ? "AccentBrush" : "StrokeBrush");
 

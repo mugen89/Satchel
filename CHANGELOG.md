@@ -117,6 +117,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
     under it. Satchel reads it back too, with its groups, tags and notes.
   - Adding one back asks first. One you follow already keeps its own and gets the list's tags (and its note and
     group when it has none). Any other file with links to GitHub lists its projects to follow all or some.
+- **Tasks: many at once** — Ctrl-click tasks to pick them, Shift-click to pick every one in between:
+  - A bar in place of the quick add gives them all one date (today, tomorrow, next week or one you pick — a task with
+    a time keeps its time — or none), one list, one priority, a tag or a few, or takes a tag off; Done and Delete too.
+  - Each says how many it changed, with Undo. Esc lets them go, Ctrl+A picks every task shown. The board too.
 
 ### Fixed
 

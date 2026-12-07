@@ -59,6 +59,8 @@ public partial class TaskItem : Entity
     /// <summary>Display helpers filled in by the Tasks page (list name and color for smart views).</summary>
     [ObservableProperty][property: NotMapped] private string _listName = "";
     [ObservableProperty][property: NotMapped] private string _listColor = "slate";
+    /// <summary>2.0.0: picked on the Tasks page (Ctrl- or Shift-click), for one date, list, priority or tag for all.</summary>
+    [ObservableProperty][property: NotMapped] private bool _isPicked;
 
     [NotMapped] public double SubtaskProgress => SubtaskItems.Count == 0 ? 0 : (double)SubtaskItems.Count(s => s.IsDone) / SubtaskItems.Count;
 

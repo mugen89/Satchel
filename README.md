@@ -111,6 +111,9 @@ hide each kind, and *Unlinked too* shows everything. Private items stay out of i
 **Tasks** — My day, Upcoming, lists, natural quick-add (`Call Ana tomorrow 5pm !high #work`), list and kanban views,
 subtasks, reminders and **repeating tasks** (daily, weekdays, weekly, every other week, monthly, yearly or every
 *n* days/weeks/months — also from quick-add: `Water plants every monday`). Completing one creates the next.
+**Many at once** (2.0.0): Ctrl-click tasks to pick them, Shift-click to pick every one in between, then give them
+all one date, list, priority or tag, take a tag off, mark them done or delete them — each with Undo (`Esc` lets them
+go, `Ctrl+A` picks every task shown).
 
 **Calendar** — month/week/agenda, drag to reschedule or resize, recurring events, coloured calendars, tasks and
 birthdays on the calendar, `.ics` import/export. **Everything with a date** from the other tabs is there too, each with
@@ -761,6 +764,7 @@ Settings → Key bindings changes the keys for tabs and for private items; the d
 | `Ctrl+Alt+Space` in any app | Quick capture: a note or a task | `Ctrl+click` a tab in the sidebar | Open it beside the tab you're in |
 | `F6` | The other side (side by side) | `Ctrl+W` | One tab again / a tab's window back into the main one |
 | `↓` in a tag box | The tags you use (`Enter` or `Tab` takes one) | `#car` in `Ctrl+K` | That tag's page |
+| `Ctrl+click`, `Shift+click` a task | Pick it, pick every one in between | `Ctrl+A`, `Esc` in Tasks | Pick every task shown, let them go |
 
 ## Project structure
 
@@ -968,8 +972,10 @@ and snoozing (for a time, till its next release or till it's closed, what wakes 
 since your version (versions read and compared, the page, pages back, a program's version) and who visits your
 repositories (days kept past GitHub's 14, sites and pages that drop out, what a check reads, the panel, kept and
 forgotten) and the list as a file (.json and Markdown written and read back, added back, merged, other files, a
-damaged one, offline), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`,
-`Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit` or `AsFile`).
+damaged one, offline) and tasks many at once (Ctrl- and Shift-click, the list and the board, one date, list, priority
+or tag for all, done and deleted, each undone), with screenshots in light and dark (`--debug-v200-only <part,part>`
+runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`,
+`AsFile` or `Pick`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

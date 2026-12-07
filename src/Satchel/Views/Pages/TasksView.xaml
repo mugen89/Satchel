@@ -6,7 +6,8 @@
              xmlns:core="clr-namespace:Satchel.Core"
              xmlns:s="clr-namespace:Satchel.Services"
              xmlns:m="clr-namespace:Satchel.Models"
-             xmlns:vm="clr-namespace:Satchel.ViewModels">
+             xmlns:vm="clr-namespace:Satchel.ViewModels"
+             PreviewKeyDown="OnPreviewKey">
     <UserControl.Resources>
         <ContextMenu x:Key="TaskMenu" x:Shared="False">
             <MenuItem Header="Open" Icon="{x:Static core:Glyphs.Edit}"
@@ -136,12 +137,17 @@
                     <Setter TargetName="dueText" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                     <Setter TargetName="dueIcon" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 </DataTrigger>
+                <!-- 2.0.0: picked (Ctrl- or Shift-click) -->
+                <DataTrigger Binding="{Binding IsPicked}" Value="True">
+                    <Setter TargetName="row" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                    <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
         <!-- ===== Card (board view) ===== -->
         <DataTemplate x:Key="TaskCard" DataType="{x:Type m:TaskItem}">
-            <Button Style="{StaticResource CardButton}" Padding="12,10" Margin="0,0,0,8"
+            <Button x:Name="card" Style="{StaticResource CardButton}" Padding="12,10" Margin="0,0,0,8"
                     Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" ContextMenu="{StaticResource TaskMenu}">
                 <StackPanel>
@@ -183,6 +189,10 @@
                 <DataTrigger Binding="{Binding IsOverdue}" Value="True">
                     <Setter TargetName="due" Property="Background" Value="{DynamicResource DangerSubtleBrush}" />
                     <Setter TargetName="dueText" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPicked}" Value="True">
+                    <Setter TargetName="card" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                    <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -290,8 +300,83 @@
                 </StackPanel>
             </DockPanel>
 
+            <!-- 2.0.0: many at once — what to do with the picked tasks (in place of the quick add while there are some) -->
+            <Border Grid.Row="1" Margin="0,0,0,16" Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource Radius}" Padding="14,6,8,6" MinHeight="48" Visibility="{Binding IsPicking, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Close}" Command="{Binding ClearPicksCommand}"
+                            ToolTip="Let them go (Esc)" VerticalAlignment="Center" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{Binding PickAllText}" Command="{Binding PickAllCommand}" FontSize="12"
+                            Margin="0,0,12,0" VerticalAlignment="Center" ToolTip="Ctrl+A" Visibility="{Binding CanPickAll, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding PickedText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <WrapPanel VerticalAlignment="Center">
+                        <Button Style="{StaticResource GhostButton}" Content="Due" b:Ui.Icon="{x:Static core:Glyphs.Calendar}" b:Ui.MenuOnClick="True" Tag="{Binding}"
+                                Margin="0,2,6,2" ToolTip="One date for all of them">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Today" Command="{Binding PlacementTarget.Tag.DuePickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="0" />
+                                    <MenuItem Header="Tomorrow" Command="{Binding PlacementTarget.Tag.DuePickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="1" />
+                                    <MenuItem Header="Next week" Command="{Binding PlacementTarget.Tag.DuePickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="7" />
+                                    <MenuItem Header="Pick a date…" Icon="{x:Static core:Glyphs.Calendar}" Command="{Binding PlacementTarget.Tag.DuePickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="pick" />
+                                    <Separator />
+                                    <MenuItem Header="No date" Command="{Binding PlacementTarget.Tag.DuePickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="-1" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" Content="List" b:Ui.Icon="{x:Static core:Glyphs.List}" b:Ui.MenuOnClick="True" Tag="{Binding}"
+                                Margin="0,2,6,2" ToolTip="Move them all to one list">
+                            <Button.ContextMenu>
+                                <ContextMenu ItemsSource="{Binding PlacementTarget.Tag.ListChoices, RelativeSource={RelativeSource Self}}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding Name}" />
+                                            <Setter Property="Command" Value="{Binding PlacementTarget.Tag.MovePickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Setter Property="CommandParameter" Value="{Binding}" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" Content="Priority" b:Ui.Icon="{x:Static core:Glyphs.Flag}" b:Ui.MenuOnClick="True" Tag="{Binding}"
+                                Margin="0,2,6,2" ToolTip="One priority for all of them">
+                            <Button.ContextMenu>
+                                <ContextMenu ItemsSource="{x:Static vm:TaskDetailViewModel.Priorities}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding Label}" />
+                                            <Setter Property="Command" Value="{Binding PlacementTarget.Tag.PriorityPickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Setter Property="CommandParameter" Value="{Binding}" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" Content="Tag…" b:Ui.Icon="{x:Static core:Glyphs.Tag}" Command="{Binding TagPickedCommand}" Margin="0,2,6,2"
+                                ToolTip="A tag (or a few) for all of them — each keeps the tags it has" />
+                        <Button Style="{StaticResource GhostButton}" Content="Untag" b:Ui.MenuOnClick="True" Tag="{Binding}" Margin="0,2,6,2" ToolTip="Take a tag off all of them"
+                                Visibility="{Binding HasPickedTags, Converter={StaticResource BoolToVis}}">
+                            <Button.ContextMenu>
+                                <ContextMenu ItemsSource="{Binding PlacementTarget.Tag.PickedTags, RelativeSource={RelativeSource Self}}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding}" />
+                                            <Setter Property="HeaderStringFormat" Value="#{0}" />
+                                            <Setter Property="Command" Value="{Binding PlacementTarget.Tag.UntagPickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Setter Property="CommandParameter" Value="{Binding}" />
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" Content="{Binding DonePickedText}" b:Ui.Icon="{x:Static core:Glyphs.Check}" Command="{Binding DonePickedCommand}" Margin="0,2,6,2" />
+                        <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeletePickedCommand}" Margin="0,2,6,2"
+                                ToolTip="Into Recently deleted — Undo puts them back" />
+                    </WrapPanel>
+                </DockPanel>
+            </Border>
+
             <!-- Quick add -->
-            <StackPanel Grid.Row="1" Margin="0,0,0,16">
+            <StackPanel Grid.Row="1" Margin="0,0,0,16" Visibility="{Binding IsPicking, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                 <Border x:Name="QuickAddBorder" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
                         CornerRadius="{DynamicResource Radius}" Padding="14,0" MinHeight="48">
                     <DockPanel>

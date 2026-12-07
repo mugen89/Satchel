@@ -275,6 +275,7 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
         foreach (var name in new[] { nameof(IsSmartView), nameof(IsCompletedView), nameof(CanReorder), nameof(HasCompleted), nameof(ShowCompletedSection),
                      nameof(IsEmpty), nameof(HeaderTitle), nameof(HeaderSubtitle), nameof(OpenCount), nameof(CompletedHeader), nameof(EmptyTitle), nameof(EmptyText) })
             OnPropertyChanged(name);
+        PrunePicks();
     }
 
     private void SyncGroups(List<(string Title, bool Overdue, List<TaskItem> Items)> target)
@@ -348,8 +349,9 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
     public override void OnNewShortcut() => QuickAddFocusRequested?.Invoke();
     public event Action? QuickAddFocusRequested;
 
+    /// <summary>A click on a task opens it — 2.0.0: with Ctrl it's picked (or let go), with Shift every task shown from the last one clicked.</summary>
     [RelayCommand]
-    private Task Select(TaskItem? task) => task == null ? Task.CompletedTask : SelectAsync(task);
+    private Task Select(TaskItem? task) => task == null ? Task.CompletedTask : ClickAsync(task, System.Windows.Input.Keyboard.Modifiers);
 
     public async Task SelectAsync(TaskItem task)
     {
@@ -431,6 +433,308 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
     }
 
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "…" : s;
+
+    // ----- 2.0.0: many at once — Ctrl- and Shift-click, then one date, list, priority or tag for all -----
+
+    /// <summary>The tasks picked (Ctrl- and Shift-click), in the order they were picked.</summary>
+    public ObservableCollection<TaskItem> Picked { get; } = [];
+    /// <summary>Where a Shift-click picks from: the task last clicked (opened or picked).</summary>
+    private TaskItem? _anchor;
+    public bool IsPicking => Picked.Count > 0;
+    public string PickedText => Picked.Count == 1 ? "1 task picked" : $"{Picked.Count:#,0} tasks picked";
+    /// <summary>"Pick all 12" — while some of those shown aren't picked.</summary>
+    public bool CanPickAll => IsPicking && Shown().Any(t => !t.IsPicked);
+    public string PickAllText => $"Pick all {Shown().Count():#,0}";
+    /// <summary>The tags the picked ones have, to take off.</summary>
+    public IReadOnlyList<string> PickedTags => Picked.SelectMany(t => t.TagList).Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(t => t, StringComparer.CurrentCultureIgnoreCase).ToList();
+    public bool HasPickedTags => Picked.Any(t => t.HasTags);
+    /// <summary>"Done" — "Not done" when every one picked is done.</summary>
+    public string DonePickedText => IsPicking && Picked.All(t => t.IsDone) ? "Not done" : "Done";
+
+    /// <summary>
+    /// A click: a plain one opens the task (and lets the picked ones go); Ctrl picks it or lets it go; Shift picks every task shown
+    /// from the one clicked last (Ctrl+Shift adds them to the ones picked). The task that's open when picking begins is picked too.
+    /// </summary>
+    public async Task ClickAsync(TaskItem task, System.Windows.Input.ModifierKeys modifiers)
+    {
+        bool ctrl = modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control), shift = modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift);
+        if (!ctrl && !shift)
+        {
+            ClearPicks();
+            _anchor = task;
+            await SelectAsync(task);
+            return;
+        }
+        if (Detail?.Task is { } open)
+        {
+            await CloseDetailAsync();
+            if (!IsPicking && !ReferenceEquals(open, task) && Shown().Contains(open))
+            {
+                Pick(open);
+                _anchor = open;
+            }
+        }
+        var shown = Shown().ToList();
+        int from = _anchor == null ? -1 : shown.IndexOf(_anchor), to = shown.IndexOf(task);
+        if (shift && from >= 0 && to >= 0 && from != to)
+        {
+            if (!ctrl) ClearPicks();
+            for (int i = Math.Min(from, to); i <= Math.Max(from, to); i++) Pick(shown[i]);
+        }
+        else
+        {
+            if (task.IsPicked) Unpick(task);
+            else Pick(task);
+            _anchor = task;
+        }
+        PicksChanged();
+    }
+
+    private void Pick(TaskItem t)
+    {
+        if (t.IsPicked && Picked.Contains(t)) return;
+        t.IsPicked = true;
+        Picked.Add(t);
+    }
+
+    private void Unpick(TaskItem t)
+    {
+        t.IsPicked = false;
+        Picked.Remove(t);
+    }
+
+    /// <summary>Lets the picked ones go (Esc).</summary>
+    [RelayCommand]
+    public void ClearPicks()
+    {
+        if (Picked.Count == 0) return;
+        foreach (var t in Picked) t.IsPicked = false;
+        Picked.Clear();
+        PicksChanged();
+    }
+
+    /// <summary>Picks every task shown (Ctrl+A).</summary>
+    [RelayCommand]
+    private async Task PickAll()
+    {
+        if (Detail != null) await CloseDetailAsync();
+        foreach (var t in Shown()) Pick(t);
+        PicksChanged();
+    }
+
+    /// <summary>The tasks shown, in the order they're shown (the board: column by column).</summary>
+    private IEnumerable<TaskItem> Shown() => IsBoardView
+        ? TodoColumn.Concat(ProgressColumn).Concat(DoneColumn)
+        : Groups.SelectMany(g => g.Items).Concat(ShowCompletedSection && ShowCompleted ? CompletedTasks : []);
+
+    /// <summary>One no longer shown (another list, a search, done and folded away) isn't picked any more.</summary>
+    private void PrunePicks()
+    {
+        if (Picked.Count == 0) return;
+        var shown = Shown().ToHashSet();
+        foreach (var t in Picked.Where(t => !shown.Contains(t)).ToList()) Unpick(t);
+        PicksChanged();
+    }
+
+    private void PicksChanged()
+    {
+        foreach (var name in new[] { nameof(IsPicking), nameof(PickedText), nameof(CanPickAll), nameof(PickAllText), nameof(PickedTags), nameof(HasPickedTags), nameof(DonePickedText) })
+            OnPropertyChanged(name);
+    }
+
+    private static string Count(int n) => n == 1 ? "1 task" : $"{n:#,0} tasks";
+
+    private sealed record TaskWas(TaskItem Task, DateTime? Due, bool DueHasTime, int? ListId, TaskPriority Priority, string Tags);
+
+    /// <summary>Changes the picked tasks (<paramref name="change"/> says whether it changed one), saves them and says so — Undo puts them back.</summary>
+    private async Task ForPickedAsync(Func<TaskItem, bool> change, Func<int, string> said)
+    {
+        var tasks = Picked.ToList();
+        if (tasks.Count == 0) return;
+        var was = tasks.Select(t => new TaskWas(t, t.DueDate, t.DueHasTime, t.ListId, t.Priority, t.Tags)).ToList();
+        var changed = tasks.Where(change).ToList();
+        if (changed.Count == 0)
+        {
+            _toasts.Info(tasks.Count == 1 ? "It's that way already" : "They're that way already");
+            return;
+        }
+        foreach (var t in changed) t.UpdatedAt = DateTime.Now;
+        await _store.UpdateRangeAsync(changed);
+        ApplyFilter();
+        _toasts.Show(said(changed.Count), ToastKind.Success, "Undo", async () =>
+        {
+            foreach (var w in was.Where(w => changed.Contains(w.Task)))
+            {
+                w.Task.DueDate = w.Due;
+                w.Task.DueHasTime = w.DueHasTime;
+                w.Task.ListId = w.ListId;
+                w.Task.Priority = w.Priority;
+                w.Task.Tags = w.Tags;
+                w.Task.UpdatedAt = DateTime.Now;
+            }
+            await _store.UpdateRangeAsync(changed);
+            ApplyFilter();
+        });
+    }
+
+    /// <summary>One date for all: "0" today, "1" tomorrow, "7" in a week, "-1" none, "pick" — a date picked.</summary>
+    [RelayCommand]
+    private async Task DuePicked(string? when)
+    {
+        if (!IsPicking) return;
+        DateTime? due;
+        if (when == "pick")
+        {
+            var first = Picked.Select(t => t.DueDate?.Date).FirstOrDefault(d => d != null);
+            if (await _dialogs.ShowAsync(new Dialogs.PickDateDialogViewModel($"A due date for {Count(Picked.Count)}", "Each keeps its own time of day, if it has one — the date is the same for all.", first ?? DateTime.Today)) is not DateTime d) return;
+            due = d.Date;
+        }
+        else if (int.TryParse(when, NumberStyles.Integer, CultureInfo.InvariantCulture, out var days)) due = days < 0 ? null : DateTime.Today.AddDays(days);
+        else return;
+        await DueForPickedAsync(due);
+    }
+
+    /// <summary>The picked tasks are due that day (a task with a time keeps its time); null: no date.</summary>
+    public Task DueForPickedAsync(DateTime? due) => ForPickedAsync(t =>
+    {
+        var next = due is { } d ? (t.DueHasTime && t.DueDate is { } old ? d.Date + old.TimeOfDay : d.Date) : (DateTime?)null;
+        if (next == t.DueDate) return false;
+        t.DueDate = next;
+        if (next == null) t.DueHasTime = false;
+        return true;
+    }, n => due is { } d ? $"{Count(n)} due {DayWords(d)}" : $"No date on {Count(n)}");
+
+    /// <summary>"today", "tomorrow", "on Friday", "on Mon, 14 Dec".</summary>
+    private static string DayWords(DateTime d) => Math.Abs((d.Date - DateTime.Today).Days) <= 1
+        ? Format.FriendlyDay(d).ToLower(CultureInfo.CurrentCulture)
+        : "on " + Format.FriendlyDay(d);
+
+    /// <summary>All into one list (the Inbox: its Id is 0).</summary>
+    [RelayCommand]
+    private Task MovePicked(TaskList? list)
+    {
+        if (list == null) return Task.CompletedTask;
+        int? id = list.Id == 0 ? null : list.Id;
+        var name = id == null ? "the Inbox" : list.Name;
+        return ForPickedAsync(t =>
+        {
+            if (t.ListId == id) return false;
+            t.ListId = id;
+            return true;
+        }, n => $"{Count(n)} moved to {name}");
+    }
+
+    [RelayCommand]
+    private Task PriorityPicked(Choice<TaskPriority>? choice)
+    {
+        if (choice == null) return Task.CompletedTask;
+        var p = choice.Value;
+        return ForPickedAsync(t =>
+        {
+            if (t.Priority == p) return false;
+            t.Priority = p;
+            return true;
+        }, n => p == TaskPriority.None ? $"No priority on {Count(n)}" : $"{Count(n)}: {choice.Label.ToLower(CultureInfo.CurrentCulture)} priority");
+    }
+
+    /// <summary>A tag (or a few: "home, weekend") for all — asked.</summary>
+    [RelayCommand]
+    private async Task TagPicked()
+    {
+        if (!IsPicking) return;
+        var text = await _dialogs.PromptAsync($"Tag {Count(Picked.Count)}", "One tag, or a few with commas — each keeps the tags it has.", "", "e.g. home, weekend", "Tag");
+        if (string.IsNullOrWhiteSpace(text)) return;
+        await TagForPickedAsync(text);
+    }
+
+    /// <summary>The tags in <paramref name="text"/> ("#home, weekend") added to every picked task.</summary>
+    public Task TagForPickedAsync(string text)
+    {
+        var add = Note.SplitTags(text);
+        if (add.Count == 0) return Task.CompletedTask;
+        var words = string.Join(" ", add.Select(t => "#" + t));
+        return ForPickedAsync(t =>
+        {
+            var have = t.TagList.ToList();
+            var missing = add.Where(a => !have.Contains(a, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (missing.Count == 0) return false;
+            t.Tags = string.Join(", ", have.Concat(missing));
+            return true;
+        }, n => $"{Count(n)} tagged {words}");
+    }
+
+    /// <summary>A tag taken off every picked task that has it.</summary>
+    [RelayCommand]
+    private Task UntagPicked(string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) return Task.CompletedTask;
+        return ForPickedAsync(t =>
+        {
+            var have = t.TagList.ToList();
+            if (have.RemoveAll(x => string.Equals(x, tag, StringComparison.OrdinalIgnoreCase)) == 0) return false;
+            t.Tags = string.Join(", ", have);
+            return true;
+        }, n => $"#{tag} taken off {Count(n)}");
+    }
+
+    /// <summary>Done — a repeating one gets its next time; when every one picked is done already, they're not done any more.</summary>
+    [RelayCommand]
+    private async Task DonePicked()
+    {
+        if (!IsPicking) return;
+        bool undo = Picked.All(t => t.IsDone);
+        var tasks = Picked.Where(t => t.IsDone == undo).ToList();
+        foreach (var t in tasks)
+        {
+            t.IsDone = !undo;
+            t.UpdatedAt = DateTime.Now;
+        }
+        await _store.UpdateRangeAsync(tasks);
+        var nexts = new List<(TaskItem Task, TaskItem Next)>();
+        if (!undo)
+            foreach (var t in tasks)
+                if (await HandleCompletedAsync(t, announce: false) is { } next) nexts.Add((t, next));
+        ApplyFilter();
+        var text = undo ? $"{Count(tasks.Count)} not done" : $"Completed {Count(tasks.Count)}" + (nexts.Count == 0 ? "" : nexts.Count == 1 ? " — one repeats" : $" — {nexts.Count} repeat");
+        _toasts.Show(text, ToastKind.Success, "Undo", async () =>
+        {
+            foreach (var t in tasks) t.IsDone = undo;
+            // the next times of a repeat, taken back: the series moves back to the task
+            foreach (var (t, next) in nexts)
+            {
+                t.Repeat = next.Repeat;
+                _all.Remove(next);
+                await _store.DeleteForGoodAsync(next);
+            }
+            await _store.UpdateRangeAsync(tasks);
+            ApplyFilter();
+        });
+    }
+
+    /// <summary>All of them into Recently deleted, as one — Undo puts them back.</summary>
+    [RelayCommand]
+    private async Task DeletePicked()
+    {
+        var tasks = Picked.ToList();
+        if (tasks.Count == 0) return;
+        if (Detail != null && tasks.Contains(Detail.Task)) { Detail.Dispose(); Detail = null; }
+        var entry = await _store.BinAsync(tasks.Cast<Entity>().ToList(), db => { db.RemoveRange(tasks); db.SaveChanges(); });
+        foreach (var t in tasks) _all.Remove(t);
+        ClearPicks();
+        ApplyFilter();
+        _toasts.Show($"{Count(tasks.Count)} deleted", ToastKind.Info, "Undo", async () =>
+        {
+            if (entry is int id) await _store.RestoreFromBinAsync(id);
+            else
+            {
+                foreach (var t in tasks) t.Id = 0;
+                await _store.AddRangeAsync(tasks);
+            }
+            // read again (the one open opens again as it is)
+            await RefreshInPlaceAsync();
+        });
+    }
 
     [RelayCommand]
     private async Task Delete(TaskItem? task)
