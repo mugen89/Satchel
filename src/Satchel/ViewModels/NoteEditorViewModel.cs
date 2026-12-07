@@ -10,6 +10,7 @@ using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
 using Satchel.Security;
+using Satchel.Services;
 
 namespace Satchel.ViewModels;
 
@@ -137,6 +138,40 @@ public sealed partial class NoteEditorViewModel : ObservableObject, IDisposable
 
     /// <summary>Raised before saving so the view can push un-debounced edits (rich text) into the note.</summary>
     public event Action? FlushRequested;
+
+    /// <summary>2.0.0: the view puts these lines in at the caret (a text note: text read from a picture).</summary>
+    public event Action<IReadOnlyList<string>>? InsertLinesRequested;
+
+    /// <summary>
+    /// 2.0.0: lines into the note (text read from a picture) — at the caret in a text note, items at the end of a list, lines
+    /// at the end of code. Says where.
+    /// </summary>
+    public string AddLines(IReadOnlyList<string> lines)
+    {
+        if (lines.Count == 0) return "";
+        if (IsList)
+        {
+            NewItemIndent = 0;
+            NewItemText = string.Join("\n", lines);
+            AddItemCommand.Execute(null);
+            return lines.Count == 1 ? "an item" : "as items";
+        }
+        if (IsCode)
+        {
+            var code = (Note.Content ?? "").TrimEnd('\r', '\n');
+            Note.Content = (code.Length > 0 ? code + "\n" : "") + string.Join("\n", lines);
+            return "at the end";
+        }
+        if (InsertLinesRequested != null)
+        {
+            InsertLinesRequested(lines);
+            return "at the caret";
+        }
+        var (content, plain) = RichTextUtil.Append(Note.Content, lines);
+        Note.Content = content;
+        Note.PlainText = plain;
+        return "at the end";
+    }
 
     public async Task SaveAsync()
     {

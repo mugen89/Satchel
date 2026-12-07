@@ -273,13 +273,15 @@
                     <Button x:Name="NewMenuButton" Style="{StaticResource IconButtonAccent}" Width="32" Height="30" HorizontalAlignment="Right" Margin="0,0,3,0"
                             Content="{x:Static core:Glyphs.ChevronDown}" FontSize="10" b:Ui.MenuOnClick="True" ToolTip="More note types, or one from a template">
                         <Button.ContextMenu>
-                            <!-- the kinds of note, a line (a style of its own: the items' style is for menu items), then (2.0.0) a template -->
+                            <!-- the kinds of note, a line (a style of its own: the items' style is for menu items), then (2.0.0) a template, and
+                                 text from a picture -->
                             <ContextMenu>
                                 <ContextMenu.ItemsSource>
                                     <CompositeCollection>
                                         <CollectionContainer Collection="{x:Static vm:NotesViewModel.NewTypes}" />
                                         <Separator Style="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}" />
                                         <CollectionContainer Collection="{x:Static vm:NotesViewModel.FromTemplateChoices}" />
+                                        <CollectionContainer Collection="{x:Static vm:NotesViewModel.FromPictureChoices}" />
                                     </CompositeCollection>
                                 </ContextMenu.ItemsSource>
                                 <ContextMenu.ItemContainerStyle>

@@ -106,6 +106,9 @@ public partial class NotesView : UserControl
         if (sender is MenuItem { DataContext: Choice<NoteType> choice }) _vm?.NewNoteCommand.Execute(choice.Value);
         // 2.0.0: From a template…
         else if (sender is MenuItem { DataContext: Choice<string> { Value: "templates" } }) _vm?.NewFromTemplateCommand.Execute(null);
+        // 2.0.0: Text from a picture… / from a copied picture
+        else if (sender is MenuItem { DataContext: Choice<string> { Value: "picture-file" or "picture-copied" } picture })
+            _vm?.NewFromPictureCommand.Execute(picture.Value == "picture-file" ? "file" : "copied");
     }
 
     private async void OnCardItemClick(object sender, RoutedEventArgs e)

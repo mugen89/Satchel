@@ -46,6 +46,10 @@
                             <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.AddBox}" Command="{Binding Owner.DuplicateCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="Save as a template…" Icon="{x:Static core:Glyphs.Page}" Command="{Binding Owner.SaveAsTemplateCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="Export as Markdown…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding Owner.ExportCommand}" CommandParameter="{Binding Note}" />
+                            <MenuItem Header="Text from a picture…" Icon="{x:Static core:Glyphs.Picture}" Command="{Binding Owner.TextFromPictureCommand}" CommandParameter="file"
+                                      ToolTip="Windows reads the text in a picture, on this computer — it goes in at the caret (in a list: as items)" />
+                            <MenuItem Header="Text from a copied picture" Icon="{x:Static core:Glyphs.Photo}" Command="{Binding Owner.TextFromPictureCommand}" CommandParameter="copied"
+                                      ToolTip="A screenshot (Win+Shift+S) or a picture copied — Windows reads its text, on this computer" />
                             <MenuItem Header="{Binding Owner.ShowOutline, Converter={StaticResource BoolToString}, ConverterParameter='Hide the outline|Show the outline'}"
                                       Icon="{x:Static core:Glyphs.List}" Command="{Binding Owner.ToggleOutlineCommand}"
                                       Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"

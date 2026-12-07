@@ -520,6 +520,34 @@ public partial class RichTextEditor : UserControl
         MarkDirty();
     }
 
+    /// <summary>2.0.0: lines as paragraphs at the caret (text read from a picture) — in the caret's line when it's empty, else after it.</summary>
+    public void InsertLines(IReadOnlyList<string> lines)
+    {
+        if (lines.Count == 0) return;
+        if (!Rtb.Selection.IsEmpty) Rtb.Selection.Text = "";
+        var at = Rtb.CaretPosition.Paragraph;
+        Paragraph? last = null;
+        int from = 0;
+        if (at != null && new TextRange(at.ContentStart, at.ContentEnd).Text.Trim().Length == 0)
+        {
+            at.Inlines.Clear();
+            at.Inlines.Add(new Run(lines[0]));
+            last = at;
+            from = 1;
+        }
+        Block? after = last ?? at;
+        foreach (var line in lines.Skip(from))
+        {
+            var p = new Paragraph(new Run(line));
+            if (after != null) after.SiblingBlocks.InsertAfter(after, p);
+            else Rtb.Document.Blocks.Add(p);
+            after = p;
+            last = p;
+        }
+        Rtb.CaretPosition = last!.ContentEnd;
+        MarkDirty();
+    }
+
     private void MarkDirty()
     {
         _dirty = true;

@@ -124,6 +124,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Notes: an outline beside long notes** — a text note with two headings or more that doesn't fit on the
   screen lists its headings beside the text (in focus mode or on a wide window) or under an *Outline* button by the
   toolbar. A click on one goes there; the one you're in is marked as you scroll. Its ✕ hides it, ⋯ brings it back.
+- **Notes: text from a picture** — Windows reads the text in a picture, on this computer and offline: New note ▾ →
+  *Text from a picture…* or *Text from a copied picture* (a screenshot: Win+Shift+S) makes a note of it; the note's ⋯
+  menu puts it into the note that's open (at the caret; in a checklist, as items).
 
 ### Fixed
 

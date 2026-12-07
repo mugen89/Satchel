@@ -21,11 +21,13 @@ public partial class NoteEditorView : UserControl
             {
                 _vm.FocusItemRequested -= FocusItem;
                 _vm.FlushRequested -= FlushEditors;
+                _vm.InsertLinesRequested -= InsertLines;
             }
             _vm = e.NewValue as NoteEditorViewModel;
             if (_vm == null) return;
             _vm.FocusItemRequested += FocusItem;
             _vm.FlushRequested += FlushEditors;
+            _vm.InsertLinesRequested += InsertLines;
             Dispatcher.BeginInvoke(DispatcherPriority.Input, InitialFocus);
         };
         Unloaded += (_, _) => Rich.Flush();
@@ -35,6 +37,9 @@ public partial class NoteEditorView : UserControl
     {
         if (_vm?.IsText == true) Rich.Flush();
     }
+
+    /// <summary>2.0.0: text read from a picture, at the caret.</summary>
+    private void InsertLines(IReadOnlyList<string> lines) => Rich.InsertLines(lines);
 
     private void InitialFocus()
     {

@@ -616,10 +616,11 @@ internal static partial class DebugAutomation
                 menu.PlacementTarget = view!.NewMenuButton;
                 menu.IsOpen = true;
                 await Task.Delay(400);
-                var last = menu.ItemContainerGenerator.ContainerFromIndex(menu.Items.Count - 1) as MenuItem;
+                // (then, 2.0.0's item 24, text from a picture)
+                var last = menu.ItemContainerGenerator.ContainerFromIndex(NotesViewModel.NewTypes.Count + 1) as MenuItem;
                 var first = menu.ItemContainerGenerator.ContainerFromIndex(0) as MenuItem;
-                Check(log, menu.Items.Count == NotesViewModel.NewTypes.Count + 2 && last?.Header as string == "From a template…" && last.Icon as string == Glyphs.Page
-                           && first?.Header as string == NotesViewModel.NewTypes[0].Label && menu.Items[NotesViewModel.NewTypes.Count] is Separator,
+                Check(log, menu.Items.Count == NotesViewModel.NewTypes.Count + 2 + NotesViewModel.FromPictureChoices.Count && last?.Header as string == "From a template…"
+                           && last.Icon as string == Glyphs.Page && first?.Header as string == NotesViewModel.NewTypes[0].Label && menu.Items[NotesViewModel.NewTypes.Count] is Separator,
                     $"New note ▾: {NotesViewModel.NewTypes.Count} kinds of note, a line, “{last?.Header}” ({first?.Header} first)");
                 last?.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, last));
                 menu.IsOpen = false;

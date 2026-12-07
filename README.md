@@ -96,6 +96,9 @@ from earlier years. Step back through past days.
 tags, pinning, colours, archive, trash with undo, Markdown export.
 * **An outline beside long notes** (2.0.0): a long text note with two headings or more (H1, H2) lists them beside
   the text — or under an *Outline* button when there's no room — to jump to, with the one you're in marked.
+* **Text from a picture** (2.0.0): New note ▾ → *Text from a picture…* or *Text from a copied picture* (a
+  screenshot: `Win+Shift+S`) — Windows' own text recognition reads it, offline; the note's ⋯ menu puts the text into
+  the note that's open. It reads the languages Windows has text recognition for (Settings → Time & language).
 * **Checklists with sub-items**: Tab / Shift+Tab move an item (and everything under it) a level in or out; ticking an item
   ticks everything under it, and an item is ticked when all its sub-items are. Parents show "2/3". Paste a list from
   anywhere: indents become levels and `- [ ]`, `[x]`, ☐ ☑, bullets and numbers are understood. Same rules in text notes
@@ -976,9 +979,11 @@ repositories (days kept past GitHub's 14, sites and pages that drop out, what a 
 forgotten) and the list as a file (.json and Markdown written and read back, added back, merged, other files, a
 damaged one, offline) and tasks many at once (Ctrl- and Shift-click, the list and the board, one date, list, priority
 or tag for all, done and deleted, each undone) and the outline beside long notes (which lines are headings, beside
-the text or under a button, jumping, where you are), with screenshots in light and dark (`--debug-v200-only
-<part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`,
-`Since`, `Visit`, `AsFile`, `Pick` or `Outline`).
+the text or under a button, jumping, where you are) and text from a picture (Windows reads pictures drawn for
+it — see-through, too wide, blank, not a picture — into a new note, a text note at the caret, a checklist, a code
+note), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
+`Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline` or
+`Ocr`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited
