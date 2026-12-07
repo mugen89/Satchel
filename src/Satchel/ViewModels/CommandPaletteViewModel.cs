@@ -309,6 +309,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             Go("Insights", Glyphs.Pulse, "charts stats statistics activity"),
             Go("Recent", Glyphs.History, "recently changed edited modified recent history latest last edits what changed", "Recently changed"),
             Go("Bin", Glyphs.Delete, "recently deleted trash bin recycle restore undelete put back", "Recently deleted"),
+            // 2.0.0: templates
+            Nav("New note from a template", Glyphs.Page, "Notes", "templates", "template weekly review meeting notes trip plan game idea checklist"),
+            Nav("New project from a template", Glyphs.Page, "Projects", "templates", "template trip plan game idea moving house event party"),
+            Nav("New board from a template", Glyphs.Page, "Board", "templates", "template weekly review game idea trip plan meeting brainstorm"),
             Go("Cleanup", Glyphs.Broom, "clean up cleanup stale tidy declutter overdue unread feeds unwatched channels never opened bookmarks old notes archive unfollow", "Clean-up"),
             Go("Settings", Glyphs.Settings, "preferences options"),
             new() { Title = "Lock now", Glyph = Glyphs.Lock, Kind = "Security", Keywords = "lock sign out", Run = () => _session.LockAsync() },

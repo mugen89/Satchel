@@ -28,6 +28,7 @@
         <ResourceDictionary Source="Dialogs/InvoiceDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/HomeDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/MealDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/TemplateDialogs.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <DataTemplate DataType="{x:Type vm:LockViewModel}">

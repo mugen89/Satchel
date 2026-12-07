@@ -140,11 +140,14 @@ public sealed partial class RecentViewModel : PageViewModel
         {
             if (BinKinds.Listed(batch.Key.ItemType) is not { } kind) continue;
             var list = batch.ToList();
+            // (the tab it was noted in: most kinds have one, a template's is the tab it makes things for)
+            string TabOf(RecentChange c) => string.IsNullOrEmpty(c.Tab) ? kind.Tab : c.Tab;
             if (list.Count >= 3)
             {
+                var tab = TabOf(list[0]);
                 rows.Add(new RecentRow
                 {
-                    Tab = kind.Tab, TabTitle = TabTitle(kind.Tab), Glyph = TabGlyph(kind.Tab),
+                    Tab = tab, TabTitle = TabTitle(tab), Glyph = TabGlyph(tab),
                     Title = $"{TitleOf(list[0], kind)}, {TitleOf(list[1], kind)} and {list.Count - 2:#,0} more",
                     What = kind.Text(list.Count), ChangedAt = batch.Key.ChangedAt, IsNew = list.All(c => IsNew(c, since)), Count = list.Count
                 });
@@ -152,9 +155,10 @@ public sealed partial class RecentViewModel : PageViewModel
             }
             foreach (var c in list)
             {
+                var tab = TabOf(c);
                 rows.Add(new RecentRow
                 {
-                    Tab = kind.Tab, TabTitle = TabTitle(kind.Tab), Glyph = TabGlyph(kind.Tab), Title = TitleOf(c, kind),
+                    Tab = tab, TabTitle = TabTitle(tab), Glyph = TabGlyph(tab), Title = TitleOf(c, kind),
                     What = kind.One, ChangedAt = c.ChangedAt, IsNew = IsNew(c, since), Open = kind.Open?.Invoke(c.ItemId)
                 });
             }

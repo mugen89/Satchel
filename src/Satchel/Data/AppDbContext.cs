@@ -156,6 +156,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<TagInfo> TagInfos => Set<TagInfo>();
     // 2.0.0: A clean-up pass — what you kept when it asked (a kind and an id)
     public DbSet<CleanupMark> CleanupMarks => Set<CleanupMark>();
+    // 2.0.0: Templates — your own notes, projects and boards to make again
+    public DbSet<TemplateItem> TemplateItems => Set<TemplateItem>();
 
     /// <summary>2.0.0: a delete into Recently deleted is running on this context: what it changes on the way isn't anybody's edit.</summary>
     internal bool Binning { get; set; }
@@ -551,6 +553,9 @@ public sealed class AppDbContext : DbContext
         Filter<BinEntry>(x => (HiddenTabs & x.TabBits) == 0 && (ShowPrivate || !x.IsPrivate));
         // 2.0.0: a tag's own row goes with the Tags tab
         Filter<TagInfo>(x => (HiddenTabs & TabBits.Tags) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: a template hides with the tab it makes things for, and when it's private (saved from something private)
+        Filter<TemplateItem>(x => (HiddenTabs & (x.Kind == "project" ? TabBits.Projects : x.Kind == "board" ? TabBits.Board : TabBits.Notes)) == 0
+                                  && (ShowPrivate || !x.IsPrivate));
 
         // Everything else only looks at its own flag.
         var own = typeof(AppDbContext).GetMethod(nameof(OwnFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;

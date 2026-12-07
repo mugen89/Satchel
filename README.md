@@ -645,6 +645,12 @@ watching, bookmarks never opened and notes untouched for a year. Keep each (not 
 it away in one click — a task's date comes off, a feed or a channel is unfollowed, a bookmark or a note is archived —
 each with Undo. Once a month a note in the bell says how many there are (Settings → General).
 
+**Templates** (2.0.0, in Notes, Projects and Board) — start a note, a project or a board from a ready-made weekly review,
+game idea, trip plan or meeting notes, or from one of your own (*Save as a template…* on any note, project or board). A
+project from a template gets its milestones and tasks dated from today, its notes and its board; {date}, {week} and the
+like become the day's. New note ▾ or New project ▾ → *From a template…*, Board options → *New board from a template…*,
+or `Ctrl+K`.
+
 ## Customization
 
 Settings → Appearance: 9 themes (none purple), 14 accent colours or any hex, font, interface size,
@@ -931,9 +937,11 @@ and notes, with screenshots (`--debug-v1519-only <part,part>` runs some); `--deb
 several GitHub accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN checks, numbering, sums, the page), tabs in
 their own windows, the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey),
 side by side, pins, Recently deleted, Recently changed, tags across tabs (one tag however it's written, rename and
-merge, taking one off, a tag's page, pins, suggestions, Ctrl+K) and the clean-up pass (what's stale and what isn't,
-keep, put away and delete each kind with Undo, the monthly note, the page), with screenshots in light and dark
-(`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag` or `Clean`).
+merge, taking one off, a tag's page, pins, suggestions, Ctrl+K), the clean-up pass (what's stale and what isn't,
+keep, put away and delete each kind with Undo, the monthly note, the page) and templates (the ready-made ones and the
+words that become the day's, projects and boards made from them, your own saved, used, renamed and deleted with Undo,
+the menus), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
+`Tag`, `Clean` or `Template`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

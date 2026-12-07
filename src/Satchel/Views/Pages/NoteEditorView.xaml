@@ -44,6 +44,7 @@
                         <ContextMenu>
                             <MenuItem Header="Copy as text" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyContentCommand}" />
                             <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.AddBox}" Command="{Binding Owner.DuplicateCommand}" CommandParameter="{Binding Note}" />
+                            <MenuItem Header="Save as a template…" Icon="{x:Static core:Glyphs.Page}" Command="{Binding Owner.SaveAsTemplateCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="Export as Markdown…" Icon="{x:Static core:Glyphs.Export}" Command="{Binding Owner.ExportCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="Archive" Icon="{x:Static core:Glyphs.Archive}" Command="{Binding Owner.ToggleArchiveCommand}" CommandParameter="{Binding Note}" />
                             <MenuItem Header="{Binding Note.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}" Icon="{x:Static core:Glyphs.Hide}"

@@ -52,6 +52,9 @@
             </MenuItem>
             <MenuItem Header="Duplicate" Icon="{x:Static core:Glyphs.Copy}"
                       Command="{Binding PlacementTarget.Tag.DuplicateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+            <!-- 2.0.0: new notes can start from it -->
+            <MenuItem Header="Save as a template…" Icon="{x:Static core:Glyphs.Page}"
+                      Command="{Binding PlacementTarget.Tag.SaveAsTemplateCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
             <MenuItem Header="Export as Markdown…" Icon="{x:Static core:Glyphs.Export}"
                       Command="{Binding PlacementTarget.Tag.ExportCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
             <MenuItem Header="Archive / unarchive" Icon="{x:Static core:Glyphs.Archive}"
@@ -268,9 +271,17 @@
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,0,40,0" Command="{Binding NewNoteCommand}"
                             CommandParameter="{x:Static m:NoteType.Text}" ToolTip="New note (Ctrl+N)" />
                     <Button x:Name="NewMenuButton" Style="{StaticResource IconButtonAccent}" Width="32" Height="30" HorizontalAlignment="Right" Margin="0,0,3,0"
-                            Content="{x:Static core:Glyphs.ChevronDown}" FontSize="10" b:Ui.MenuOnClick="True" ToolTip="More note types">
+                            Content="{x:Static core:Glyphs.ChevronDown}" FontSize="10" b:Ui.MenuOnClick="True" ToolTip="More note types, or one from a template">
                         <Button.ContextMenu>
-                            <ContextMenu ItemsSource="{x:Static vm:NotesViewModel.NewTypes}">
+                            <!-- the kinds of note, a line (a style of its own: the items' style is for menu items), then (2.0.0) a template -->
+                            <ContextMenu>
+                                <ContextMenu.ItemsSource>
+                                    <CompositeCollection>
+                                        <CollectionContainer Collection="{x:Static vm:NotesViewModel.NewTypes}" />
+                                        <Separator Style="{StaticResource {x:Static MenuItem.SeparatorStyleKey}}" />
+                                        <CollectionContainer Collection="{x:Static vm:NotesViewModel.FromTemplateChoices}" />
+                                    </CompositeCollection>
+                                </ContextMenu.ItemsSource>
                                 <ContextMenu.ItemContainerStyle>
                                     <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                         <Setter Property="Header" Value="{Binding Label}" />

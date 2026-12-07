@@ -104,6 +104,8 @@ public partial class NotesView : UserControl
     private void OnNewTypeClick(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { DataContext: Choice<NoteType> choice }) _vm?.NewNoteCommand.Execute(choice.Value);
+        // 2.0.0: From a template…
+        else if (sender is MenuItem { DataContext: Choice<string> { Value: "templates" } }) _vm?.NewFromTemplateCommand.Execute(null);
     }
 
     private async void OnCardItemClick(object sender, RoutedEventArgs e)

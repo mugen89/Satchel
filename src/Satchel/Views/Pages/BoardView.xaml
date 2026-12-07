@@ -677,6 +677,9 @@
                     <Button.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="New board…" Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewBoardCommand}" />
+                            <!-- 2.0.0: templates -->
+                            <MenuItem Header="New board from a template…" Icon="{x:Static core:Glyphs.Page}" Command="{Binding NewFromTemplateCommand}" />
+                            <MenuItem Header="Save as a template…" Icon="{x:Static core:Glyphs.Page}" Command="{Binding SaveAsTemplateCommand}" />
                             <MenuItem Header="Rename board…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding RenameBoardCommand}" />
                             <MenuItem Header="Turn into a checklist…" Icon="{x:Static core:Glyphs.Checklist}" Command="{Binding TurnIntoNoteCommand}"
                                       ToolTip="Every note becomes an item in a new note in Notes; connected notes go under the note they're connected to" />

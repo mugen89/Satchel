@@ -37,7 +37,8 @@ namespace Satchel;
 /// BinPage, BinLook. Recently changed (DebugAutomation.V200Recent.cs): RecentLog, RecentUpkeep, RecentPrivacy, RecentPurge,
 /// RecentPage, RecentInStep, RecentLook. Tags across tabs (DebugAutomation.V200Tags.cs): TagIndex, TagRename, TagRemove, TagPage,
 /// TagPins, TagSuggest, TagPalette, TagLook. A clean-up pass (DebugAutomation.V200Cleanup.cs): CleanScan, CleanKeep, CleanPutAway,
-/// CleanMonthly, CleanPage, CleanLook.
+/// CleanMonthly, CleanPage, CleanLook. Templates (DebugAutomation.V200Templates.cs): TemplateReady, TemplateUse, TemplateSave,
+/// TemplatePage, TemplateLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -156,6 +157,12 @@ internal static partial class DebugAutomation
                          ("CleanMonthly", () => CleanMonthly200Async(vm, log)),
                          ("CleanPage", () => CleanPage200Async(vm, log)),
                          ("CleanLook", () => CleanLook200Async(window, vm, dir, log)),
+                         // Templates
+                         ("TemplateReady", () => TemplateReady200Async(log)),
+                         ("TemplateUse", () => TemplateUse200Async(log)),
+                         ("TemplateSave", () => TemplateSave200Async(log)),
+                         ("TemplatePage", () => TemplatePage200Async(vm, log)),
+                         ("TemplateLook", () => TemplateLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

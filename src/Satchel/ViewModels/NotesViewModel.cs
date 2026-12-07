@@ -28,10 +28,12 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable, Control
     private readonly ToastService _toasts;
     private readonly SettingsService _settings;
     private readonly List<Note> _all = [];
+    private readonly TemplateService _templates;
     private bool _loaded;
 
-    public NotesViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings)
+    public NotesViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, TemplateService templates)
     {
+        _templates = templates;
         _nav = nav;
         _store = store;
         _dialogs = dialogs;
@@ -84,6 +86,9 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable, Control
         new(NoteType.Code, "Code snippet", Glyphs.Code),
         new(NoteType.Journal, "Journal entry", Glyphs.Journal),
     ];
+
+    /// <summary>2.0.0: under the kinds of note in New note ▾ (an item like them, so the menu makes it as it makes theirs).</summary>
+    public static IReadOnlyList<Choice<string>> FromTemplateChoices { get; } = [new("templates", "From a template…", Glyphs.Page)];
 
     [ObservableProperty] private SideFilter _selectedFilter;
     [ObservableProperty] private string _searchText = "";
@@ -156,6 +161,8 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable, Control
             else if (!Visible().Contains(note)) SelectedFilter = AllFilter;
             await OpenAsync(note);
         }
+        // 2.0.0: a new note from a template (Ctrl+K, or a template opened from Recently changed or deleted)
+        else if (parameter is "templates") await NewFromTemplate();
         else if (parameter is string s && s.StartsWith("new", StringComparison.Ordinal))
         {
             var type = s switch
@@ -328,6 +335,56 @@ public sealed partial class NotesViewModel : PageViewModel, IDisposable, Control
     }
 
     public override void OnNewShortcut() => _ = NewNote(NoteType.Text);
+
+    /// <summary>2.0.0: a new note from a template (ready-made or yours), where a new note would go.</summary>
+    [RelayCommand]
+    private async Task NewFromTemplate()
+    {
+        var picker = new Dialogs.TemplatePickerDialogViewModel(_templates, _dialogs, _toasts, TemplateService.NoteKind);
+        if (await _dialogs.ShowAsync(picker) is not TemplateChoice choice) return;
+        Note note;
+        try { note = _templates.MakeNote(choice); }
+        catch (Exception ex)
+        {
+            App.Log("Notes: a note from a template", ex);
+            _toasts.Error("That template couldn't be used.");
+            return;
+        }
+        if (SelectedFilter.Payload is Notebook nb) note.NotebookId = nb.Id;
+        if (SelectedFilter.Payload is string tag && !Note.SplitTags(note.Tags).Contains(tag, StringComparer.OrdinalIgnoreCase))
+            note.Tags = string.IsNullOrWhiteSpace(note.Tags) ? tag : note.Tags + ", " + tag;
+        note.SortOrder = (_all.Count == 0 ? 0 : _all.Min(n => n.SortOrder)) - 1;
+        if (note.Type == NoteType.Journal && SelectedFilter != JournalFilter && SelectedFilter != AllFilter) SelectedFilter = AllFilter;
+        if (IsTrashView || IsArchiveView) SelectedFilter = AllFilter;
+        await _store.AddAsync(note);
+        _all.Add(note);
+        if (!string.IsNullOrWhiteSpace(SearchText)) SearchText = "";
+        ApplyFilter();
+        await OpenAsync(note);
+    }
+
+    /// <summary>2.0.0: the note as a template of yours (New note ▾ → From a template makes notes from it).</summary>
+    [RelayCommand]
+    private async Task SaveAsTemplate(Note? note)
+    {
+        note ??= Editor?.Note;
+        if (note == null) return;
+        await FlushAsync();
+        var name = await _dialogs.PromptAsync("Save as a template",
+            "New notes can start from it: New note ▾ → From a template. {date}, {weekday}, {week}, {month} and {year} in it become the day's.",
+            note.DisplayTitle, "Template name", "Save");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            await _templates.SaveNoteAsync(note, name);
+            _toasts.Show($"“{name.Trim()}” is one of your templates now — New note ▾ → From a template", ToastKind.Success, durationMs: 5000);
+        }
+        catch (Exception ex)
+        {
+            App.Log("Notes: saving a template", ex);
+            _toasts.Error("The template couldn't be saved.");
+        }
+    }
 
     [RelayCommand]
     private Task Open(Note? note) => note == null ? Task.CompletedTask : OpenAsync(note);

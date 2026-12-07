@@ -34,10 +34,12 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
     private readonly DispatcherTimer _saveTimer;
     private bool _loaded;
     private int _loadVersion;
+    private readonly TemplateService _templates;
 
     public BoardViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, WebService web,
-        WeatherService weather, MusicService music)
+        WeatherService weather, MusicService music, TemplateService templates)
     {
+        _templates = templates;
         _weather = weather;
         _music = music;
         _nav = nav;
@@ -108,6 +110,8 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
         }
         else await RefreshLiveAsync();
         if (parameter is "insert") await InsertFromSatchelCommand.ExecuteAsync(null);
+        // 2.0.0: a new board from a template (Ctrl+K, or a template opened from Recently changed or deleted)
+        else if (parameter is "templates") await NewFromTemplate();
         else if (parameter is int boardId && Boards.FirstOrDefault(b => b.Id == boardId) is { } b) SelectedBoard = b;
         else if (parameter is BoardStudyRequest study && Boards.FirstOrDefault(x => x.Id == study.BoardId) is { } sb)
         {
@@ -613,6 +617,49 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
         await _store.AddAsync(board);
         Boards.Add(board);
         SelectedBoard = board;
+    }
+
+    /// <summary>2.0.0: a new board from a template (ready-made or yours).</summary>
+    [RelayCommand]
+    private async Task NewFromTemplate()
+    {
+        var picker = new Dialogs.TemplatePickerDialogViewModel(_templates, _dialogs, _toasts, TemplateService.BoardKind);
+        if (await _dialogs.ShowAsync(picker) is not TemplateChoice choice) return;
+        var name = await _dialogs.PromptAsync("New board", $"From the “{choice.Name}” template.", choice.Name, "e.g. Trip ideas", "Create");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        Board board;
+        try { board = await _templates.MakeBoardAsync(choice, name.Trim()); }
+        catch (Exception ex)
+        {
+            App.Log("Board: a board from a template", ex);
+            _toasts.Error("That template couldn't be used.");
+            return;
+        }
+        Boards.Add(board);
+        SelectedBoard = board;
+    }
+
+    /// <summary>2.0.0: the board as a template of yours: its notes and the lines between them (not pictures or live cards).</summary>
+    [RelayCommand]
+    private async Task SaveAsTemplate()
+    {
+        if (SelectedBoard is not { } board) return;
+        await FlushAsync();
+        var left = Stickies.Count(s => s.Kind is StickyKind.Image or StickyKind.Live);
+        var name = await _dialogs.PromptAsync("Save as a template",
+            "New boards can start from it: Board options (…) → New board from a template." + (left > 0 ? " Pictures and live cards aren't kept in it." : ""),
+            board.Name, "Template name", "Save");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            await _templates.SaveBoardAsync(board, name);
+            _toasts.Show($"“{name.Trim()}” is one of your templates now — Board options → New board from a template", ToastKind.Success, durationMs: 5000);
+        }
+        catch (Exception ex)
+        {
+            App.Log("Board: saving a template", ex);
+            _toasts.Error("The template couldn't be saved.");
+        }
     }
 
     [RelayCommand]

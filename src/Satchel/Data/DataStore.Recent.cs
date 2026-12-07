@@ -202,14 +202,14 @@ internal sealed class RecentInterceptor : SaveChangesInterceptor
                     row.ChangedAt = now;
                     row.UpdatedAt = now;
                     row.Title = title;
-                    row.Tab = t.Kind.Tab;
+                    row.Tab = t.Kind.TabFor(t.Thing);
                     row.Added |= t.Added;
                 }
                 else
                 {
                     side.RecentChanges.Add(new RecentChange
                     {
-                        ItemType = t.Type, ItemId = t.Id, Tab = t.Kind.Tab, Title = title, Added = t.Added,
+                        ItemType = t.Type, ItemId = t.Id, Tab = t.Kind.TabFor(t.Thing), Title = title, Added = t.Added,
                         ChangedAt = now, CreatedAt = now, UpdatedAt = now
                     });
                 }

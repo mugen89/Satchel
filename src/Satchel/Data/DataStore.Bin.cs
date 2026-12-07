@@ -51,7 +51,7 @@ public sealed partial class DataStore
         // what the list shows of it, while it's there to be read
         var titles = things.Select(t => (BinKinds.Of(t.GetType()) ?? kind).Title(t)).ToList();
         bool hidden = Hidden(connection, things);
-        long bits = things.Select(t => (BinKinds.Of(t.GetType()) ?? kind).Bits).Aggregate(0L, (a, b) => a | b);
+        long bits = things.Select(t => (BinKinds.Of(t.GetType()) ?? kind).BitsFor(t)).Aggregate(0L, (a, b) => a | b);
 
         using var transaction = db.Database.BeginTransaction();
         var tx = (SqliteTransaction)transaction.GetDbTransaction();
@@ -67,7 +67,7 @@ public sealed partial class DataStore
         {
             var entry = new BinEntry
             {
-                Tab = kind.Tab,
+                Tab = kind.TabFor(things[0]),
                 TabBits = bits,
                 ItemType = things[0].GetType().Name,
                 ItemIds = "," + string.Join(",", things.Select(t => t.Id)) + ",",

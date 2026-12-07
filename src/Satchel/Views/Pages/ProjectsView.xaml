@@ -67,10 +67,24 @@
     <Grid>
         <!-- ===================== Overview ===================== -->
         <DockPanel Margin="28,0,28,0" Visibility="{Binding IsDetail, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-            <DockPanel DockPanel.Dock="Top" Margin="0,4,0,16">
-                <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="New project" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewProjectCommand}"
-                        ToolTip="New project (Ctrl+N)" VerticalAlignment="Center" />
-                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentHost}" Margin="0,0,12,0" VerticalAlignment="Center">
+            <DockPanel x:Name="OverviewHeader" DockPanel.Dock="Top" Margin="0,4,0,16">
+                <!-- New project, and (2.0.0) ▾ for one from a template — as Notes has it, and narrow enough for a tab beside another -->
+                <Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource AccentButton}" Content="New project" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewProjectCommand}"
+                            ToolTip="New project (Ctrl+N)" Padding="14,0,40,0" />
+                    <Button x:Name="NewMenuButton" Style="{StaticResource IconButtonAccent}" Width="32" Height="30" HorizontalAlignment="Right" Margin="0,0,3,0"
+                            Content="{x:Static core:Glyphs.ChevronDown}" FontSize="10" b:Ui.MenuOnClick="True"
+                            ToolTip="From a template: a trip, a game idea, a move, an event, or one of yours" AutomationProperties.Name="More ways to start a project">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Blank project" Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewProjectCommand}" />
+                                <MenuItem Header="From a template…" Icon="{x:Static core:Glyphs.Page}" Command="{Binding NewFromTemplateCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </Grid>
+                <!-- (2.0.0: when narrow — beside another tab — it goes under the title, which keeps its room) -->
+                <Border x:Name="Filters" DockPanel.Dock="Right" Style="{StaticResource SegmentHost}" Margin="0,0,12,0" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton Style="{StaticResource Segment}" Content="Active" IsChecked="{Binding Filter, Converter={StaticResource Equals}, ConverterParameter=Active}" />
                         <RadioButton Style="{StaticResource Segment}" Content="Ideas" IsChecked="{Binding Filter, Converter={StaticResource Equals}, ConverterParameter=Ideas}" />
@@ -164,8 +178,12 @@
                     </Border>
                     <TextBlock Text="Turn ideas into projects" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
                     <TextBlock Text="Each project gets milestones, a task board, notes, a corkboard and a log." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
-                    <Button Style="{StaticResource AccentButton}" Content="Start a project" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewProjectCommand}"
-                            HorizontalAlignment="Center" Margin="0,18,0,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                        <Button Style="{StaticResource AccentButton}" Content="Start a project" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewProjectCommand}" />
+                        <!-- 2.0.0 -->
+                        <Button Style="{StaticResource GhostButton}" Content="From a template" b:Ui.Icon="{x:Static core:Glyphs.Page}" Command="{Binding NewFromTemplateCommand}"
+                                Margin="8,0,0,0" ToolTip="A trip, a game idea, a move, an event, or one of yours" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </DockPanel>
@@ -203,6 +221,8 @@
                                         </MultiBinding>
                                     </MenuItem.Header>
                                 </MenuItem>
+                                <!-- 2.0.0: new projects can start from it -->
+                                <MenuItem Header="Save as a template…" Icon="{x:Static core:Glyphs.Page}" Command="{Binding SaveAsTemplateCommand}" />
                                 <MenuItem Header="Cover image…" Icon="{x:Static core:Glyphs.Picture}" Command="{Binding PickCoverCommand}" />
                                 <MenuItem Header="Paste cover image" Icon="{x:Static core:Glyphs.Copy}" Command="{Binding PasteCoverCommand}" />
                                 <MenuItem Header="Remove cover" Icon="{x:Static core:Glyphs.Close}" Command="{Binding RemoveCoverCommand}" />

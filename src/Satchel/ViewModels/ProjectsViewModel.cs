@@ -26,9 +26,12 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
     private readonly DispatcherTimer _saveTimer;
     private readonly HashSet<Entity> _dirty = [];
     private bool _loaded;
+    private readonly TemplateService _templates;
 
-    public ProjectsViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, WebService web)
+    public ProjectsViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, WebService web,
+        TemplateService templates)
     {
+        _templates = templates;
         _nav = nav;
         _store = store;
         _dialogs = dialogs;
@@ -100,6 +103,8 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
         else await RefreshStatsAsync();
         if (parameter is int id && All.FirstOrDefault(p => p.Id == id) is { } project) await OpenProject(project);
         else if (parameter is "new") await NewProject();
+        // 2.0.0: a new project from a template (Ctrl+K, or a template opened from Recently changed or deleted)
+        else if (parameter is "templates") await NewFromTemplate();
         else if (Selected != null) await LoadDetailAsync(Selected);
     }
 
@@ -188,6 +193,53 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
         ApplyFilter();
         await OpenProject(project);
         Tab = "Overview";
+    }
+
+    /// <summary>2.0.0: a new project from a template: its milestones and tasks dated from today, its notes and board too.</summary>
+    [RelayCommand]
+    private async Task NewFromTemplate()
+    {
+        var picker = new Dialogs.TemplatePickerDialogViewModel(_templates, _dialogs, _toasts, TemplateService.ProjectKind);
+        if (await _dialogs.ShowAsync(picker) is not TemplateChoice choice) return;
+        var name = await _dialogs.PromptAsync("New project", $"From the “{choice.Name}” template: its milestones and tasks get their dates from today.",
+            choice.Name, "e.g. Renovate the balcony", "Create");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        Project project;
+        try { project = await _templates.MakeProjectAsync(choice, name.Trim()); }
+        catch (Exception ex)
+        {
+            App.Log("Projects: a project from a template", ex);
+            _toasts.Error("That template couldn't be used.");
+            return;
+        }
+        All.Add(project);
+        OnPropertyChanged(nameof(IsEmpty));
+        if (Filter is "Ideas" or "Done") Filter = "Active";
+        ApplyFilter();
+        await OpenProject(project);
+        Tab = "Overview";
+    }
+
+    /// <summary>2.0.0: the project as a template of yours: what it's about, its milestones, tasks, notes and board.</summary>
+    [RelayCommand]
+    private async Task SaveAsTemplate()
+    {
+        if (Selected is not { } project) return;
+        await FlushAsync();
+        var name = await _dialogs.PromptAsync("Save as a template",
+            "New projects can start from it: New project ▾ → From a template. Its milestones and tasks keep their dates as days from the start.",
+            project.Name, "Template name", "Save");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            await _templates.SaveProjectAsync(project, name);
+            _toasts.Show($"“{name.Trim()}” is one of your templates now — New project ▾ → From a template", ToastKind.Success, durationMs: 5000);
+        }
+        catch (Exception ex)
+        {
+            App.Log("Projects: saving a template", ex);
+            _toasts.Error("The template couldn't be saved.");
+        }
     }
 
     [RelayCommand]

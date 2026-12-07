@@ -45,6 +45,20 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - **Once a month** a note in the bell says how many things went stale; looking at the page starts the month again.
     Settings → General → *A clean-up pass once a month* turns the note off.
   - A tab taken off the sidebar isn't asked about, and private things stay hidden while private items are hidden.
+- **Templates** — start a note, a project or a board from a template:
+  - **Ready-made**: a weekly review, a game idea, a trip plan and meeting notes. As notes they're headings to fill in
+    (the trip plan is a checklist: before you go, packing, the day before). As projects — a trip, a game idea, moving
+    house, an event — they bring milestones and tasks dated from today (and the trip's checklist, the game's design
+    note and board). As boards: four columns for the week, the game's pitch with seven notes around it, a trip, a meeting.
+  - **Your own**: *Save as a template…* on a note (right-click it, or ⋯ in it), a project (⋯) or a board (Board options).
+    A project keeps what it's about, its milestones and tasks (their dates as days from its start; tasks come back
+    undone), its notes and its board; a board keeps its notes and the lines between them (not pictures or live cards).
+  - Find them under New note ▾ and New project ▾ → *From a template…*, Board options → *New board from a template…*,
+    and in Ctrl+K ("template").
+  - {date}, {weekday}, {week}, {month}, {year} and {time} in a template become the day's.
+  - Rename or delete yours in the picker (Recently deleted keeps them for 30 days, with Undo). A template saved from
+    something private is private, and so is what you make from it.
+  - Beside another tab, Projects' Active/Ideas/Done/All filter goes under the title, which keeps its room.
 
 ### Fixed
 

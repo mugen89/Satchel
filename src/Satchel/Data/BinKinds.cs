@@ -19,6 +19,14 @@ public sealed class BinKind
     public required string Many { get; init; }
     /// <summary>The privacy bits of its tab(s): hidden with them, as the thing itself is.</summary>
     public long Bits { get; init; }
+    /// <summary>2.0.0: a kind whose things belong to different tabs (a template: Notes, Projects or Board).</summary>
+    internal Func<object, string>? TabOf { get; init; }
+
+    /// <summary>The tab this one belongs to.</summary>
+    public string TabFor(object item) => TabOf?.Invoke(item) ?? Tab;
+
+    /// <summary>The privacy bits of the tab this one belongs to.</summary>
+    public long BitsFor(object item) => TabOf == null ? Bits : TabBits.Of(TabFor(item));
     internal Func<object, string?>? TitleOf { get; init; }
     /// <summary>Whether it's to be seen with private items hidden (its own flag, and what it belongs to: the tables' filters).</summary>
     internal Func<AppDbContext, int, bool> Visible { get; init; } = (_, _) => true;
@@ -151,6 +159,8 @@ public static class BinKinds
         K<SoftwareCategory>("Software", "category", "categories");
         // 2.0.0: a tag taken off everything (what it was on comes back with it)
         K<TagInfo>("Tags", "tag", "tags", t => "#" + t.Name, open: id => id);
+        // 2.0.0: a template of your own, in the tab it makes things for (opening it shows the templates)
+        K<TemplateItem>("Notes", "template", "templates", t => t.Name, open: _ => "templates", tabOf: t => Services.TemplateService.TabOf(t.Kind));
 
         // 2.0.0, Recently changed lists these too (they aren't the bin's: deleted, they wait in trashes of their own)
         K<Note>("Notes", "note", "notes", open: id => id, live: n => !n.IsTrashed, bin: false);
@@ -158,7 +168,7 @@ public static class BinKinds
     }
 
     private static void K<T>(string tab, string one, string many, Func<T, string?>? title = null, Func<int, object?>? open = null, long? bits = null,
-        Expression<Func<T, bool>>? live = null, bool bin = true)
+        Expression<Func<T, bool>>? live = null, bool bin = true, Func<T, string>? tabOf = null)
         where T : Entity
     {
         var kind = new BinKind
@@ -169,6 +179,7 @@ public static class BinKinds
             Many = many,
             Bits = bits ?? TabBits.Of(tab),
             TitleOf = title == null ? null : item => title((T)item),
+            TabOf = tabOf == null ? null : item => tabOf((T)item),
             Visible = (db, id) => db.Set<T>().Any(x => x.Id == id),
             Open = open,
             Stored = (db, ids) => db.Set<T>().IgnoreQueryFilters().AsTracking().Where(x => ids.Contains(x.Id)).AsEnumerable().Cast<Entity>().ToList(),
