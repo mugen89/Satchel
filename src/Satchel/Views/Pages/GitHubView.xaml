@@ -292,6 +292,9 @@
                                     </StackPanel>
                                 </Border>
                                 <TextBlock Text="{Binding LatestWhen}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding HasLatest, Converter={StaticResource BoolToVis}}" />
+                                <!-- 2.0.0: the version you have — and how many are newer -->
+                                <TextBlock x:Name="have" Text="{Binding HaveText}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center" ToolTip="{Binding HaveTip}"
+                                           Visibility="{Binding HasHave, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Caption}" Margin="0,0,12,2" VerticalAlignment="Center"
                                            Visibility="{Binding ShowEmptyText, Converter={StaticResource BoolToVis}}" />
                                 <StackPanel Orientation="Horizontal" Margin="0,0,12,2" VerticalAlignment="Center" Visibility="{Binding HasLanguage, Converter={StaticResource BoolToVis}}">
@@ -338,6 +341,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding LatestIsCommit}" Value="True">
                     <Setter TargetName="latestGlyph" Property="Text" Value="{x:Static core:Glyphs.Upload}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsBehind}" Value="True">
+                    <Setter TargetName="have" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -419,6 +425,15 @@
                         <Border DockPanel.Dock="Right" Background="{DynamicResource WarningSubtleBrush}" CornerRadius="9" Padding="7,1" Margin="0,0,10,0" VerticalAlignment="Center"
                                 Visibility="{Binding IsPrerelease, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="pre-release" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
+                        </Border>
+                        <!-- 2.0.0: the one you have; notes that speak of breaking changes -->
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource SuccessSubtleBrush}" CornerRadius="9" Padding="7,1" Margin="0,0,10,0" VerticalAlignment="Center"
+                                Visibility="{Binding IsYours, Converter={StaticResource BoolToVis}}" ToolTip="The version you have">
+                            <TextBlock Text="Yours" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                        </Border>
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource WarningSubtleBrush}" CornerRadius="9" Padding="7,1" Margin="0,0,10,0" VerticalAlignment="Center"
+                                Visibility="{Binding Breaking, Converter={StaticResource BoolToVis}}" ToolTip="Its notes speak of breaking changes — worth reading before you update">
+                            <TextBlock Text="breaking changes" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
                         </Border>
                         <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                             <Run Text="{Binding Tag, Mode=OneWay}" FontWeight="SemiBold" FontSize="14" /><Run Text="  " /><Run Text="{Binding Title, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" />
@@ -1038,6 +1053,32 @@
                                                        Visibility="{Binding HasCommitWeeks, Converter={StaticResource BoolToVis}}" />
                                     </StackPanel>
                                     <TextBlock Text="{Binding LatestText}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding LatestText, Converter={StaticResource HasValueToVis}}" />
+
+                                    <!-- 2.0.0: the version you have — typed, or read from the program — and everything since it -->
+                                    <StackPanel Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Your version" Style="{StaticResource FieldLabel}" />
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="From the program…" Margin="8,0,0,0" Command="{Binding PickProgramCommand}"
+                                                    ToolTip="Read the version from your copy's program file (.exe) — again at each check, so it follows your updates"
+                                                    Visibility="{Binding IsHaveTyped, Converter={StaticResource BoolToVis}}" />
+                                            <TextBox Text="{Binding Have, UpdateSourceTrigger=PropertyChanged}" Width="170" HorizontalAlignment="Left" IsReadOnly="{Binding HasHaveFrom, Mode=OneWay}"
+                                                     b:Ui.Placeholder="The one you have, like 1.4.2" ToolTip="The version you have — what's out since it is counted" />
+                                        </DockPanel>
+                                        <DockPanel Margin="0,4,0,0" Visibility="{Binding HasHaveFrom, Converter={StaticResource BoolToVis}}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Type it instead" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                    Command="{Binding ForgetProgramCommand}" />
+                                            <TextBlock Text="{Binding HaveFromText}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{Binding HaveFromTip}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding HaveProblem}" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                   Visibility="{Binding HasHaveProblem, Converter={StaticResource BoolToVis}}" />
+                                        <DockPanel Margin="0,6,0,0" Visibility="{Binding HasHaveText, Converter={StaticResource BoolToVis}}">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="{Binding SinceTitle}" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Top"
+                                                    Command="{Binding ShowSinceCommand}" ToolTip="Every release note since yours, on one page — before you update"
+                                                    Visibility="{Binding CanShowSince, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding HaveText}" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                    </StackPanel>
+
                                     <TextBlock Text="What counts as news" Style="{StaticResource FieldLabel}" />
                                     <DockPanel>
                                         <CheckBox DockPanel.Dock="Right" Content="Tell me" IsChecked="{Binding Notify}" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="A toast when it has news" />
@@ -1195,8 +1236,44 @@
                                     </StackPanel>
                                     <TextBlock Text="No comments yet — the first one is news." Style="{StaticResource Muted}" Margin="0,16,0,0" Visibility="{Binding NoTimeline, Converter={StaticResource BoolToVis}}" />
 
+                                    <!-- 2.0.0: everything since the version you have — every release note on one page, in place of the latest -->
+                                    <StackPanel Margin="0,16,0,0" Visibility="{Binding ShowingSince, Converter={StaticResource BoolToVis}}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Back to the latest" FontSize="12" VerticalAlignment="Center" Command="{Binding CloseSinceCommand}" />
+                                            <c:Spinner DockPanel.Dock="Right" Width="14" Height="14" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding SinceLoading, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock Text="{Binding SinceTitle}" Style="{StaticResource Subtitle}" FontSize="15" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding SinceSummary}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        <WrapPanel Margin="0,6,0,8">
+                                            <CheckBox Content="Oldest first" IsChecked="{Binding SinceOldestFirst}" Margin="0,0,16,0" ToolTip="Read them in the order they came out" />
+                                            <CheckBox Content="Pre-releases too" IsChecked="{Binding SinceWithPre}" Visibility="{Binding HasSincePre, Converter={StaticResource BoolToVis}}"
+                                                      ToolTip="Betas and release candidates since yours" />
+                                        </WrapPanel>
+                                        <Border Background="{DynamicResource WarningSubtleBrush}" CornerRadius="{DynamicResource RadiusSmall}" Padding="10,6" Margin="0,0,0,10"
+                                                Visibility="{Binding HasSinceProblem, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding SinceProblem}" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" />
+                                        </Border>
+                                        <ItemsControl ItemsSource="{Binding SinceReleases}" ItemTemplate="{StaticResource ReleaseCard}" Focusable="False" />
+                                        <Button Style="{StaticResource LinkButton}" Content="Back to the latest" FontSize="12" HorizontalAlignment="Left" Command="{Binding CloseSinceCommand}"
+                                                Visibility="{Binding HasSinceReleases, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+
                                     <!-- releases -->
-                                    <StackPanel Margin="0,16,0,0" Visibility="{Binding HasReleases, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Margin="0,16,0,0">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding HasReleases}" Value="True" />
+                                                            <Condition Binding="{Binding ShowingSince}" Value="False" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
                                         <TextBlock Text="Releases" Style="{StaticResource Subtitle}" FontSize="15" Margin="0,0,0,6" />
                                         <ItemsControl ItemsSource="{Binding Releases}" ItemTemplate="{StaticResource ReleaseCard}" Focusable="False" />
                                         <Button Style="{StaticResource LinkButton}" Content="{Binding MoreText}" Command="{Binding OpenPathCommand}" CommandParameter="/releases" FontSize="12" HorizontalAlignment="Left"

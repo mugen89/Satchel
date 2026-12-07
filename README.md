@@ -603,6 +603,8 @@ without connecting a profile; disconnecting keeps them.
   read a few at a time, as GitHub's hourly limit allows.
 * **Snooze** (2.0.0) — right-click a project you follow → *Snooze*: no toasts for a week, a month, three months, or
   until its next release (an issue: until it's closed or merged). It stays in the list and is still checked.
+* **Everything since your version** (2.0.0) — type the version you have (or read it from the app's .exe) and every
+  release note since it is on one page, with how many speak of breaking changes.
 
 **Clock** (`Ctrl+T`) — several named timers (`Ctrl+Shift+T`: “25 Focus”), a stopwatch with laps, world clocks and
 countdowns to dates (optionally every year and on the dashboard; also in the Bucket list).
@@ -956,9 +958,10 @@ the menus), following one issue or pull request (links read, GitHub's answers, f
 open again, the list, the panel) and whether a project is alive (GitHub's answers read, the words, when it's read again,
 "still counting", "not modified", quiet, archived, empty and big projects, the list's marks, kept) and following many at
 once (pasted links, awesome lists and Markdown files read, the hour's limit, the next check, ones GitHub doesn't have)
-and snoozing (for a time, till its next release or till it's closed, what wakes it, what's counted), with screenshots
-in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
-`Issue`, `Alive`, `Many` or `Snooze`).
+and snoozing (for a time, till its next release or till it's closed, what wakes it, what's counted) and everything
+since your version (versions read and compared, the page, pages back, a program's version), with screenshots in light
+and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`,
+`Alive`, `Many`, `Snooze` or `Since`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

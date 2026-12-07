@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -94,6 +95,12 @@ public sealed class GitHubFollowRow
     public IReadOnlyList<GitHubGroupOption> GroupOptions { get; init; } = [];
     /// <summary>2.0.0: the ways to snooze it (or wake it), from its menu.</summary>
     public IReadOnlyList<GitHubSnoozeOption> SnoozeOptions { get; init; } = [];
+    /// <summary>2.0.0: "You have 1.21 — 4 newer" ("" when you haven't said which you have).</summary>
+    public string HaveText { get; init; } = "";
+    public bool HasHave => HaveText.Length > 0;
+    /// <summary>Newer releases than yours are out.</summary>
+    public bool IsBehind { get; init; }
+    public string HaveTip { get; init; } = "";
 
     // ----- 2.0.0: snoozed -----
     public bool IsSnoozed => GitHubUpdates.IsSnoozed(Follow, DateTime.Now);
@@ -212,7 +219,8 @@ public sealed record GitHubAssetLine(string Name, string SizeText, string Downlo
 }
 
 /// <summary>A release of a project you follow: its notes and its files.</summary>
-public sealed record GitHubReleaseCard(GitHubRelease Release, bool IsNew, IReadOnlyList<ReleaseNotes.Line> Lines, bool MoreNotes, IReadOnlyList<GitHubAssetLine> Assets)
+public sealed record GitHubReleaseCard(GitHubRelease Release, bool IsNew, IReadOnlyList<ReleaseNotes.Line> Lines, bool MoreNotes, IReadOnlyList<GitHubAssetLine> Assets,
+    bool IsYours = false, bool Breaking = false)
 {
     public string Tag => Release.Tag;
     /// <summary>Its name, when it says more than the tag.</summary>
@@ -281,6 +289,11 @@ public sealed partial class GitHubFollowDetail : ObservableObject
         _note = follow.Note;
         _noteTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
         _noteTimer.Tick += async (_, _) => { _noteTimer.Stop(); await _owner.SaveNoteAsync(Follow, Note); };
+        // 2.0.0: the version you have — read again from its program when it's opened
+        if (GitHubService.ReadHave(follow)) _ = owner.SaveAsync();
+        _have = follow.Have;
+        _haveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _haveTimer.Tick += async (_, _) => await FlushHaveAsync();
         Refill();
     }
 
@@ -293,6 +306,185 @@ public sealed partial class GitHubFollowDetail : ObservableObject
     public bool IsSnoozed => GitHubUpdates.IsSnoozed(Follow, DateTime.Now);
     public bool NotSnoozed => !IsSnoozed;
     public string SnoozeText => GitHubUpdates.SnoozeText(Follow, DateTime.Now);
+    // ----- 2.0.0: the version you have, and everything since it -----
+    /// <summary>The version you have, as typed (saved a moment after typing stops).</summary>
+    [ObservableProperty] private string _have;
+    /// <summary>"4 releases since yours — the newest is v1.22.3."</summary>
+    [ObservableProperty] private string _haveText = "";
+    /// <summary>Releases newer than yours are out (and there are notes to read).</summary>
+    [ObservableProperty] private bool _canShowSince;
+    [ObservableProperty] private string _haveProblem = "";
+    /// <summary>"Everything since 1.21" is showing in place of the latest releases.</summary>
+    [ObservableProperty] private bool _showingSince;
+    [ObservableProperty] private bool _sinceLoading;
+    [ObservableProperty] private string _sinceProblem = "";
+    [ObservableProperty] private string _sinceSummary = "";
+    [ObservableProperty] private IReadOnlyList<GitHubReleaseCard> _sinceReleases = [];
+    /// <summary>Pre-releases too (at first: when they're news for it, or yours is one).</summary>
+    [ObservableProperty] private bool _sinceWithPre;
+    [ObservableProperty] private bool _sinceOldestFirst;
+    [ObservableProperty] private bool _hasSincePre;
+    /// <summary>Every release read for the page (null: only the ones kept here), and whether that's all of them.</summary>
+    private List<GitHubRelease>? _sinceList;
+    private bool _sinceAllRead;
+    private readonly DispatcherTimer _haveTimer;
+
+    public bool IsHaveTyped => Follow.HaveFrom.Length == 0;
+    public bool HasHaveFrom => Follow.HaveFrom.Length > 0;
+    /// <summary>"Read from wick.exe" — "… (it isn't there now: the last version read stays)".</summary>
+    public string HaveFromText => !HasHaveFrom ? ""
+        : $"Read from {Path.GetFileName(Follow.HaveFrom)}" + (File.Exists(Follow.HaveFrom) ? ", each time it's checked" : " — it isn't there now, so the last version read stays");
+    public string HaveFromTip => Follow.HaveFrom;
+    public bool HasHaveText => HaveText.Length > 0;
+    public bool HasHaveProblem => HaveProblem.Length > 0;
+    public bool HasSinceProblem => SinceProblem.Length > 0;
+    public bool HasSinceReleases => SinceReleases.Count > 0;
+    public string SinceTitle => $"Everything since {Follow.Have}";
+    public bool ShowingLatest => !ShowingSince;
+    partial void OnHaveTextChanged(string value) => OnPropertyChanged(nameof(HasHaveText));
+    partial void OnHaveProblemChanged(string value) => OnPropertyChanged(nameof(HasHaveProblem));
+    partial void OnSinceProblemChanged(string value) => OnPropertyChanged(nameof(HasSinceProblem));
+    partial void OnSinceReleasesChanged(IReadOnlyList<GitHubReleaseCard> value) => OnPropertyChanged(nameof(HasSinceReleases));
+    partial void OnShowingSinceChanged(bool value) => OnPropertyChanged(nameof(ShowingLatest));
+    partial void OnSinceWithPreChanged(bool value) => FillSince();
+    partial void OnSinceOldestFirstChanged(bool value) => FillSince();
+
+    partial void OnHaveChanged(string value)
+    {
+        HaveProblem = "";
+        // what it says changes at once; it's saved (and the list told) when typing stops
+        var since = GitHubVersions.Since(Follow.Releases.Count > 0 ? Follow.Releases : Follow.Tags.Select(t => new GitHubRelease { Tag = t.Name }), value,
+            Follow.Watch == GitHubWatch.Prereleases, Follow.Releases.Count > 0 ? Follow.Releases.Count < 10 : Follow.Tags.Count < 10);
+        HaveText = GitHubVersions.HaveText(since, value, Follow.Releases.Count == 0);
+        if (value.Trim() == Follow.Have) { _haveTimer.Stop(); return; }
+        _haveTimer.Stop();
+        _haveTimer.Start();
+    }
+
+    /// <summary>The version typed, now (the pause after typing, or the project closing).</summary>
+    public async Task FlushHaveAsync()
+    {
+        if (!_haveTimer.IsEnabled) return;
+        _haveTimer.Stop();
+        await _owner.SetHaveAsync(Follow, Have, "");
+        Refill();
+    }
+
+    /// <summary>Reads the version from the program's file (an .exe) — and again at each check, so it follows your updates.</summary>
+    [RelayCommand]
+    private async Task PickProgram()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = $"Your copy of {Follow.ShortName} — its version is read from the program",
+            Filter = "Programs (*.exe;*.dll)|*.exe;*.dll|All files|*.*"
+        };
+        if (dialog.ShowDialog() == true) await UseProgramAsync(dialog.FileName);
+    }
+
+    /// <summary>The version of the program at <paramref name="path"/> is yours (false when it has none).</summary>
+    public async Task<bool> UseProgramAsync(string path)
+    {
+        var v = GitHubVersions.ProgramVersion(path);
+        if (v == null)
+        {
+            HaveProblem = $"{Path.GetFileName(path)} has no version in it — type yours instead.";
+            return false;
+        }
+        _haveTimer.Stop();
+        await _owner.SetHaveAsync(Follow, v, path);
+        Refill();
+        return true;
+    }
+
+    /// <summary>Stops reading it from the program; the version read stays, to type over.</summary>
+    [RelayCommand]
+    private async Task ForgetProgram()
+    {
+        await _owner.SetHaveAsync(Follow, Follow.Have, "");
+        Refill();
+    }
+
+    /// <summary>Every release since yours, with its notes in full — read from GitHub back to yours (what's kept here at once).</summary>
+    [RelayCommand]
+    private async Task ShowSince()
+    {
+        await FlushHaveAsync();
+        if (GitHubVersions.Parse(Follow.Have) is not { } yours) return;
+        _sinceList = null;
+        _sinceAllRead = false;
+        SinceProblem = "";
+        // at first, pre-releases when they're news for it (or yours is one)
+        _sinceFilling = true;
+        SinceWithPre = Follow.Watch == GitHubWatch.Prereleases || yours.IsPre;
+        SinceOldestFirst = false;
+        _sinceFilling = false;
+        ShowingSince = true;
+        FillSince();
+        SinceLoading = true;
+        var (list, allRead, problem) = await _owner.ReadSinceAsync(Follow, yours);
+        SinceLoading = false;
+        if (!ShowingSince) return;
+        if (list != null)
+        {
+            _sinceList = list;
+            _sinceAllRead = allRead;
+        }
+        SinceProblem = problem == null ? "" : problem + (list == null ? " — these are the ones kept here (notes for the newest 5)." : " — the rest aren't read.");
+        FillSince();
+    }
+
+    [RelayCommand]
+    private void CloseSince()
+    {
+        ShowingSince = false;
+        SinceReleases = [];
+        SinceProblem = SinceSummary = "";
+    }
+
+    private bool _sinceFilling;
+
+    /// <summary>The page from what's read (or kept): newest first unless asked, pre-releases when ticked.</summary>
+    private void FillSince()
+    {
+        if (_sinceFilling || !ShowingSince) return;
+        var list = _sinceList ?? Follow.Releases;
+        bool allRead = _sinceList != null ? _sinceAllRead : Follow.Releases.Count < 10;
+        var s = GitHubVersions.Since(list, Follow.Have, SinceWithPre, allRead);
+        var shown = SinceOldestFirst ? s.Newer.Reverse().ToList() : s.Newer.ToList();
+        SinceReleases = shown.Select(x => Card(x, 600, isYours: false)).ToList();
+        HasSincePre = SinceWithPre || s.PreLeftOut > 0;
+        int breaking = s.Newer.Count(r => GitHubVersions.MentionsBreaking(r.Body));
+        if (s.Yours == null) { SinceSummary = GitHubVersions.HaveText(s, Follow.Have); return; }
+        if (s.Newer.Count == 0)
+        {
+            SinceSummary = SinceLoading ? "Reading its releases from GitHub…"
+                : s.PreLeftOut > 0 ? $"Only pre-releases since yours ({s.PreLeftOut}) — tick “Pre-releases too” to read them." : "Nothing since yours.";
+            return;
+        }
+        var bits = new[]
+        {
+            (s.Complete ? "" : "at least ") + (s.Newer.Count == 1 ? "1 release" : $"{s.Newer.Count} releases") + (shown.Count > 1 ? SinceOldestFirst ? ", oldest first" : ", newest first" : ""),
+            breaking == 0 ? "" : breaking == 1 ? "1 speaks of breaking changes" : $"{breaking} speak of breaking changes",
+            s.PreLeftOut == 0 ? "" : s.PreLeftOut == 1 ? "1 pre-release left out" : $"{s.PreLeftOut} pre-releases left out",
+            SinceLoading ? "reading the rest from GitHub…" : !s.Complete && _sinceList != null ? $"only the newest {list.Count} read" : ""
+        };
+        var text = string.Join(" · ", bits.Where(x => x.Length > 0));
+        SinceSummary = text.Length > 0 ? char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..] : "";
+    }
+
+    partial void OnSinceLoadingChanged(bool value) => FillSince();
+
+    /// <summary>A release's card: its notes (at most <paramref name="limit"/> lines), its files, "Yours", "breaking changes".</summary>
+    private GitHubReleaseCard Card(GitHubRelease x, int limit, bool isYours, bool cutShort = false)
+    {
+        var (lines, more) = GitHubUpdates.NoteLines(x.Body, limit);
+        return new GitHubReleaseCard(x, _newKeys.Contains(x.Tag), lines, more || cutShort,
+            x.Assets.Select(a => new GitHubAssetLine(a.Name, Format.Bytes(a.Size), a.Downloads == 1 ? "1 download" : $"{a.Downloads:#,0} downloads", a.Url))
+                .Where(a => a.Url.Length > 0).Take(12).ToList(),
+            isYours, GitHubVersions.MentionsBreaking(x.Body));
+    }
+
     public string SnoozeRealText => Follow.IsIssue ? "Until it's closed or merged" : "Until its next release";
     public string SnoozeRealTip => Follow.IsIssue
         ? "Quiet until it's closed, merged, opened again or ready for review — comments don't wake it"
@@ -482,16 +674,18 @@ public sealed partial class GitHubFollowDetail : ObservableObject
             ? GitHubAlive.CommitWeeks(h).Select(w => new ChartPoint(w.Start.ToString("d MMM", CultureInfo.CurrentCulture), w.Count,
                 "Week of " + w.Start.ToString("d MMM yyyy", CultureInfo.CurrentCulture))).ToList()
             : [];
-        // releases (the ones that count first, then the rest as they came), notes for the newest
+        // releases (the ones that count first, then the rest as they came), notes for the newest; 2.0.0: the one you have says so
         var shown = f.Releases.Where(x => !x.Draft).OrderByDescending(x => x.PublishedAt ?? DateTime.MinValue).Take(8).ToList();
         if (f.WatchesCommits) shown = shown.Take(3).ToList();
-        Releases = shown.Select((x, i) =>
-        {
-            var (lines, more) = GitHubUpdates.NoteLines(x.Body, i == 0 ? 40 : 14);
-            return new GitHubReleaseCard(x, _newKeys.Contains(x.Tag), lines, more || (x.Body.Length == 0 && i >= 5),
-                x.Assets.Select(a => new GitHubAssetLine(a.Name, Format.Bytes(a.Size), a.Downloads == 1 ? "1 download" : $"{a.Downloads:#,0} downloads", a.Url))
-                    .Where(a => a.Url.Length > 0).Take(12).ToList());
-        }).ToList();
+        var since = GitHubVersions.Since(f);
+        Releases = shown.Select((x, i) => Card(x, i == 0 ? 40 : 14, ReferenceEquals(x, since.Match), cutShort: x.Body.Length == 0 && i >= 5)).ToList();
+        // 2.0.0: the version you have — and what's out since it
+        if (Have.Trim() != f.Have) Have = f.Have;
+        HaveText = GitHubVersions.HaveText(since, f.Have, f.Releases.Count == 0);
+        CanShowSince = f.Releases.Count > 0 && since.Yours != null && (since.IsBehind || since.PreLeftOut > 0);
+        foreach (var name in new[] { nameof(IsHaveTyped), nameof(HasHaveFrom), nameof(HaveFromText), nameof(HaveFromTip), nameof(SinceTitle) }) OnPropertyChanged(name);
+        if (ShowingSince && (since.Yours == null || !CanShowSince)) CloseSince();
+        else if (ShowingSince) FillSince();
         Commits = f.WatchesCommits
             ? f.Commits.Select(c => new GitHubCommitLine(c.Title, string.Join(" · ", new[] { c.Short, c.Author }.Where(x => x.Length > 0)), c.At is { } ca ? Format.Relative(ca) : "",
                 c.HtmlUrl.Length > 0 ? c.HtmlUrl : f.HtmlUrl + "/commit/" + c.Sha, _newKeys.Contains(c.Sha))).ToList()
@@ -571,9 +765,11 @@ public sealed partial class GitHubFollowDetail : ObservableObject
 
     public void Stop()
     {
-        // a note typed a moment ago isn't lost when the project closes
+        // a note typed a moment ago isn't lost when the project closes (nor the version you have)
         if (_noteTimer.IsEnabled) _ = FlushNoteAsync();
         _noteTimer.Stop();
+        if (_haveTimer.IsEnabled) _ = FlushHaveAsync();
+        _haveTimer.Stop();
     }
 }
 
@@ -831,11 +1027,18 @@ public sealed partial class GitHubFollowingSection : ObservableObject
         var q = Filter.Trim();
         var now = DateTime.Now;
         var rows = chipped.Where(f => Matches(f, q))
-            .Select(f => new GitHubFollowRow
+            .Select(f =>
             {
-                // 2.0.0: a snoozed one's news don't count as new
-                Follow = f, Latest = GitHubUpdates.Latest(f), NewCount = GitHubUpdates.NewsCount(f, now), IsSelected = ReferenceEquals(Selected?.Follow, f),
-                GroupOptions = GroupOptionsFor(f), SnoozeOptions = SnoozeOptionsFor(f)
+                // 2.0.0: the version you have, and how far behind it is
+                var since = f.IsIssue || f.Have.Length == 0 ? null : GitHubVersions.Since(f);
+                return new GitHubFollowRow
+                {
+                    // 2.0.0: a snoozed one's news don't count as new
+                    Follow = f, Latest = GitHubUpdates.Latest(f), NewCount = GitHubUpdates.NewsCount(f, now), IsSelected = ReferenceEquals(Selected?.Follow, f),
+                    GroupOptions = GroupOptionsFor(f), SnoozeOptions = SnoozeOptionsFor(f),
+                    HaveText = since == null ? "" : GitHubVersions.RowText(since, f.Have), IsBehind = since?.IsBehind == true,
+                    HaveTip = since == null ? "" : GitHubVersions.HaveText(since, f.Have, f.Releases.Count == 0)
+                };
             })
             .OrderByDescending(r => r.IsNew).ThenByDescending(r => r.SortAt).ThenBy(r => r.Follow.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -1166,6 +1369,28 @@ public sealed partial class GitHubFollowingSection : ObservableObject
 
     /// <summary>The note (the list shows its first line, 1.5.19).</summary>
     public Task SaveNoteAsync(GitHubFollow f, string note) => _github.SetNoteAsync(f, note);
+
+    // ----- 2.0.0: the version you have, and everything since it -----
+
+    /// <summary>Releases read for "everything since" — for a quarter of an hour, so opening it again costs nothing.</summary>
+    private readonly Dictionary<string, (DateTime At, List<GitHubRelease> List, bool AllRead)> _since = new(StringComparer.OrdinalIgnoreCase);
+
+    public async Task SetHaveAsync(GitHubFollow f, string have, string from)
+    {
+        await _github.SetHaveAsync(f, have, from);
+        Fill();
+    }
+
+    /// <summary>Every release since yours with its notes in full (read again only when what's read doesn't go back to yours).</summary>
+    public async Task<(List<GitHubRelease>? List, bool AllRead, string? Problem)> ReadSinceAsync(GitHubFollow f, GitHubVersion yours)
+    {
+        if (_since.TryGetValue(f.Key, out var c) && DateTime.Now - c.At < TimeSpan.FromMinutes(15)
+            && GitHubVersions.Since(c.List, f.Have, true, c.AllRead).Complete)
+            return (c.List, c.AllRead, null);
+        var (list, allRead, problem) = await _github.ReadReleasesSinceAsync(f, yours);
+        if (list != null && problem == null) _since[f.Key] = (DateTime.Now, list, allRead);
+        return (list, allRead, problem);
+    }
 
     // ----- groups, tags and notes (1.5.19) -----
 

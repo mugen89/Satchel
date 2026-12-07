@@ -95,6 +95,13 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   - Right-click it → *Snooze*, or the Snooze line in its panel; *Wake it up* ends it.
   - It stays in the list and is still checked; its news wait there without counting as new, and the list says
     "Snoozed until …". A release (not a pre-release, a tag or a commit) wakes one snoozed till then — with a toast.
+- **GitHub → Following: everything since your version** — tell Satchel which version you have, and read every release
+  note since it on one page before you update:
+  - *Your version* in a project's panel: type it, or *From the program…* reads it from the app's .exe (again at each
+    check, so it follows your updates).
+  - It says how many releases are out since yours (the list too: "You have 1.21 — 4 newer"), marks the release
+    that's yours, and *Everything since 1.21* shows their notes in full — newest or oldest first, with pre-releases if
+    you like, and how many speak of breaking changes.
 
 ### Fixed
 

@@ -42,6 +42,10 @@ public sealed class GitHubFollow
     public DateTime? SnoozedUntil { get; set; }
     /// <summary>2.0.0: snoozed until its next release — for an issue or a pull request, until it's closed, merged or opened again.</summary>
     public bool SnoozedTillRelease { get; set; }
+    /// <summary>2.0.0: the version you have ("1.21") — what's out since it is counted, and its notes are on one page.</summary>
+    public string Have { get; set; } = "";
+    /// <summary>2.0.0: the program it's read from (its .exe), again at each check — "" when it's typed.</summary>
+    public string HaveFrom { get; set; } = "";
     public DateTime AddedAt { get; set; } = DateTime.Now;
     /// <summary>A note of your own about it.</summary>
     public string Note { get; set; } = "";
@@ -188,8 +192,9 @@ public static partial class GitHubUpdates
         {
             "commit" => $"{name}: {(fresh.Count >= listed ? $"{fresh.Count}+ new commits" : fresh.Count == 1 ? "a new commit" : $"{fresh.Count} new commits")} — {top.Title}",
             "tag" => $"{name}: new tag {top.Title}",
-            "prerelease" => $"{name}: pre-release {top.Title} is out" + More(fresh.Count),
-            _ => $"{name} {top.Title} is out" + More(fresh.Count)
+            // 2.0.0: " — you have 1.21", when you said which you have
+            "prerelease" => $"{name}: pre-release {top.Title} is out" + More(fresh.Count) + GitHubVersions.Behind(f),
+            _ => $"{name} {top.Title} is out" + More(fresh.Count) + GitHubVersions.Behind(f)
         };
         static string More(int count) => count > 1 ? $" (and {count - 1} more)" : "";
     }
@@ -740,6 +745,8 @@ public sealed partial class GitHubService
         // 2.0.0: archived since the last check is news (not on the first read)
         bool wasPrimed = f.Primed, wasArchived = f.Repo?.Archived ?? true;
         var path = "/repos/" + f.FullName;
+        // 2.0.0: the version you have, read again from its program
+        ReadHave(f);
 
         // the project itself (nothing read of it yet: no "not modified" either)
         if (f.Repo == null) f.Etags.Remove("repo");
