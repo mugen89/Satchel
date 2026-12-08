@@ -218,6 +218,11 @@ public static class Shortcuts
             new("Ctrl+F", "Search your things: a name, a brand, a serial number"),
             new("Esc", "Back from the thing or vehicle that's open"),
         ]),
+        new("Meters", Glyphs.Gauge,
+        [
+            new("Ctrl+N", "A reading for the meter that's open — or, with none open, a new meter"),
+            new("Esc", "Close the meter that's open"),
+        ]),
         new("Meals", Glyphs.Groceries,
         [
             new("Ctrl+N", "Plan a meal (in the week), or add a line (on the shopping list)"),

@@ -236,6 +236,10 @@ public sealed class SearchService
         // 2.0.0: Habits
         foreach (var h in db.Habits.ToList())
             list.Add(new SearchResult("Habit", h.DisplayName, h.IsPaused ? "Paused" : h.ScheduleText, Glyphs.Habit, "Habits", h.Id, $"{h.Name} {h.Notes}", h.Color));
+        // 2.0.0: Meters
+        foreach (var m in db.UtilityMeters.ToList())
+            list.Add(new SearchResult("Meter", m.DisplayName, UtilityMeter.KindName(m.Kind) + (m.Number.Length > 0 ? " · No. " + m.Number : ""), m.Glyph, "Meters", m.Id,
+                $"{m.Name} {m.Number} {m.Notes} {UtilityMeter.KindName(m.Kind)}", m.Color));
 
         // 1.5.6: Worlds and their pages (the text, not its formatting).
         var worldNames = new Dictionary<int, string>();

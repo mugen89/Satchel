@@ -1,0 +1,188 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- ===== Meters (2.0.0): a meter ===== -->
+    <DataTemplate DataType="{x:Type dvm:MeterDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.88}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsEdit, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-12,0" Padding="0,0,12,0" Focusable="False">
+                <StackPanel>
+                    <TextBlock Text="What it measures" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type dvm:MeterKindChoice}">
+                                <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" MinHeight="30" Padding="10,0" IsChecked="{Binding IsOn, Mode=OneWay}"
+                                              Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <DockPanel Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Right" Width="110" Margin="12,0,0,0">
+                            <TextBlock Text="Unit" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Unit, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True"
+                                     b:Ui.Placeholder="The flat's electricity, the cottage's water…" b:Ui.EnterCommand="{Binding SaveCommand}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <CheckBox Content="Two rates — a day and a night figure" IsChecked="{Binding HasNight}" Margin="0,12,0,0"
+                              Visibility="{Binding CanHaveNight, Converter={StaticResource BoolToVis}}" />
+
+                    <TextBlock Text="What it costs" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                    <WrapPanel>
+                        <StackPanel Width="150" Margin="0,0,12,8">
+                            <TextBlock Text="{Binding PriceLabel}" Style="{StaticResource Caption}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                            <TextBox Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="0.2589" />
+                        </StackPanel>
+                        <StackPanel Width="150" Margin="0,0,12,8" Visibility="{Binding ShowNight, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Night price" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding NightPriceText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="0.1512" />
+                        </StackPanel>
+                        <StackPanel Width="120" Margin="0,0,12,8">
+                            <TextBlock Text="A month, fixed" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding FeeText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="0" />
+                        </StackPanel>
+                        <StackPanel Width="80" Margin="0,0,0,8">
+                            <TextBlock Text="Currency" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding Currency, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" CharacterCasing="Upper" MaxLength="3" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,0"
+                               Text="Prices as on the bill, taxes in. Empty: what it uses is still worked out, only not what it costs." />
+
+                    <!-- a reminder -->
+                    <DockPanel Margin="0,16,0,0">
+                        <CheckBox Content="Remind me to read it on the" IsChecked="{Binding Remind}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Margin="6,0,0,0" IsEnabled="{Binding Remind}">
+                            <Button Style="{StaticResource IconButton}" Content="−" FontFamily="Segoe UI" FontSize="15" Command="{Binding EarlierDayCommand}" ToolTip="Earlier" />
+                            <TextBlock Text="{Binding RemindDay}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="28" TextAlignment="Center" />
+                            <Button Style="{StaticResource IconButton}" Content="+" FontFamily="Segoe UI" FontSize="15" Command="{Binding LaterDayCommand}" ToolTip="Later" />
+                            <TextBlock Text="of each month" VerticalAlignment="Center" Margin="6,0,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,16,0,0">
+                        <StackPanel DockPanel.Dock="Left" Width="200" Margin="0,0,16,0">
+                            <TextBlock Text="Its number, or the account" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Number, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding HasBills, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Its bill in Money" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding Bills}" SelectedItem="{Binding Bill}" DisplayMemberPath="Name" MinHeight="34" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                    <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Margin="0,0,2,2" ToolTip="{Binding Name}"
+                                        Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                                    <Grid>
+                                        <Ellipse x:Name="ring" Width="24" Height="24" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                        <Ellipse Width="16" Height="16" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                                    </Grid>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                <Binding Path="Key" />
+                                                <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter TargetName="ring" Property="Opacity" Value="1" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="140"
+                             VerticalScrollBarVisibility="Auto" b:Ui.Placeholder="Where it is, the supplier's number, how to read it…" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Meters (2.0.0): a reading ===== -->
+    <DataTemplate DataType="{x:Type dvm:MeterReadingDialogViewModel}">
+        <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsEdit, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <TextBlock Text="{Binding BeforeText}" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+
+            <DockPanel Margin="0,16,0,0">
+                <StackPanel DockPanel.Dock="Left" Width="170" Margin="0,0,14,0">
+                    <TextBlock Text="The day" Style="{StaticResource FieldLabel}" />
+                    <c:DateBox SelectedDate="{Binding Date, Mode=TwoWay}" AllowClear="False" KeepTime="False" MinHeight="36" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="{Binding ValueLabel}" Style="{StaticResource FieldLabel}" />
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBox Text="{Binding ValueText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" FontSize="15" b:Ui.FocusOnLoad="True" b:Ui.SelectAllOnFocus="True"
+                                 b:Ui.EnterCommand="{Binding SaveCommand}" />
+                    </DockPanel>
+                </StackPanel>
+            </DockPanel>
+            <DockPanel Margin="184,10,0,0" Visibility="{Binding HasNight, Converter={StaticResource BoolToVis}}">
+                <TextBlock DockPanel.Dock="Top" Text="Night" Style="{StaticResource FieldLabel}" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBox Text="{Binding NightValueText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" FontSize="15" b:Ui.EnterCommand="{Binding SaveCommand}" />
+            </DockPanel>
+            <TextBlock Text="{Binding UseText}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding UseText, Converter={StaticResource HasValueToVis}}" />
+
+            <CheckBox Content="A new meter (or one set back to zero) — it starts again here" IsChecked="{Binding IsNewMeter}" Margin="0,14,0,0" />
+
+            <TextBlock Text="Note" Style="{StaticResource FieldLabel}" Margin="0,14,0,6" />
+            <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Optional — “estimated by the supplier”, “after the holiday”"
+                     b:Ui.EnterCommand="{Binding SaveCommand}" />
+
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

@@ -249,6 +249,13 @@ US Letter, one language or both. *Issue* keeps the PDF in the File vault; *Paid*
 the insurance, the vignette, the boiler check), with reminders and a layer on the Calendar. Fuel and costs give a
 vehicle's l/100 km and what a kilometre costs; *Coming up* shows what's due, late or about to leave its warranty.
 
+**Meters** (2.0.0) — electricity, water, gas and heating meters: write down what each shows now and then (a day and a
+night figure for two rates; a new meter starts again) and see what that comes to — a day, this month at the pace of
+late, this year against last up to the same day, month by month beside last year — and what it costs, from the price
+per unit and a fixed amount a month, beside what was paid on its bill in Money. A jump in the latest readings (half
+as much again as usual, or more — a year before counts, so winter heating isn't one) is said, with a word on what it
+might be; a reminder comes on the day it's read.
+
 **Stocks** — for following and keeping track of shares and funds, made for starting out. Prices from Yahoo Finance's
 public pages (a little delayed; only the tickers are sent), exchange rates into your currency.
 * **Watchlist** — today's move, a month's line, where the price sits in its year; find a stock or a fund by name or
@@ -1015,9 +1022,11 @@ added to Software — a made-up list; this PC's only read) and PATH and variable
 one runs, secret-looking values, a script's variables typed and found in its file — a made-up PATH; this PC's only
 read) and habits (streaks with days off and today not over, counted and weekly ones, the best, lately, the year and a
 day put right, ticked in the tab and on Today — each catching up — paused, changed, deleted with Undo, the reminder
-with Done), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
+with Done) and meters (the use between readings and a day, a new meter, two rates, months shared out by days, this year
+against last, a jump — not winter's heating — the bill beside it, the reminder on its day), with screenshots in light and
+dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
 `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`,
-`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env` or `Habit`).
+`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env`, `Habit` or `Meter`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

@@ -144,6 +144,7 @@ public sealed class ReminderService
                 await CheckEpisodesAsync();
                 await CheckHomeAsync();
                 await CheckGiftsAsync();
+                await CheckMetersAsync(now);
             }
         }
         catch (Exception ex)
@@ -452,6 +453,27 @@ public sealed class ReminderService
                 int count = await _habits.DoneAsync(habit, today);
                 _toasts.Success(habit.IsCounted && !habit.IsWeekly && count < habit.Target ? $"{habit.DisplayName} — {count} of {habit.Target} today" : $"{habit.DisplayName} — done");
             });
+        }
+    }
+
+    /// <summary>
+    /// 2.0.0 Meters: a meter's day to be read has come (from eight in the morning) and it wasn't read from five days before
+    /// it. Once a month; Open goes to the meter with its reading to write down.
+    /// </summary>
+    private async Task CheckMetersAsync(DateTime now)
+    {
+        if (now.Hour < 8) return;
+        var today = now.Date;
+        var (meters, last) = await _store.RunAsync(db => (
+            db.UtilityMeters.Where(m => m.RemindDay != null).ToList(),
+            db.MeterReadings.GroupBy(r => r.MeterId).Select(g => new { MeterId = g.Key, Last = g.Max(r => r.Date) }).ToList()));
+        foreach (var m in meters)
+        {
+            var lastRead = last.FirstOrDefault(l => l.MeterId == m.Id)?.Last;
+            if (!MeterMath.IsDueToRead(m, lastRead, today)) continue;
+            var on = new DateTime(today.Year, today.Month, Math.Min(m.RemindDay!.Value, DateTime.DaysInMonth(today.Year, today.Month)));
+            if (!FirstTime($"meter{m.Id}:{Day(on)}")) continue;
+            Raise(new ReminderInfo(m.DisplayName, "Time to read it · " + MeterMath.ReadAgo(lastRead, today), "Meters", "read:" + m.Id));
         }
     }
 

@@ -682,6 +682,8 @@ internal static partial class DebugAutomation
             projects.Tab = "Tasks";
             await Task.Delay(1200);
             Capture(window, Path.Combine(dir, "template-project-game-tasks.png"));
+            // (the page keeps its tab: back on the overview, for the checks after this one)
+            projects.Tab = "Overview";
 
             // boards from each ready-made one
             var board = await PageAsync<BoardViewModel>(vm, "Board", null, 1200);

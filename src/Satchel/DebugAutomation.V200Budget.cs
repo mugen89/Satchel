@@ -116,6 +116,8 @@ internal static partial class DebugAutomation
         await BudgetEntry200Async(project.Id, 300, "Roof & Felt", 5);
         await BudgetEntry200Async(project.Id, 30, "Corner Hardware", 2, EntryDirection.Income);
         var page = await PageAsync<ProjectsViewModel>(vm, "Projects", project.Id, 1200);
+        // the card is on the overview (the page keeps the tab it was left on — a check before may have left it on Tasks)
+        page.Tab = "Overview";
         await Until(() => page.BudgetCount == 4, 30);
         Check(log, page is { BudgetSpent: 1100, BudgetState: "near", HasBudget: true, BudgetCount: 4 } && page.BudgetOfText == "of " + Cash200(1200)
                    && page.BudgetLeftText == $"{Cash200(100)} left · 92% spent" && Math.Abs(page.BudgetFraction - 1100 / 1200.0) < 0.001,

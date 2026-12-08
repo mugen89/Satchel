@@ -151,6 +151,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Habits** (a new tab) — daily habits (every day or some days, once or so many times a day) and weekly ones (so many
   times a week), ticked in the tab or on Today: the streak, the best run, how often lately, the last seven days and
   the year as squares (a click puts a forgotten day right), a reminder with Done on it, pause, delete with Undo.
+- **Meters** (a new tab) — electricity, water, gas and heating meters: readings (two rates too), the use between them
+  and a day, this month at the pace of late, this year against last, month by month beside last year, the cost from
+  the price and a monthly amount, the bill in Money beside it, a jump that might be a leak, a reminder on the day it's
+  read; a new meter starts again.
 
 ### Fixed
 

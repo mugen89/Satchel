@@ -149,6 +149,9 @@ public sealed class AppDbContext : DbContext
     // 2.0.0: Habits — what you mean to do every day or so many times a week, and the days each was done
     public DbSet<Habit> Habits => Set<Habit>();
     public DbSet<HabitCheck> HabitChecks => Set<HabitCheck>();
+    // 2.0.0: Meters — electricity, water, gas and heat meters, and what each showed when
+    public DbSet<UtilityMeter> UtilityMeters => Set<UtilityMeter>();
+    public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -305,6 +308,9 @@ public sealed class AppDbContext : DbContext
         // 2.0.0: a habit's days go with it
         b.Entity<HabitCheck>().HasOne<Habit>().WithMany().HasForeignKey(c => c.HabitId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<HabitCheck>().HasIndex(c => new { c.HabitId, c.Day });
+        // 2.0.0: a meter's readings go with it
+        b.Entity<MeterReading>().HasOne<UtilityMeter>().WithMany().HasForeignKey(r => r.MeterId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<MeterReading>().HasIndex(r => new { r.MeterId, r.Date });
 
         b.Entity<DocAsset>().HasOne<LibraryDoc>().WithMany().HasForeignKey(a => a.DocId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<DocHighlight>().HasOne<LibraryDoc>().WithMany().HasForeignKey(h => h.DocId).OnDelete(DeleteBehavior.Cascade);
@@ -563,6 +569,9 @@ public sealed class AppDbContext : DbContext
         // 2.0.0: Habits
         Filter<Habit>(x => (HiddenTabs & TabBits.Habits) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<HabitCheck>(x => (HiddenTabs & TabBits.Habits) == 0 && (ShowPrivate || (!x.IsPrivate && Habits.Any(h => h.Id == x.HabitId))));
+        // 2.0.0: Meters
+        Filter<UtilityMeter>(x => (HiddenTabs & TabBits.Meters) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<MeterReading>(x => (HiddenTabs & TabBits.Meters) == 0 && (ShowPrivate || (!x.IsPrivate && UtilityMeters.Any(m => m.Id == x.MeterId))));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

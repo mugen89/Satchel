@@ -53,6 +53,7 @@ namespace Satchel;
 /// Software: what starts with Windows (DebugAutomation.V200Startup.cs): StartupRead, StartupMatch, StartupView, StartupLook.
 /// Software: PATH and environment variables (DebugAutomation.V200Environment.cs): EnvRead, EnvView, EnvLook.
 /// Habits (DebugAutomation.V200Habits.cs): HabitMath, HabitTab, HabitToday, HabitRemind, HabitLook.
+/// Meters (DebugAutomation.V200Meters.cs): MeterMath, MeterTab, MeterRemind, MeterLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -243,6 +244,10 @@ internal static partial class DebugAutomation
                          ("HabitToday", () => HabitToday200Async(vm, log)),
                          ("HabitRemind", () => HabitRemind200Async(log)),
                          ("HabitLook", () => HabitLook200Async(window, vm, dir, log)),
+                         ("MeterMath", () => MeterMath200Async(log)),
+                         ("MeterTab", () => MeterTab200Async(vm, log)),
+                         ("MeterRemind", () => MeterRemind200Async(vm, log)),
+                         ("MeterLook", () => MeterLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

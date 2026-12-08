@@ -111,6 +111,7 @@ public static class TabBits
     public const long Meals = 1L << 41;
     public const long Tags = 1L << 42;
     public const long Habits = 1L << 43;
+    public const long Meters = 1L << 44;
 
     /// <summary>The bit of a tab (0 for tabs without data of their own: Dashboard, Today, Insights, Settings).</summary>
     public static long Of(string key) => key switch
@@ -159,6 +160,7 @@ public static class TabBits
         "Meals" => Meals,
         "Tags" => Tags,
         "Habits" => Habits,
+        "Meters" => Meters,
         _ => 0
     };
 }

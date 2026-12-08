@@ -135,14 +135,20 @@ public partial class Subscription : Entity
         _ => from
     };
 
-    public static string FormatMoney(decimal amount, string currency)
+    public static string FormatMoney(decimal amount, string currency) =>
+        WithSymbol(amount.ToString(amount == Math.Round(amount) ? "#,0" : "#,0.00", CultureInfo.CurrentCulture), currency);
+
+    /// <summary>2.0.0 Meters: the price of one unit, with its decimals (up to four) — "0.2589 €", "1.85 €", "$2.00".</summary>
+    public static string FormatPrice(decimal amount, string currency) =>
+        WithSymbol(Math.Round(amount, 4).ToString("#,0.00##", CultureInfo.CurrentCulture), currency);
+
+    private static string WithSymbol(string number, string currency)
     {
         var symbol = currency.ToUpperInvariant() switch
         {
             "EUR" => "€", "USD" => "$", "GBP" => "£", "BGN" => "лв", "JPY" => "¥", "CHF" => "CHF", "PLN" => "zł", "RON" => "lei", "SEK" => "kr", "NOK" => "kr", "DKK" => "kr",
             _ => currency
         };
-        var number = amount.ToString(amount == Math.Round(amount) ? "#,0" : "#,0.00", CultureInfo.CurrentCulture);
         return currency.ToUpperInvariant() is "USD" or "GBP" or "JPY" ? $"{symbol}{number}" : $"{number} {symbol}";
     }
 }
