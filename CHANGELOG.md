@@ -162,6 +162,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Highlights** (a new tab) — every highlight and quote together: the Library's highlights, Reading's quotes, videos'
   notes at a moment and the cheat sheets' rows you mark, each opened where it's kept; a few come back on Today each
   day, further apart each time (sooner when starred), and any one becomes a flashcard in a click.
+- **Travel** (a new tab) — trips day by day: plans typed into each day (a time first puts it at that time), flights,
+  trains, stays and tickets with their booking codes, the tickets kept in the File vault, a packing list started from
+  the usual one or another trip's, and a budget whose costs go into Money in a click; the trip under way and those
+  coming up on Today, and a reminder the evening before.
 
 ### Fixed
 
@@ -169,6 +173,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - Tasks: a repeating task dropped on Done on the board, or checked off in a project, didn't repeat.
 - Projects: a project opened from elsewhere that was made after the page loaded didn't open.
 - Contacts: a contact opened from elsewhere that was made after the page loaded didn't open.
+- Cheat sheets: a sheet opened from elsewhere that the page hadn't read yet (one back from the bin, say) didn't open.
+- Software: a program opened from elsewhere that was made after the page loaded didn't open.
+- Money: an entry opened from elsewhere that was added after the page loaded didn't open.
 
 ## 1.6.0 — 2026-12-04
 

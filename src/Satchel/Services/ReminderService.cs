@@ -146,6 +146,7 @@ public sealed class ReminderService
                 await CheckGiftsAsync();
                 await CheckMetersAsync(now);
                 await CheckLicensesAsync(now);
+                await CheckTripsAsync(now);
             }
         }
         catch (Exception ex)
@@ -492,6 +493,23 @@ public sealed class ReminderService
             if (!LicenseMath.IsDueToRemind(k, today) || LicenseMath.NextEnd(k, today) is not { } end) continue;
             if (!FirstTime($"license{k.Id}:{Day(end)}")) continue;
             Raise(new ReminderInfo(k.DisplayName, LicenseMath.EndText(k, today), "Licenses", k.Id));
+        }
+    }
+
+    /// <summary>2.0.0 Travel: the evening before a trip (from six), what's left to pack and the first booking — once, for each trip.</summary>
+    private async Task CheckTripsAsync(DateTime now)
+    {
+        if (now.Hour < 18) return;
+        var tomorrow = now.Date.AddDays(1);
+        var after = tomorrow.AddDays(1);
+        var trips = await _store.RunAsync(db => db.Trips.Where(t => t.RemindBefore && t.StartsOn != null && t.StartsOn >= tomorrow && t.StartsOn < after).ToList());
+        foreach (var t in trips)
+        {
+            if (!FirstTime($"trip{t.Id}:{Day(tomorrow)}")) continue;
+            int id = t.Id;
+            var (packed, all, first) = await _store.RunAsync(db => (db.TripPacks.Count(p => p.TripId == id && p.IsPacked), db.TripPacks.Count(p => p.TripId == id),
+                TravelMath.FirstBooking(db.TripItems.Where(i => i.TripId == id).ToList())));
+            Raise(new ReminderInfo(t.DisplayName, TravelMath.RemindText(packed, all, first), "Travel", t.Id));
         }
     }
 

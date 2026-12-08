@@ -56,6 +56,7 @@ namespace Satchel;
 /// Meters (DebugAutomation.V200Meters.cs): MeterMath, MeterTab, MeterRemind, MeterLook.
 /// Licences & keys (DebugAutomation.V200Licenses.cs): LicenseMath, LicenseTab, LicenseRemind, LicenseLook.
 /// Highlights (DebugAutomation.V200Highlights.cs): HighlightMath, HighlightTab, HighlightToday, HighlightLook.
+/// Travel (DebugAutomation.V200Travel.cs): TravelMath, TravelTab, TravelPack, TravelMoney, TravelToday, TravelRemind, TravelLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -263,6 +264,14 @@ internal static partial class DebugAutomation
                          ("HighlightTab", () => HighlightTab200Async(window, vm, log)),
                          ("HighlightToday", () => HighlightToday200Async(vm, log)),
                          ("HighlightLook", () => HighlightLook200Async(window, vm, dir, log)),
+                         // Travel
+                         ("TravelMath", () => { TravelMath200(log); return Task.CompletedTask; }),
+                         ("TravelTab", () => TravelTab200Async(vm, dir, log)),
+                         ("TravelPack", () => TravelPack200Async(vm, log)),
+                         ("TravelMoney", () => TravelMoney200Async(vm, log)),
+                         ("TravelToday", () => TravelToday200Async(vm, log)),
+                         ("TravelRemind", () => TravelRemind200Async(vm, log)),
+                         ("TravelLook", () => TravelLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

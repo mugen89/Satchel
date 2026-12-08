@@ -1,0 +1,235 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:c="clr-namespace:Satchel.Controls"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- ===== Travel (2.0.0): a trip ===== -->
+    <DataTemplate DataType="{x:Type dvm:TripDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.88}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsEdit, Converter={StaticResource BoolToVis}}" />
+                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Private" b:Ui.Icon="{x:Static core:Glyphs.Hide}" IsChecked="{Binding IsPrivate}"
+                              VerticalAlignment="Top" Margin="0,0,8,0" ToolTip="Private trips are left out while private items are hidden" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-12,0" Padding="0,0,12,0" Focusable="False">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Where to" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Place, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="Lisbon, the coast, the mountains…" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Optional — Lisbon in spring" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- its days: both empty, an idea -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Starts on" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding StartsOn, Mode=TwoWay}" AllowClear="True" KeepTime="False" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Ends on" Style="{StaticResource FieldLabel}" />
+                            <c:DateBox SelectedDate="{Binding EndsOn, Mode=TwoWay}" AllowClear="True" KeepTime="False" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4" Visibility="{Binding ShowDayCount, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding DayCountLabel}" Style="{StaticResource FieldLabel}" />
+                            <StackPanel Orientation="Horizontal" MinHeight="34">
+                                <Button Style="{StaticResource IconButton}" Content="−" FontFamily="Segoe UI" FontSize="15" Command="{Binding FewerDaysCommand}" ToolTip="Fewer" />
+                                <TextBlock Text="{Binding DayCount}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="26" TextAlignment="Center" />
+                                <Button Style="{StaticResource IconButton}" Content="+" FontFamily="Segoe UI" FontSize="15" Command="{Binding MoreDaysCommand}" ToolTip="More" />
+                                <TextBlock Text="{Binding DaysText}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="No dates yet? Leave both empty: it waits with the ideas, with days to plan, until it has them."
+                               Visibility="{Binding IsIdea, Converter={StaticResource BoolToVis}}" />
+                    <CheckBox Content="Remind me the evening before — what's left to pack" IsChecked="{Binding RemindBefore}" Margin="0,10,0,0"
+                              Visibility="{Binding ShowRemind, Converter={StaticResource BoolToVis}}" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="150" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="With" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding With, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Who's coming along — optional" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FieldLabel}"><Run Text="Budget" /><Run Text=" · " /><Run Text="{Binding Currency, Mode=OneWay}" /></TextBlock>
+                            <TextBox Text="{Binding BudgetText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Optional — 900" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                    <ItemsControl ItemsSource="{Binding Colors}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Margin="0,0,2,2" ToolTip="{Binding Name}"
+                                        Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}">
+                                    <Grid>
+                                        <Ellipse x:Name="ring" Width="24" Height="24" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Opacity="0" />
+                                        <Ellipse Width="16" Height="16" Fill="{Binding Key, Converter={StaticResource PaletteBrush}}" />
+                                    </Grid>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                <Binding Path="Key" />
+                                                <Binding Path="DataContext.Color" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter TargetName="ring" Property="Opacity" Value="1" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="140"
+                             VerticalScrollBarVisibility="Auto" b:Ui.Placeholder="The plan in a sentence, what to look into, who to ask…" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== Travel (2.0.0): a plan, a booking or a cost ===== -->
+    <DataTemplate DataType="{x:Type dvm:TripItemDialogViewModel}">
+        <DockPanel MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Multiply}, ConverterParameter=0.88}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}"
+                        VerticalAlignment="Top" Visibility="{Binding IsEdit, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,-12,0" Padding="0,0,12,0" Focusable="False">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False" Margin="0,8,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type dvm:TripKindChoice}">
+                                <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" MinHeight="30" Padding="10,0" IsChecked="{Binding IsOn, Mode=OneWay}"
+                                              Command="{Binding DataContext.SetKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="What" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.Placeholder="{Binding TitlePlaceholder}" />
+                    <TextBlock Text="Where" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Place, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="{Binding PlacePlaceholder}" />
+
+                    <!-- its day and time -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="150" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Day" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding DayChoices}" SelectedItem="{Binding DayChoice}" DisplayMemberPath="Label" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Visibility="{Binding ShowTime, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding TimeLabel}" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding TimeText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="07:40" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- it arrives, or ends -->
+                    <Grid Visibility="{Binding ShowEnd, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="150" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{Binding EndLabel}" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding EndDayChoices}" SelectedItem="{Binding EndDayChoice}" DisplayMemberPath="Label" MinHeight="34" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="At" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding EndTimeText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="10:15" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Visibility="{Binding ShowReference, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Booking code, seat" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Reference, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" MinHeight="34"
+                                 b:Ui.Placeholder="X7KQ2M · seat 14C" />
+                    </StackPanel>
+
+                    <!-- what it cost — and Money -->
+                    <StackPanel Visibility="{Binding ShowCost, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource FieldLabel}"><Run Text="What it cost" /><Run Text=" · " /><Run Text="{Binding Currency, Mode=OneWay}" /></TextBlock>
+                        <TextBox Text="{Binding CostText, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" Width="150" HorizontalAlignment="Left" b:Ui.Placeholder="89.90" />
+                    </StackPanel>
+                    <DockPanel Margin="0,12,0,0" MinHeight="34" Visibility="{Binding IsPaidInMoney, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{x:Static core:Glyphs.Cash}" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding PaidText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <DockPanel Margin="0,12,0,0" Visibility="{Binding CanAddToMoney, Converter={StaticResource BoolToVis}}">
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding AddToMoney}" />
+                        <StackPanel>
+                            <TextBlock Text="Add it in Money" />
+                            <TextBlock Text="An expense of what it cost, from your usual account, under Travel" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                    <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="140"
+                             VerticalScrollBarVisibility="Auto" b:Ui.Placeholder="The gate, the luggage allowance, how to get there…" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

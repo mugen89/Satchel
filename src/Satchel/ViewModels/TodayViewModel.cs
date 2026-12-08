@@ -200,6 +200,8 @@ public sealed partial class TodayViewModel : PageViewModel
         if (version != _version) return;
         await LoadHighlightsAsync(version, date);
         if (version != _version) return;
+        await LoadTravelAsync(version, date);
+        if (version != _version) return;
 
         WeatherNow = today ? _weather.Cached : null;
         OnPropertyChanged(nameof(HasWeather));

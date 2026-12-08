@@ -262,4 +262,8 @@ public static class Glyphs
     public const string Groceries = "\uEC09";
     /// <summary>A ticked circle (2.0.0): the Habits tab.</summary>
     public const string Habit = "\uE930";
+    /// <summary>A ship (2.0.0): a ferry, in Travel.</summary>
+    public const string Ferry = "\uE7E3";
+    /// <summary>A card (2.0.0): a ticket, in Travel.</summary>
+    public const string Ticket = "\uEB41";
 }

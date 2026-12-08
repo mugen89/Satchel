@@ -156,6 +156,10 @@ public sealed class AppDbContext : DbContext
     public DbSet<LicenseKey> LicenseKeys => Set<LicenseKey>();
     // 2.0.0: Highlights — when each highlight comes back on Today, starred, resting, its flashcard; cheat sheets' marked rows
     public DbSet<HighlightMark> HighlightMarks => Set<HighlightMark>();
+    // 2.0.0: Travel — trips, their days' plans, bookings and costs, their packing lists
+    public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<TripItem> TripItems => Set<TripItem>();
+    public DbSet<TripPack> TripPacks => Set<TripPack>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -315,6 +319,11 @@ public sealed class AppDbContext : DbContext
         // 2.0.0: a meter's readings go with it
         b.Entity<MeterReading>().HasOne<UtilityMeter>().WithMany().HasForeignKey(r => r.MeterId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<MeterReading>().HasIndex(r => new { r.MeterId, r.Date });
+        // 2.0.0: Travel — a trip's plans, bookings, costs and packing go with it
+        b.Entity<TripItem>().HasOne<Trip>().WithMany().HasForeignKey(i => i.TripId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TripItem>().HasIndex(i => new { i.TripId, i.Day });
+        b.Entity<TripPack>().HasOne<Trip>().WithMany().HasForeignKey(p => p.TripId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TripPack>().HasIndex(p => p.TripId);
 
         b.Entity<DocAsset>().HasOne<LibraryDoc>().WithMany().HasForeignKey(a => a.DocId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<DocHighlight>().HasOne<LibraryDoc>().WithMany().HasForeignKey(h => h.DocId).OnDelete(DeleteBehavior.Cascade);
@@ -580,6 +589,10 @@ public sealed class AppDbContext : DbContext
         Filter<LicenseKey>(x => (HiddenTabs & TabBits.Licenses) == 0 && (ShowPrivate || !x.IsPrivate));
         // 2.0.0: Highlights (the highlights themselves keep their own tabs' privacy, where they're kept)
         Filter<HighlightMark>(x => (HiddenTabs & TabBits.Highlights) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: Travel (a private trip's plans and packing are private with it)
+        Filter<Trip>(x => (HiddenTabs & TabBits.Travel) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<TripItem>(x => (HiddenTabs & TabBits.Travel) == 0 && (ShowPrivate || (!x.IsPrivate && Trips.Any(t => t.Id == x.TripId))));
+        Filter<TripPack>(x => (HiddenTabs & TabBits.Travel) == 0 && (ShowPrivate || (!x.IsPrivate && Trips.Any(t => t.Id == x.TripId))));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

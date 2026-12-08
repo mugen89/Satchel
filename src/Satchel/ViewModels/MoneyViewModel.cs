@@ -262,6 +262,9 @@ public sealed partial class MoneyViewModel : PageViewModel, IDisposable
         switch (parameter)
         {
             case MoneyTarget t:
+                // 2.0.0: an entry it hasn't read yet (added elsewhere a moment ago): read them again first
+                if (t.Item is int wanted && string.Equals(t.Section, "Entries", StringComparison.OrdinalIgnoreCase) && Data?.Entries.All(e => e.Id != wanted) == true)
+                    await ReloadAsync();
                 Show(t.Section);
                 if (t.Item != null && Current != null) await Current.OpenAsync(t.Item);
                 break;

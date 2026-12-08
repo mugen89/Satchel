@@ -1,0 +1,522 @@
+<UserControl x:Class="Satchel.Views.Pages.TravelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="CardHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+
+        <!-- a list on the side: coming up, ideas, past — with how many -->
+        <Style x:Key="ListRow" TargetType="Button" BasedOn="{StaticResource RowButton}">
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Margin" Value="0,0,0,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Style.Triggers>
+                <DataTrigger Value="True">
+                    <DataTrigger.Binding>
+                        <MultiBinding Converter="{StaticResource AllEqual}">
+                            <Binding Path="CommandParameter" RelativeSource="{RelativeSource Self}" />
+                            <Binding Path="Show" />
+                        </MultiBinding>
+                    </DataTrigger.Binding>
+                    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- a trip on the side: its colour, its name, how far away it is; under way -->
+        <DataTemplate x:Key="TripRow" DataType="{x:Type m:Trip}">
+            <Button x:Name="row" Style="{StaticResource RowButton}" Padding="8,7" Margin="0,0,0,2"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Change…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" VerticalAlignment="Center"
+                            Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                        <TextBlock Text="{x:Static core:Glyphs.Airplane}" FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="7,1" Margin="6,0,0,0" VerticalAlignment="Center" Background="{DynamicResource AccentSubtleBrush}"
+                            Visibility="{Binding IsNow, Converter={StaticResource BoolToVis}}" ToolTip="Under way">
+                        <TextBlock Text="Now" FontSize="11" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding SideText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SideText}" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                    <Setter TargetName="row" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a line of a day: ticked off (a plan), its time, what (a booking with its kind), where; an arrival or a check-out -->
+        <DataTemplate x:Key="LineRow" DataType="{x:Type vm:TripLine}">
+            <Border x:Name="row" CornerRadius="{DynamicResource RadiusSmall}" Padding="6,5" Margin="-6,0" Background="Transparent"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Border.InputBindings>
+                    <MouseBinding MouseAction="LeftDoubleClick" CommandParameter="{Binding}"
+                                  Command="{Binding DataContext.EditLineCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                </Border.InputBindings>
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Change…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditLineCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="A day earlier" Icon="{x:Static core:Glyphs.Back}" Visibility="{Binding CanEarlier, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.EarlierCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="A day later" Icon="{x:Static core:Glyphs.Forward}" Visibility="{Binding CanLater, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.LaterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="To a day…" Icon="{x:Static core:Glyphs.Calendar}" Visibility="{Binding CanMove, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.ToDayCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="To the ideas" Icon="{x:Static core:Glyphs.Lightbulb}" Visibility="{Binding CanToIdeas, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.ToIdeasCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.DeleteLineCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <DockPanel>
+                    <CheckBox x:Name="tick" DockPanel.Dock="Left" Style="{StaticResource RoundCheck}" IsChecked="{Binding Item.IsDone, Mode=OneWay}" VerticalAlignment="Top"
+                              Margin="0,1,10,0" Command="{Binding DataContext.ToggleDoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                              Visibility="{Binding CanTick, Converter={StaticResource BoolToVis}}" ToolTip="Done" />
+                    <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="6" Margin="0,0,10,0" VerticalAlignment="Top" Background="{DynamicResource AccentSubtleBrush}"
+                            Visibility="{Binding IsBooking, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentTextBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" FontWeight="SemiBold" MinWidth="50" Margin="0,2,8,0" VerticalAlignment="Top"
+                               Foreground="{DynamicResource AccentTextBrush}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="text" Text="{Binding Text}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding HasCaption, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Item.IsDone}" Value="True">
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                    <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsEnd}" Value="True">
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a day (or the ideas): its lines, and a box to add a plan -->
+        <DataTemplate x:Key="DayCard" DataType="{x:Type vm:TripDayView}">
+            <Border x:Name="card" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Add}" ToolTip="A plan or a booking, with more said"
+                                Command="{Binding DataContext.NewOnDayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Caption}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,8,0" />
+                        <TextBlock x:Name="title" Text="{Binding Title}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource LineRow}" Focusable="False" />
+                    <TextBox Text="{Binding NewPlan, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" Margin="0,6,0,0"
+                             b:Ui.Placeholder="Add a plan — a time first puts it at that time: 09:30 The castle"
+                             b:Ui.EnterCommand="{Binding DataContext.AddPlanCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" b:Ui.EnterCommandParameter="{Binding}" />
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsToday}" Value="True">
+                    <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter TargetName="card" Property="BorderThickness" Value="2" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsIdeas}" Value="True">
+                    <Setter TargetName="card" Property="Background" Value="Transparent" />
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a ticket kept with a booking -->
+        <DataTemplate x:Key="FileRow" DataType="{x:Type vm:TripFileRow}">
+            <DockPanel Margin="0,2">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Close}" FontSize="10"
+                        ToolTip="Not with the booking any more (it stays in the File vault)"
+                        Command="{Binding DataContext.RemoveFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <TextBlock Text="{x:Static core:Glyphs.Attach}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AccentTextBrush}"
+                           VerticalAlignment="Center" Margin="0,1,7,0" />
+                <Button Style="{StaticResource LinkButton}" Content="{Binding Name}" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip="Open it in the File vault"
+                        Command="{Binding DataContext.OpenFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- a booking: what, when, where, its code, its tickets, what it cost -->
+        <DataTemplate x:Key="BookingCard" DataType="{x:Type vm:TripBookingRow}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Change…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditItemCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}" />
+                        <MenuItem Header="Attach a ticket…" Icon="{x:Static core:Glyphs.Attach}"
+                                  Command="{Binding PlacementTarget.Tag.AttachFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}" />
+                        <Separator />
+                        <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}" />
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Margin="0,0,14,0" VerticalAlignment="Top" Background="{DynamicResource AccentSubtleBrush}">
+                        <TextBlock Text="{Binding Item.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentTextBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,0,0">
+                        <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Attach}" ToolTip="Attach a ticket or the confirmation (kept in the File vault)"
+                                Command="{Binding DataContext.AttachFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Item}" />
+                        <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Edit}" ToolTip="Change it" Margin="2,0,0,0"
+                                Command="{Binding DataContext.EditItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Item}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Item.DisplayTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding When}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding Item.Place}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding Item.Place, Converter={StaticResource HasValueToVis}}" />
+                        <DockPanel Margin="0,8,0,0" Visibility="{Binding Item.HasReference, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Code" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="46" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Copy}" ToolTip="Copy it" VerticalAlignment="Center"
+                                    Command="{Binding DataContext.CopyReferenceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Item}" />
+                            <TextBlock Text="{Binding Item.Reference}" FontFamily="{StaticResource MonoFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Files}" ItemTemplate="{StaticResource FileRow}" Focusable="False" Margin="0,6,0,0"
+                                      Visibility="{Binding HasFiles, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding Item.Notes}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding Item.Notes, Converter={StaticResource HasValueToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- a thing to pack -->
+        <DataTemplate x:Key="PackRow" DataType="{x:Type m:TripPack}">
+            <DockPanel x:Name="row" Margin="0,1" Background="Transparent">
+                <Button x:Name="remove" DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Close}" FontSize="9" Opacity="0"
+                        ToolTip="Off the list" Command="{Binding DataContext.DeletePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <CheckBox IsChecked="{Binding IsPacked, Mode=OneWay}" VerticalAlignment="Center"
+                          Command="{Binding DataContext.TogglePackedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                    <TextBlock x:Name="text" Text="{Binding Text}" TextWrapping="Wrap" />
+                </CheckBox>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsPacked}" Value="True">
+                    <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                    <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough" />
+                </DataTrigger>
+                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="remove" Property="Opacity" Value="1" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a group of the packing list -->
+        <DataTemplate x:Key="PackGroupCard" DataType="{x:Type vm:TripPackGroup}">
+            <Border Style="{StaticResource Card}" Width="292" Margin="0,0,12,12" Padding="14,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Caption}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource PackRow}" Focusable="False" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- a cost: what, its kind and day, how much — and Money -->
+        <DataTemplate x:Key="CostRow" DataType="{x:Type vm:TripCostRow}">
+            <DockPanel Margin="0,4" Background="Transparent" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <DockPanel.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Change…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditItemCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}" />
+                        <Separator />
+                        <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Item}" />
+                    </ContextMenu>
+                </DockPanel.ContextMenu>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Item.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Open in Money" VerticalAlignment="Center" Margin="12,0,0,0"
+                        Command="{Binding DataContext.OpenInMoneyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                        Visibility="{Binding InMoney, Converter={StaticResource BoolToVis}}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Add in Money" VerticalAlignment="Center" Margin="12,0,0,0"
+                        Command="{Binding DataContext.AddToMoneyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                        Visibility="{Binding CanAddToMoney, Converter={StaticResource BoolToVis}}" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Item.DisplayTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Visibility="{Binding Caption, Converter={StaticResource HasValueToVis}}" />
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- what a kind of cost came to -->
+        <DataTemplate x:Key="CostGroupRow" DataType="{x:Type vm:TripCostGroupRow}">
+            <StackPanel Margin="0,4">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Name}" />
+                </DockPanel>
+                <ProgressBar Maximum="1" Value="{Binding Share, Mode=OneWay}" Height="6" Margin="0,5,0,0" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel: the lists and the trips ===== -->
+        <c:SidePane Key="Travel">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="6,4,0,2">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonAccent}" b:Ui.Icon="{x:Static core:Glyphs.Add}" ToolTip="A new trip (Ctrl+N)"
+                            Command="{Binding NewCommand}" VerticalAlignment="Center" />
+                    <TextBlock Text="Travel" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="6,0,0,10" TextWrapping="Wrap" />
+
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}}">
+                    <Button Style="{StaticResource ListRow}" Command="{Binding SetShowCommand}" CommandParameter="coming">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ComingCount}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static core:Glyphs.Airplane}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Coming up" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Button>
+                    <Button Style="{StaticResource ListRow}" Command="{Binding SetShowCommand}" CommandParameter="ideas">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding IdeasCount}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static core:Glyphs.Lightbulb}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Ideas" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Button>
+                    <Button Style="{StaticResource ListRow}" Command="{Binding SetShowCommand}" CommandParameter="past">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding PastCount}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static core:Glyphs.History}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Past" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Button>
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Find a trip" MinHeight="32" Margin="0,8,0,0" />
+                </StackPanel>
+
+                <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyListText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="6,6,6,0"
+                           Visibility="{Binding IsListEmpty, Converter={StaticResource BoolToVis}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <ItemsControl ItemsSource="{Binding Trips}" ItemTemplate="{StaticResource TripRow}" Focusable="False" />
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== No trips yet ===== -->
+        <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" Margin="24"
+                    Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <Border Width="64" Height="64" CornerRadius="20" Background="{DynamicResource AccentSubtleBrush}" HorizontalAlignment="Center">
+                <TextBlock Text="{x:Static core:Glyphs.Airplane}" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="Travel" Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,16,0,6" />
+            <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" TextAlignment="Center"
+                       Text="Your trips, day by day: what you'll do, the flights, trains and stays with their booking codes and tickets, a packing list, and what it all costs. Ideas without dates wait in a list of their own." />
+            <Button Style="{StaticResource AccentButton}" Content="A new trip" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}"
+                    HorizontalAlignment="Center" Margin="0,18,0,0" />
+        </StackPanel>
+
+        <!-- ===== A trip ===== -->
+        <DockPanel Grid.Column="1" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <!-- header -->
+            <DockPanel DockPanel.Dock="Top" Margin="28,22,28,0" MaxWidth="900" HorizontalAlignment="Stretch">
+                <Border DockPanel.Dock="Left" Width="46" Height="46" CornerRadius="14" Margin="0,0,14,0" VerticalAlignment="Top"
+                        Background="{Binding Selected.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                    <TextBlock Text="{x:Static core:Glyphs.Airplane}" FontFamily="{StaticResource IconFont}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{Binding Selected.Color, Converter={StaticResource PaletteBrush}}" />
+                </Border>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Style="{StaticResource GhostButton}" Content="Change" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditCommand}" Padding="10,0" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="{Binding Selected.DisplayName}" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" Margin="0,3,0,0" TextWrapping="Wrap" Visibility="{Binding Subtitle, Converter={StaticResource HasValueToVis}}" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Border Style="{StaticResource Pill}" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding StateText}" FontSize="12" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold" />
+                        </Border>
+                        <TextBlock Text="{Binding WhenText}" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Selected.Notes}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource TextMutedBrush}"
+                               Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- its parts (in the header's column) -->
+            <Grid DockPanel.Dock="Top" MaxWidth="900" Margin="28,16,28,12">
+            <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segment}" Content="Days" b:Ui.Icon="{x:Static core:Glyphs.Calendar}" GroupName="tripTab"
+                                 IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=days}" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Bookings" b:Ui.Icon="{x:Static core:Glyphs.Airplane}" GroupName="tripTab"
+                                 IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=bookings}" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Packing" b:Ui.Icon="{x:Static core:Glyphs.Work}" GroupName="tripTab"
+                                 IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=packing}" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Budget" b:Ui.Icon="{x:Static core:Glyphs.Cash}" GroupName="tripTab"
+                                 IsChecked="{Binding Tab, Converter={StaticResource Equals}, ConverterParameter=budget}" />
+                </StackPanel>
+            </Border>
+            </Grid>
+
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+                <Grid Margin="28,0,28,28" MaxWidth="900" HorizontalAlignment="Stretch">
+                    <!-- days: each with its plans and bookings, then the ideas -->
+                    <StackPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=days}">
+                        <TextBlock Text="{Binding DaysCaption}" Style="{StaticResource Caption}" Margin="2,0,0,8" Visibility="{Binding DaysCaption, Converter={StaticResource HasValueToVis}}" />
+                        <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource DayCard}" Focusable="False" />
+                    </StackPanel>
+
+                    <!-- bookings -->
+                    <StackPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=bookings}">
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Style="{StaticResource SubtleAccentButton}" Content="A flight" b:Ui.Icon="{x:Static core:Glyphs.Airplane}" Margin="0,0,6,6"
+                                    Command="{Binding NewBookingCommand}" CommandParameter="Flight" />
+                            <Button Style="{StaticResource SubtleAccentButton}" Content="A train" b:Ui.Icon="{x:Static core:Glyphs.Train}" Margin="0,0,6,6"
+                                    Command="{Binding NewBookingCommand}" CommandParameter="Train" />
+                            <Button Style="{StaticResource SubtleAccentButton}" Content="A bus" b:Ui.Icon="{x:Static core:Glyphs.Bus}" Margin="0,0,6,6"
+                                    Command="{Binding NewBookingCommand}" CommandParameter="Bus" />
+                            <Button Style="{StaticResource SubtleAccentButton}" Content="A car" b:Ui.Icon="{x:Static core:Glyphs.Car}" Margin="0,0,6,6"
+                                    Command="{Binding NewBookingCommand}" CommandParameter="Car" />
+                            <Button Style="{StaticResource SubtleAccentButton}" Content="A ferry" b:Ui.Icon="{x:Static core:Glyphs.Ferry}" Margin="0,0,6,6"
+                                    Command="{Binding NewBookingCommand}" CommandParameter="Ferry" />
+                            <Button Style="{StaticResource SubtleAccentButton}" Content="A stay" b:Ui.Icon="{x:Static core:Glyphs.Home}" Margin="0,0,6,6"
+                                    Command="{Binding NewBookingCommand}" CommandParameter="Stay" />
+                            <Button Style="{StaticResource SubtleAccentButton}" Content="A ticket" b:Ui.Icon="{x:Static core:Glyphs.Ticket}" Margin="0,0,6,6"
+                                    Command="{Binding NewBookingCommand}" CommandParameter="Ticket" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding BookingsCaption}" Style="{StaticResource Caption}" Margin="2,0,0,8" Visibility="{Binding HasBookings, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,4,0,0" Visibility="{Binding HasBookings, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                   Text="No bookings yet. A flight, a train, a stay: when it leaves and arrives, the booking code, and the tickets — kept in the File vault, to open when they're asked for." />
+                        <ItemsControl ItemsSource="{Binding Bookings}" ItemTemplate="{StaticResource BookingCard}" Focusable="False" />
+                    </StackPanel>
+
+                    <!-- packing -->
+                    <StackPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=packing}">
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource GhostButton}" Content="The usual list" b:Ui.Icon="{x:Static core:Glyphs.Checklist}" Padding="10,0"
+                                                Command="{Binding StartFromUsualCommand}" ToolTip="What's usually packed — what isn't on this list yet" />
+                                        <Button Style="{StaticResource GhostButton}" Content="From another trip…" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Padding="10,0" Margin="4,0,0,0"
+                                                Command="{Binding StartFromTripCommand}" />
+                                        <Button Style="{StaticResource GhostButton}" Content="Unpack all" b:Ui.Icon="{x:Static core:Glyphs.Undo}" Padding="10,0" Margin="4,0,0,0"
+                                                Command="{Binding UnpackAllCommand}" Visibility="{Binding HasPacking, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding PackedText}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ProgressBar Maximum="100" Value="{Binding PackProgress, Mode=OneWay}" Margin="0,10,0,0" Visibility="{Binding HasPacking, Converter={StaticResource BoolToVis}}" />
+                                <DockPanel Margin="0,12,0,0">
+                                    <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding PackGroupNames}" SelectedItem="{Binding NewPackGroup}" MinHeight="32" Width="130" Margin="0,0,8,0" />
+                                    <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddPackCommand}" Margin="8,0,0,0" />
+                                    <TextBox Text="{Binding NewPack, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="Something to pack — or Tech: e-reader"
+                                             b:Ui.EnterCommand="{Binding AddPackCommand}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <!-- three to a row fill the column: 3 × (292 + 12) = 900 + the 12 given back on the right -->
+                        <ItemsControl ItemsSource="{Binding PackGroups}" ItemTemplate="{StaticResource PackGroupCard}" Focusable="False" Margin="0,0,-12,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- budget -->
+                    <StackPanel Visibility="{Binding Tab, Converter={StaticResource EqualsToVis}, ConverterParameter=budget}">
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,14">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="The budget…" Command="{Binding EditBudgetCommand}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SpentText}" Style="{StaticResource Title}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ProgressBar Maximum="100" Value="{Binding BudgetProgress, Mode=OneWay}" Margin="0,10,0,0" Visibility="{Binding HasBudget, Converter={StaticResource BoolToVis}}">
+                                    <ProgressBar.Style>
+                                        <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOverBudget}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ProgressBar.Style>
+                                </ProgressBar>
+                                <TextBlock Text="{Binding BudgetText}" Margin="0,6,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOverBudget}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding CostGroupRows}" ItemTemplate="{StaticResource CostGroupRow}" Focusable="False" Margin="0,12,0,0"
+                                              Visibility="{Binding HasCosts, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Padding="16,14">
+                            <StackPanel>
+                                <DockPanel Style="{StaticResource CardHeader}">
+                                    <TextBlock Text="{x:Static core:Glyphs.Cash}" Style="{StaticResource CardIcon}" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource GhostButton}" Content="Add them all in Money" Padding="10,0" Command="{Binding AddAllToMoneyCommand}"
+                                                Visibility="{Binding CanAddAllToMoney, Converter={StaticResource BoolToVis}}" />
+                                        <Button Style="{StaticResource SubtleAccentButton}" Content="A cost" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCostCommand}"
+                                                Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="What it cost" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="{Binding HasCosts, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                           Text="Nothing yet. What a booking cost counts here, and so do the costs on the way — a dinner, a taxi, a museum." />
+                                <ItemsControl ItemsSource="{Binding Costs}" ItemTemplate="{StaticResource CostRow}" Focusable="False" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+
+        <TextBlock Grid.Column="1" Text="Pick a trip on the left." Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding ShowPickHint, Converter={StaticResource BoolToVis}}" />
+    </Grid>
+</UserControl>

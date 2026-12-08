@@ -343,6 +343,12 @@ public static class Shortcuts
             new("Ctrl+F", "Find one"),
             new("Esc", "Clear what's typed in the search"),
         ]),
+        new("Travel", Glyphs.Airplane,
+        [
+            new("Ctrl+N", "A new trip"),
+            new("Enter", "Add what's typed: a plan in a day's box (a time first puts it at that time — 09:30 The castle), a thing to pack (Tech: e-reader goes into Tech)"),
+            new("Esc", "Close the trip that's open"),
+        ]),
         new("Clock", Glyphs.Timer,
         [
             new("Space", "Start / stop the stopwatch"),

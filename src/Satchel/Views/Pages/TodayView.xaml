@@ -193,6 +193,64 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 2.0.0: a trip under way (the day's plan and bookings) and trips starting within the week (Travel) -->
+                    <Border x:Name="TravelCard" Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding HasTravel, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.Airplane}" Style="{StaticResource CardIcon}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All trips" Command="{Binding OpenPageCommand}" CommandParameter="Travel"
+                                        VerticalAlignment="Center" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding TravelCaption}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBlock Text="{Binding TravelTitle}" Style="{StaticResource Subtitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding TripLines}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:TripLine}">
+                                        <Button Style="{StaticResource RowButton}" Padding="6,5" Margin="-6,0" ToolTip="Open the trip"
+                                                Command="{Binding DataContext.OpenTripNowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Left" Style="{StaticResource RoundCheck}" IsChecked="{Binding Item.IsDone, Mode=OneWay}" VerticalAlignment="Top"
+                                                          Margin="0,1,10,0" ToolTip="Done" Visibility="{Binding CanTick, Converter={StaticResource BoolToVis}}"
+                                                          Command="{Binding DataContext.TickTripPlanCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,3,10,0"
+                                                           VerticalAlignment="Top" Foreground="{DynamicResource AccentTextBrush}" Visibility="{Binding IsBooking, Converter={StaticResource BoolToVis}}" />
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" FontWeight="SemiBold" MinWidth="50" Margin="0,1,8,0" VerticalAlignment="Top"
+                                                           Foreground="{DynamicResource AccentTextBrush}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock x:Name="text" Text="{Binding Text}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                                               Visibility="{Binding HasCaption, Converter={StaticResource BoolToVis}}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Item.IsDone}" Value="True">
+                                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                <Setter TargetName="text" Property="TextDecorations" Value="Strikethrough" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Nothing planned for the day — a free one." Style="{StaticResource Muted}" Margin="0,0,0,4"
+                                       Visibility="{Binding IsFreeTripDay, Converter={StaticResource BoolToVis}}" />
+                            <ItemsControl ItemsSource="{Binding TripsSoon}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:TripSoonRow}">
+                                        <Button Style="{StaticResource RowButton}" Padding="6,6" Margin="-6,0" ToolTip="Open the trip"
+                                                Command="{Binding DataContext.OpenTripCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <DockPanel>
+                                                <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Margin="2,0,12,0" VerticalAlignment="Center"
+                                                         Fill="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 2.0.0: the habits due that day -->
                     <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding HasHabits, Converter={StaticResource BoolToVis}}">
                         <StackPanel>

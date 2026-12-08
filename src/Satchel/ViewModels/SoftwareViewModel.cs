@@ -199,6 +199,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
     {
         if (!_loaded) await LoadAsync();
         else await RefreshHereAsync();
+        // 2.0.0: opened for a program it hasn't read (made elsewhere a moment ago): read them again
+        if (parameter is int asked && _all.All(s => s.Id != asked)) await LoadAsync();
         switch (parameter)
         {
             case int id when _all.FirstOrDefault(s => s.Id == id) is { } item:

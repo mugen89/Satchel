@@ -67,6 +67,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Tasks", "Tasks", Glyphs.Tasks, typeof(TasksViewModel), "Organize"),
             new NavItem("Calendar", "Calendar", Glyphs.Calendar, typeof(CalendarViewModel), "Organize"),
             new NavItem("Projects", "Projects", Glyphs.Projects, typeof(ProjectsViewModel), "Organize"),
+            // 2.0.0: Travel — trips: their days' plans, bookings and tickets, packing and budget
+            new NavItem("Travel", "Travel", Glyphs.Airplane, typeof(TravelViewModel), "Organize"),
             new NavItem("Mail", "Mail", Glyphs.Mail, typeof(MailViewModel), "Organize"),
             new NavItem("Links", "Links", Glyphs.Link, typeof(LinksViewModel), "Organize"),
             // 2.0.0: Tags across tabs — every tag, and a page per tag

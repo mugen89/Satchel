@@ -245,6 +245,21 @@ public sealed class SearchService
             list.Add(new SearchResult("Key", k.DisplayName, string.Join(" · ", new[] { LicenseKey.KindName(k.Kind), k.Store,
                     k.State == LicenseState.ToRedeem ? "to redeem" : k.State == LicenseState.GivenAway ? "given away" : "" }.Where(s => s.Length > 0)),
                 k.Glyph, "Licenses", k.Id, $"{k.Name} {k.Store} {k.Account} {k.Version} {k.From} {k.GivenTo} {k.Notes}", k.Color));
+        // 2.0.0: Travel — trips, and their plans, bookings and costs (never by a booking's code)
+        var tripNames = new Dictionary<int, string>();
+        foreach (var t in db.Trips.ToList())
+        {
+            tripNames[t.Id] = t.DisplayName;
+            list.Add(new SearchResult("Trip", t.DisplayName, TravelMath.WhenText(t) + (t.Name.Trim().Length > 0 && t.Place.Trim().Length > 0 ? " · " + t.Place.Trim() : ""),
+                Glyphs.Airplane, "Travel", t.Id, $"{t.Name} {t.Place} {t.With} {t.Notes}", t.Color));
+        }
+        foreach (var i in db.TripItems.ToList())
+        {
+            if (!tripNames.TryGetValue(i.TripId, out var tripName)) continue;
+            var kind = i.Kind switch { TripItemKind.Plan => "Trip plan", TripItemKind.Cost => "Trip cost", _ => TripItem.KindName(i.Kind) };
+            list.Add(new SearchResult(kind, i.DisplayTitle, tripName + (i.Title.Trim().Length > 0 && i.Place.Trim().Length > 0 ? " · " + i.Place.Trim() : ""),
+                i.Glyph, "Travel", "item:" + i.Id, $"{i.Title} {i.Place} {i.Notes}"));
+        }
 
         // 1.5.6: Worlds and their pages (the text, not its formatting).
         var worldNames = new Dictionary<int, string>();

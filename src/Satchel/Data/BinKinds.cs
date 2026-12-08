@@ -112,6 +112,8 @@ public static class BinKinds
         K<UtilityMeter>("Meters", "meter", "meters", m => m.DisplayName, open: id => id);
         K<MeterReading>("Meters", "meter reading", "meter readings", r => $"A meter reading, {Format.Date(r.Date)}", open: id => "reading:" + id);
         K<LicenseKey>("Licenses", "key", "keys", k => k.DisplayName, open: id => id);
+        K<Trip>("Travel", "trip", "trips", t => t.DisplayName, open: id => id);
+        K<TripItem>("Travel", "plan or booking", "plans and bookings", i => i.DisplayTitle, open: id => "item:" + id);
         K<Board>("Board", "board", "boards", open: id => id);
         K<StickyNote>("Board", "sticky note", "sticky notes");
         K<World>("Worlds", "world", "worlds", open: id => $"world:{id}");

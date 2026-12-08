@@ -136,6 +136,13 @@ appear in Tasks, Notes and Board.
 **A budget** (2.0.0): pick the project in a Money entry (*Item, count, tags, project…*) — the project's overview shows
 what's spent against its budget, the newest entries and *Add an expense*.
 
+**Travel** (2.0.0, a tab of its own) — trips day by day, and ideas for some (no dates yet, days to plan). Each day
+takes plans typed in (*09:30 The castle* — a time first puts it at that time), ticked off as they're done and moved
+by right-click; the bookings — a flight, a train, a bus, a car, a ferry, a stay, a ticket — keep where, when it leaves
+and arrives, the booking code (copied like a password) and the tickets, kept in the File vault. A packing list starts
+from the usual one or another trip's; the budget adds up what it cost, and the costs go into Money in a click. The
+trip under way and those coming up show on Today, with what's left to pack, and a reminder comes the evening before.
+
 **Mail** — your Gmail accounts, several at once: one inbox across all of them or one account at a time, conversations
 with the older messages folded, labels, stars, archive, delete, spam, and search (typing filters the copy on this PC;
 Enter searches Gmail). Reply, reply all, forward and new mail with attachments and address suggestions from Contacts.
@@ -1040,10 +1047,12 @@ renewal, near and past, the seats, a key hidden and copied — caught, never on 
 given away, the same key twice, a pasted key found, a program's keys in Software, the reminder) and highlights (three
 back on Today each day, the same all day, further apart each time and sooner when starred, put to rest and back, a
 cheat sheet's row marked, a flashcard made once, each opened where it's kept — the Library scrolled to it — a private
-book's quotes left out), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as
-`Meal`, `Recent`, `Tag`,
+book's quotes left out) and trips (plans typed with a time, moved between days and to the ideas, a booking's times
+and nights, a night train arriving the next day, a ticket in the File vault, shorter dates, the usual packing list
+and another trip's, the budget into Money and back, the trip on Today, the evening before), with screenshots in light
+and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
 `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`,
-`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env`, `Habit`, `Meter`, `License` or `Highlight`).
+`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env`, `Habit`, `Meter`, `License`, `Highlight` or `Travel`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited
