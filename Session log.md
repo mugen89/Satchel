@@ -6,6 +6,68 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-12-09 — 1.6.2: items 36 to 46 as a release
+
+### Asked
+
+"ok commit the code. prepare the update i will publish it" — after the night session (items 36–46).
+
+### Result
+
+**1.6.2** (`08e5cd0`): items 36–46 as a release. A patch number, as you set on 2026-11-11 ("lets make smaller
+increments"). The CHANGELOG's 2.0.0 section became 1.6.2's (= the release notes; item 47 starts a new 2.0.0 section),
+the README's "(2.0.0)" labels became "(1.6.2)", the plan notes it as the third release before 2.0.0, and brainstorm.md
+(a *Done in 1.6.2* section) and Possible feature addition.md tick what was built.
+
+- `release\Satchel-1.6.2-win-x64.zip` — 87,692,590 bytes, SHA-256
+  `0aeb94e90ff01d6215a03495c7b2cbef40b9699d26837f94e14c143a71e9e824` (in the `.sha256` beside it); Satchel.exe says
+  1.6.2+08e5cd0; no Data folder inside.
+- `release\release-notes-1.6.2.md` — the CHANGELOG's 1.6.2 section (48 lines).
+- To post (you): Releases → Draft a new release — tag `v1.6.2`, title "Satchel 1.6.2", the notes as the description,
+  the zip and its `.sha256` attached.
+- Committed on `satchel-2.0` (everything else was committed during the night) — not pushed: you've said "push the
+  code" when you wanted a push.
+
+### Checked
+
+On the hidden desktop, with throwaway data and made-up names; nothing went online for real, no link was opened,
+nothing was copied to the real clipboard.
+
+- **Older data** opened by this build: 1.6.1's (made by 1.6.1's code, with the module checks run on it) and 1.6.0's —
+  a backup first, the new tables and columns made (130 → 134 and 115 → 134 tables: Audiobooks, FileLinks,
+  GalleryPictures and SoftwareInstallers; a loan payment's date, an account's floor, a trip's picture), integrity ok,
+  nothing gone, no binding errors. The first try with 1.6.1's data went wrong half way: Windows locked during it, and
+  Satchel locks with Windows (*Lock when Windows locks*, on by default), so the checks after that found the vault
+  locked. Run again: clean.
+- **The package**: unpacked from the zip into an empty folder and started on a hidden desktop — still running after 25
+  seconds (stopped there), its new database made beside it (134 tables, integrity ok).
+- **Every older suite** (41, on a frozen copy of the build, 24 minutes): all passed but 1.5.17's 4 drawing checks,
+  which failed because Windows was locked (every picture blank, the known cause) — they passed at an unlocked screen
+  after item 36, and nothing since touched Cheat sheets. 1.4.7 and 1.4.8 log their old binding errors (112 and 40,
+  for item 48); the drag test skips itself (it would move the real mouse).
+- **The whole 2.0.0 suite**: passed on item 46's code in the night session's last run; since then only the version
+  changed.
+
+### Not checked
+
+- Your own data; real typing, clicks and copying (the tests type made-up keys and catch copies).
+- Item 46 on real sites (Bilibili, Instagram, Vimeo, Reddit): the tests never go online; Chrome and Edge often refuse
+  to share their sign-ins, Firefox is the safe choice.
+- The update from 1.6.1 to 1.6.2 through Settings → Updates: it needs the release posted.
+- 1.5.17's 4 drawing checks at an unlocked screen: Windows stayed locked to the end.
+
+### Open items
+
+1. Post 1.6.2 (above), then update your copy from Settings → Updates.
+2. Try items 36–46 — each Done entry in `2.0.0 plan.md` has *To try* — and say what to change.
+3. Push the code? Not pushed: GitHub's `main` has 1.6.1's code (`cbb2f23`). Pushed before you post, the release's
+   tag `v1.6.2` points at this code.
+4. Next: **47. .NET 10** (on your other PC), then **48** — every older suite again, the version set to 2.0.0, the
+   package (with the README's test list, the old binding errors in 1.4.7's and 1.4.8's tests, and the flaky music
+   checks).
+
+---
+
 ## 2026-12-08, 17:30–21:55 — 2.0.0, items 36 to 46 (the night session)
 
 ### Asked
