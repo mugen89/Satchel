@@ -15,6 +15,9 @@ using Satchel.ViewModels;
 
 namespace Satchel.Controls;
 
+/// <summary>2.0.0 Highlights: a row of the board with its card (its sheet) — what its menu acts on.</summary>
+public sealed record CheatRowAt(CheatSectionView Section, CheatRow Row);
+
 /// <summary>
 /// A cheat sheet drawn by itself (1.5.17): cards in columns, their rows with keycaps, code and words. A row used to be some sixty
 /// elements, so a sheet of 180 rows took over a second to show; here a card is two, only the cards in sight exist, and a row's
@@ -46,9 +49,21 @@ public sealed class CheatBoard : FrameworkElement
     /// <summary>A card's name was clicked (searching every sheet: opens its sheet).</summary>
     public static readonly DependencyProperty OpenCommandProperty = DependencyProperty.Register(nameof(OpenCommand), typeof(ICommand), typeof(CheatBoard));
 
+    /// <summary>2.0.0 Highlights: the rows marked for Highlights ("sheet id \u0001 line"): a mark at their left. Null: rows can't be marked.</summary>
+    public static readonly DependencyProperty MarksProperty = DependencyProperty.Register(nameof(Marks), typeof(IReadOnlySet<string>), typeof(CheatBoard),
+        new FrameworkPropertyMetadata(null, (d, _) => ((CheatBoard)d).OnMarks()));
+
     private static readonly DependencyPropertyKey MenuRowKey = DependencyProperty.RegisterReadOnly(nameof(MenuRow), typeof(CheatRow), typeof(CheatBoard), new PropertyMetadata(null));
     /// <summary>The row its menu was opened on.</summary>
     public static readonly DependencyProperty MenuRowProperty = MenuRowKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey MenuAtKey = DependencyProperty.RegisterReadOnly(nameof(MenuAt), typeof(CheatRowAt), typeof(CheatBoard), new PropertyMetadata(null));
+    /// <summary>2.0.0: the row its menu was opened on, with its card (its sheet).</summary>
+    public static readonly DependencyProperty MenuAtProperty = MenuAtKey.DependencyProperty;
+
+    private static readonly DependencyPropertyKey MenuMarkKey = DependencyProperty.RegisterReadOnly(nameof(MenuMark), typeof(string), typeof(CheatBoard), new PropertyMetadata(""));
+    /// <summary>2.0.0: "mark" or "unmark" for the row its menu was opened on; "" when it can't be (Satchel's own sheet, a ready-made one, Highlights hidden).</summary>
+    public static readonly DependencyProperty MenuMarkProperty = MenuMarkKey.DependencyProperty;
 
     public IReadOnlyList<CheatSectionView>? Sections { get => (IReadOnlyList<CheatSectionView>?)GetValue(SectionsProperty); set => SetValue(SectionsProperty, value); }
     public IReadOnlyList<string>? Terms { get => (IReadOnlyList<string>?)GetValue(TermsProperty); set => SetValue(TermsProperty, value); }
@@ -56,6 +71,9 @@ public sealed class CheatBoard : FrameworkElement
     public double Spacing { get => (double)GetValue(SpacingProperty); set => SetValue(SpacingProperty, value); }
     public ICommand? CopyCommand { get => (ICommand?)GetValue(CopyCommandProperty); set => SetValue(CopyCommandProperty, value); }
     public ICommand? OpenCommand { get => (ICommand?)GetValue(OpenCommandProperty); set => SetValue(OpenCommandProperty, value); }
+    public IReadOnlySet<string>? Marks { get => (IReadOnlySet<string>?)GetValue(MarksProperty); set => SetValue(MarksProperty, value); }
+    public CheatRowAt? MenuAt => (CheatRowAt?)GetValue(MenuAtProperty);
+    public string MenuMark => (string)GetValue(MenuMarkProperty);
     public CheatRow? MenuRow => (CheatRow?)GetValue(MenuRowProperty);
 
     /// <summary>The arrow keys went up from the first row (the page puts the cursor back in its search box).</summary>
@@ -85,6 +103,10 @@ public sealed class CheatBoard : FrameworkElement
         public Point? Placed;
         public CardView? View;
         public bool IsNew = true, IsDirty = true;
+#if DEBUG
+        /// <summary>Tests: its rows drawn with their Highlights mark, the last time it was drawn.</summary>
+        public int MarkedDrawn;
+#endif
         /// <summary>The part of it that's drawn: all of it, or of a card much taller than what's in sight the rows near that.</summary>
         public double DrawnFrom, DrawnTo;
     }
@@ -173,6 +195,7 @@ public sealed class CheatBoard : FrameworkElement
 
     /// <summary>What the board's own work took (the timing probe).</summary>
     internal static (double Layout, double Realize, double Draw, int Cards, int Texts) Cost;
+    /// <summary>Tests: rows drawn with their Highlights mark.</summary>
     private static double Since(long from) => System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
 #endif
 
@@ -297,6 +320,25 @@ public sealed class CheatBoard : FrameworkElement
         foreach (var c in _cards) c.IsDirty = true;
         InvalidateMeasure();
     }
+
+    private IReadOnlySet<string>? _marks;
+
+    /// <summary>2.0.0 Highlights: rows marked or not any more — the cards in sight drawn again.</summary>
+    private void OnMarks()
+    {
+        _marks = Marks;
+        foreach (var c in _cards) c.IsDirty = true;
+        InvalidateMeasure();
+    }
+
+#if DEBUG
+    /// <summary>Tests: the rows drawn with their Highlights mark, as the cards in sight were drawn last.</summary>
+    internal int MarkedShown => _cards.Where(c => c.View != null).Sum(c => c.MarkedDrawn);
+#endif
+
+    /// <summary>A row of a sheet of yours marked for Highlights.</summary>
+    private bool IsMarked(CheatSectionView section, CheatRow row) =>
+        _marks != null && section.Owner is { Id: > 0 } sheet && _marks.Contains(HighlightMath.RowKey(sheet.Id, row.Line));
 
     private void OnSections()
     {
@@ -944,12 +986,23 @@ public sealed class CheatBoard : FrameworkElement
 
     private void Draw(DrawingContext dc, Card card)
     {
+#if DEBUG
+        card.MarkedDrawn = 0;
+#endif
         if (card.Title is { } title) Put(dc, title.Drawn(Math.Max(20, card.Inner - 2 * RowPadX), oneLine: true).Drawing, RowPadX, 0);
         foreach (var place in card.Rows)
         {
             if (place.Y + place.Height + PadTop < card.DrawnFrom || place.Y > card.DrawnTo) continue;
             var row = place.Row;
             var text = place.Text;
+            // 2.0.0 Highlights: a row marked for Highlights — a mark at its left, in the card's edge
+            if (_marks is { Count: > 0 } && IsMarked(card.Section, row))
+            {
+                dc.DrawRoundedRectangle(Find("AccentBrush"), null, new Rect(-PadX + 3, place.Y + 3, 3, Math.Max(6, place.Height - 6)), 1.5, 1.5);
+#if DEBUG
+                card.MarkedDrawn++;
+#endif
+            }
             if (row.IsKeys)
             {
                 PlaceCaps(text.Caps, place.LeftRoom + 0.5, (c, x, dy, line) =>
@@ -1121,6 +1174,9 @@ public sealed class CheatBoard : FrameworkElement
         }
         _current = at;
         SetValue(MenuRowKey, at.Place.Row);
+        // 2.0.0 Highlights: the row with its card (its sheet), and whether it's marked
+        SetValue(MenuAtKey, new CheatRowAt(at.Card.Section, at.Place.Row));
+        SetValue(MenuMarkKey, _marks == null || at.Card.Section.Owner is not { Id: > 0 } ? "" : IsMarked(at.Card.Section, at.Place.Row) ? "unmark" : "mark");
         _overlay.InvalidateVisual();
         base.OnContextMenuOpening(e);
     }

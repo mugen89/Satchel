@@ -150,7 +150,7 @@
                 <ScrollViewer x:Name="SheetScroll" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,24" Focusable="False"
                               Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
                     <c:CheatBoard x:Name="Board" Sections="{Binding Sections}" Terms="{Binding Terms}" MinColumnWidth="330" Spacing="14"
-                                  CopyCommand="{Binding CopyRowCommand}" OpenCommand="{Binding OpenFoundCommand}" VerticalAlignment="Top">
+                                  CopyCommand="{Binding CopyRowCommand}" OpenCommand="{Binding OpenFoundCommand}" Marks="{Binding RowMarks}" VerticalAlignment="Top">
                         <c:CheatBoard.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Copy" Icon="{x:Static core:Glyphs.Copy}" InputGestureText="Click"
@@ -162,6 +162,15 @@
                                 <MenuItem Header="Copy the whole line" Icon="{x:Static core:Glyphs.Copy}"
                                           Command="{Binding PlacementTarget.DataContext.CopyLineCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                           CommandParameter="{Binding PlacementTarget.MenuRow, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <Separator Visibility="{Binding PlacementTarget.MenuMark, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource HasValueToVis}}" />
+                                <MenuItem Header="Mark it for Highlights" Icon="{x:Static core:Glyphs.Highlight}" ToolTip="It comes back on Today now and then, with your highlights and quotes"
+                                          Command="{Binding PlacementTarget.DataContext.MarkRowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          CommandParameter="{Binding PlacementTarget.MenuAt, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          Visibility="{Binding PlacementTarget.MenuMark, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource EqualsToVis}, ConverterParameter=mark}" />
+                                <MenuItem Header="Not marked for Highlights any more" Icon="{x:Static core:Glyphs.Highlight}"
+                                          Command="{Binding PlacementTarget.DataContext.MarkRowCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          CommandParameter="{Binding PlacementTarget.MenuAt, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          Visibility="{Binding PlacementTarget.MenuMark, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource EqualsToVis}, ConverterParameter=unmark}" />
                             </ContextMenu>
                         </c:CheatBoard.ContextMenu>
                     </c:CheatBoard>

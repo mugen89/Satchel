@@ -120,6 +120,9 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         if (!_loaded) await LoadAsync();
+        // 2.0.0 Highlights: one of its highlights asked for: its document opens, and the highlight is shown once it's drawn
+        int jumpTo = 0;
+        if (parameter is ItemRef asked) (jumpTo, parameter) = (asked.Id, asked.ParentId);
         // A document added elsewhere (e.g. Sheets → Copy to the Library) since the list was loaded.
         if (parameter is int newId && Docs.All(d => d.Id != newId)) await LoadAsync();
         if (parameter is int id && Docs.FirstOrDefault(d => d.Id == id) is { } doc)
@@ -134,6 +137,7 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
         }
         else if (parameter is "import") await Import();
         else if (parameter is "new") await NewDoc();
+        if (jumpTo != 0 && parameter is int docId && SelectedDoc?.Id == docId) JumpWhenDrawn(jumpTo);
     }
 
     /// <summary>Reads the documents and folders again (used by the debug tests after adding documents directly).</summary>
@@ -517,6 +521,7 @@ public sealed partial class LibraryViewModel : PageViewModel, IDisposable, Contr
         // made opening the tab take many seconds. (A new document is already in the editor — leave it.)
         if (!IsEditing) EditText = "";
         RenderRequested?.Invoke();
+        JumpIfAsked();
     }
 
     partial void OnEditTextChanged(string value)

@@ -118,6 +118,8 @@ public partial class App : Application
         services.AddSingleton<MealService>();
         // 2.0.0: Habits (the days each habit was done: from the tab, Today or a reminder)
         services.AddSingleton<HabitService>();
+        // 2.0.0: Highlights (every highlight and quote read together; the day's few for Today; cheat sheets' marked rows)
+        services.AddSingleton<HighlightService>();
         // 2.0.0: Satchel in the tray, and quick capture (a note or a task from any app)
         services.AddSingleton<TrayService>();
         services.AddSingleton<CaptureService>();

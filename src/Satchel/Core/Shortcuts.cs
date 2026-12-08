@@ -338,6 +338,11 @@ public static class Shortcuts
             new("Esc", "End the session"),
             new("Ctrl+Enter", "Add the card you're typing"),
         ]),
+        new("Highlights", Glyphs.Highlight,
+        [
+            new("Ctrl+F", "Find one"),
+            new("Esc", "Clear what's typed in the search"),
+        ]),
         new("Clock", Glyphs.Timer,
         [
             new("Space", "Start / stop the stopwatch"),

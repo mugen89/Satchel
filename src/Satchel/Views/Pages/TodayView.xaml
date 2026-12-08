@@ -319,6 +319,65 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 2.0.0: a few highlights and quotes back each day (Highlights) -->
+                    <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding HasHighlightsToday, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.Highlight}" Style="{StaticResource CardIcon}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All highlights" Command="{Binding OpenPageCommand}" CommandParameter="Highlights"
+                                        VerticalAlignment="Center" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="From your highlights" Style="{StaticResource Subtitle}" />
+                                    <TextBlock Text="Back today — each comes back again later, further apart each time" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding HighlightsToday}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type s:HighlightRow}">
+                                        <DockPanel Margin="0,2,0,12">
+                                            <Border DockPanel.Dock="Left" Width="3" CornerRadius="1.5" Margin="0,3,12,3" Background="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Short}" TextWrapping="Wrap" LineHeight="21" ToolTip="{Binding Text}" />
+                                                <TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontStyle="Italic" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0"
+                                                           MaxHeight="60" TextTrimming="WordEllipsis" Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}" />
+                                                <DockPanel Margin="0,4,0,0">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button x:Name="star" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Star}" Width="26" Height="26"
+                                                                ToolTip="Star it — a good one comes back sooner"
+                                                                Command="{Binding DataContext.StarHighlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                        <Button x:Name="card" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Education}" Width="26" Height="26"
+                                                                ToolTip="Make it a flashcard"
+                                                                Command="{Binding DataContext.CardHighlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                                Visibility="{Binding DataContext.CanCardHighlight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
+                                                        <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Hide}" Width="26" Height="26"
+                                                                ToolTip="Not again — it stays in Highlights, but doesn't come back here"
+                                                                Command="{Binding DataContext.RestHighlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,1,6,0"
+                                                               Foreground="{DynamicResource AccentTextBrush}" />
+                                                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="12" ToolTip="Open it where it's kept"
+                                                            Content="{Binding Source}"
+                                                            Command="{Binding DataContext.OpenHighlightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsStarred}" Value="True">
+                                                <Setter TargetName="star" Property="b:Ui.Icon" Value="{x:Static core:Glyphs.StarFilled}" />
+                                                <Setter TargetName="star" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                <Setter TargetName="star" Property="ToolTip" Value="Starred — it comes back sooner (a click: not any more)" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HasCard}" Value="True">
+                                                <Setter TargetName="card" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                <Setter TargetName="card" Property="ToolTip" Value="Its flashcard — open it" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                     <Border Style="{StaticResource Card}" Margin="0,18,0,0">
                         <StackPanel>
                             <DockPanel Style="{StaticResource CardHeader}">

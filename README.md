@@ -460,6 +460,12 @@ stored encrypted inside Satchel (up to 2048 px, EXIF date and rotation kept); yo
 reading sessions and a 14-day chart, streak, yearly goal, ratings, notes, quotes (with a quotes wall), and an
 online search (Open Library) that fills in the details and the cover.
 
+**Highlights** (2.0.0, a tab of its own) — every highlight and quote in one place: the Library's highlights, Reading's
+quotes, the notes at a video's moments and the rows you mark in a cheat sheet (right-click a row), each with its note
+and where it's from, opened there (the Library scrolls to it, a video starts at its moment). Three come back on Today
+each day — further apart each time (4 days, 10, 25… a year), sooner when starred; *Not again* rests one — and any
+one becomes a flashcard in a *Highlights* deck in a click. Lists for today's, starred, each tab's and resting ones.
+
 **Learning** — courses with their provider, lessons done out of the total, a status (studying, planned, paused, done,
 dropped) and a target date. A **study timer** (it keeps counting if Satchel closes) or time logged by hand; hours this
 week, this month and in all, a streak and an 8-week chart. Link what you learn with: a **Flashcards** deck (with its
@@ -1031,10 +1037,13 @@ day put right, ticked in the tab and on Today — each catching up — paused, c
 with Done) and meters (the use between readings and a day, a new meter, two rates, months shared out by days, this year
 against last, a jump — not winter's heating — the bill beside it, the reminder on its day) and licences and keys (the next
 renewal, near and past, the seats, a key hidden and copied — caught, never on the clipboard — added in Money, redeemed,
-given away, the same key twice, a pasted key found, a program's keys in Software, the reminder), with screenshots in
-light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
+given away, the same key twice, a pasted key found, a program's keys in Software, the reminder) and highlights (three
+back on Today each day, the same all day, further apart each time and sooner when starred, put to rest and back, a
+cheat sheet's row marked, a flashcard made once, each opened where it's kept — the Library scrolled to it — a private
+book's quotes left out), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as
+`Meal`, `Recent`, `Tag`,
 `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`,
-`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env`, `Habit`, `Meter` or `License`).
+`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env`, `Habit`, `Meter`, `License` or `Highlight`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

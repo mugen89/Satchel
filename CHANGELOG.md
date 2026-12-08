@@ -159,6 +159,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   the account and the store, the computers it may be and is on, what it cost (into Money in a click), when it ends or
   renews, with a reminder; keys still to redeem (bundles, gifts) and those given away in lists of their own; a
   program's keys in Software.
+- **Highlights** (a new tab) — every highlight and quote together: the Library's highlights, Reading's quotes, videos'
+  notes at a moment and the cheat sheets' rows you mark, each opened where it's kept; a few come back on Today each
+  day, further apart each time (sooner when starred), and any one becomes a flashcard in a click.
 
 ### Fixed
 

@@ -26,6 +26,8 @@ public sealed class CheatSectionView(string key, string title, IReadOnlyList<Che
     public IReadOnlyList<CheatRow> All { get; } = all;
     /// <summary>The sheet it's from (searching every sheet).</summary>
     public CheatSheet? SheetRef { get; } = from;
+    /// <summary>2.0.0: the sheet it's from, always (its rows can be marked for Highlights).</summary>
+    public CheatSheet? Owner { get; init; }
     public string Sheet => SheetRef?.DisplayTitle ?? "";
     public bool HasTitle => Title.Length > 0 || Sheet.Length > 0;
     public string Heading => Sheet.Length == 0 ? Title : Title.Length == 0 ? Sheet : $"{Sheet} · {Title}";
@@ -40,7 +42,7 @@ public sealed class CheatSectionView(string key, string title, IReadOnlyList<Che
             if (s.Rows.Count == 0) continue;
             // two sections of a name: the second is another card
             int n = seen[s.Title] = seen.GetValueOrDefault(s.Title) + 1;
-            list.Add(new CheatSectionView($"{sheet}/{s.Title}/{n}", s.Title, s.Rows, s.Rows, from));
+            list.Add(new CheatSectionView($"{sheet}/{s.Title}/{n}", s.Title, s.Rows, s.Rows, from) { Owner = from });
         }
         return list;
     }
@@ -69,8 +71,9 @@ public sealed partial class CheatSheetsViewModel : PageViewModel, IDisposable, C
     private bool _loaded;
     private Task? _loading;
 
-    public CheatSheetsViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts)
+    public CheatSheetsViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, HighlightService highlights)
     {
+        _highlights = highlights;
         _store = store;
         _dialogs = dialogs;
         _toasts = toasts;
@@ -170,6 +173,14 @@ public sealed partial class CheatSheetsViewModel : PageViewModel, IDisposable, C
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         await EnsureLoadedAsync();
+        // 2.0.0: opened for a sheet it hasn't got (brought back from the bin, say, since they were read): read them again
+        if (parameter is int asked && asked > 0 && _all.All(s => s.Id != asked))
+        {
+            _loaded = false;
+            await EnsureLoadedAsync();
+        }
+        // 2.0.0 Highlights: the rows marked (read each time: they may have changed in Highlights)
+        await LoadMarksAsync();
         if (parameter is int id && Sheets.FirstOrDefault(s => s.Id == id) is { } sheet) Selected = sheet;
         else if (parameter is "new") await NewBlank();
         else if (parameter is "satchel") Selected = SatchelSheet;
@@ -258,7 +269,7 @@ public sealed partial class CheatSheetsViewModel : PageViewModel, IDisposable, C
                 matches += count;
                 if (everywhere && shown >= MaxFound) continue;
                 shown += count;
-                list.Add(new CheatSectionView(section.Key, section.Title, rows, section.All, everywhere ? sheet : null));
+                list.Add(new CheatSectionView(section.Key, section.Title, rows, section.All, everywhere ? sheet : null) { Owner = sheet });
             }
         }
         Terms = terms;

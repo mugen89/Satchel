@@ -154,6 +154,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
     // 2.0.0: Licences & keys — software and game keys, yours, to redeem and given away
     public DbSet<LicenseKey> LicenseKeys => Set<LicenseKey>();
+    // 2.0.0: Highlights — when each highlight comes back on Today, starred, resting, its flashcard; cheat sheets' marked rows
+    public DbSet<HighlightMark> HighlightMarks => Set<HighlightMark>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -576,6 +578,8 @@ public sealed class AppDbContext : DbContext
         Filter<MeterReading>(x => (HiddenTabs & TabBits.Meters) == 0 && (ShowPrivate || (!x.IsPrivate && UtilityMeters.Any(m => m.Id == x.MeterId))));
         // 2.0.0: Licences & keys
         Filter<LicenseKey>(x => (HiddenTabs & TabBits.Licenses) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: Highlights (the highlights themselves keep their own tabs' privacy, where they're kept)
+        Filter<HighlightMark>(x => (HiddenTabs & TabBits.Highlights) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

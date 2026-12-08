@@ -113,6 +113,29 @@ public sealed partial class LibraryViewModel
         if (h != null) HighlightJumpRequested?.Invoke(h);
     }
 
+    // ----- 2.0.0 Highlights: opened for one of its highlights -----
+
+    /// <summary>A highlight to show once its document is open and drawn.</summary>
+    private int _jumpTo;
+
+    private void JumpWhenDrawn(int highlightId)
+    {
+        if (Highlights.FirstOrDefault(h => h.Id == highlightId) is { } here) JumpLater(here);
+        else _jumpTo = highlightId;
+    }
+
+    /// <summary>The document's highlights were read: the one it was opened for, shown.</summary>
+    private void JumpIfAsked()
+    {
+        if (_jumpTo == 0 || Highlights.FirstOrDefault(h => h.Id == _jumpTo) is not { } jump) return;
+        _jumpTo = 0;
+        JumpLater(jump);
+    }
+
+    /// <summary>After the drawing and the reading place put back (queued before it, and sooner: those would undo the jump).</summary>
+    private void JumpLater(DocHighlight h) =>
+        Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => JumpToHighlight(h));
+
     /// <summary>A PDF's note for a page.</summary>
     [RelayCommand]
     private async Task AddPageNote()

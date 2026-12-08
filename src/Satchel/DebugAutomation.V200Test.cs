@@ -55,6 +55,7 @@ namespace Satchel;
 /// Habits (DebugAutomation.V200Habits.cs): HabitMath, HabitTab, HabitToday, HabitRemind, HabitLook.
 /// Meters (DebugAutomation.V200Meters.cs): MeterMath, MeterTab, MeterRemind, MeterLook.
 /// Licences & keys (DebugAutomation.V200Licenses.cs): LicenseMath, LicenseTab, LicenseRemind, LicenseLook.
+/// Highlights (DebugAutomation.V200Highlights.cs): HighlightMath, HighlightTab, HighlightToday, HighlightLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -257,6 +258,11 @@ internal static partial class DebugAutomation
                          ("LicenseTab", () => LicenseTab200Async(vm, log)),
                          ("LicenseRemind", () => LicenseRemind200Async(vm, log)),
                          ("LicenseLook", () => LicenseLook200Async(window, vm, dir, log)),
+                         // Highlights
+                         ("HighlightMath", () => { HighlightMath200(log); return Task.CompletedTask; }),
+                         ("HighlightTab", () => HighlightTab200Async(window, vm, log)),
+                         ("HighlightToday", () => HighlightToday200Async(vm, log)),
+                         ("HighlightLook", () => HighlightLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

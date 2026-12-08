@@ -94,6 +94,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("CV", "CV builder", Glyphs.ContactInfo, typeof(CvViewModel), "Create"),
             new NavItem("Portfolio", "Portfolio", Glyphs.Work, typeof(PortfolioViewModel), "Create"),
             new NavItem("Reading", "Reading", Glyphs.Book, typeof(ReadingViewModel), "Track"),
+            // 2.0.0: Highlights — every highlight and quote in one place, a few back on Today each day
+            new NavItem("Highlights", "Highlights", Glyphs.Highlight, typeof(HighlightsViewModel), "Track"),
             new NavItem("Learning", "Learning", Glyphs.Learn, typeof(LearningViewModel), "Track"),
             new NavItem("Skills", "Skills", Glyphs.Target, typeof(SkillsViewModel), "Track"),
             new NavItem("Games", "Games", Glyphs.Game, typeof(GamesViewModel), "Track"),
