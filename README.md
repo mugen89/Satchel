@@ -142,6 +142,7 @@ by right-click; the bookings — a flight, a train, a bus, a car, a ferry, a sta
 and arrives, the booking code (copied like a password) and the tickets, kept in the File vault. A packing list starts
 from the usual one or another trip's; the budget adds up what it cost, and the costs go into Money in a click. The
 trip under way and those coming up show on Today, with what's left to pack, and a reminder comes the evening before.
+A trip can have a picture (2.0.0: click its aeroplane), and *Other files for the trip* under the bookings.
 
 **Mail** — your Gmail accounts, several at once: one inbox across all of them or one account at a time, conversations
 with the older messages folded, labels, stars, archive, delete, spam, and search (typing filters the copy on this PC;
@@ -750,6 +751,12 @@ or `Ctrl+K`.
 Settings → Appearance: 9 themes (none purple), 14 accent colours or any hex, font, interface size,
 corner roundness, animations, ambient glow, card shadows, collapsed sidebar, and the sidebar going compact by itself on
 narrow windows.
+
+**Your pictures** (2.0.0) — Satchel's own picture gallery: every picture you customise something with (a cover, a
+poster, a contact's or a CV's photo, a project's or a trip's picture, a program's icon, an invoice logo, a recipe's
+photo…) is kept in Satchel's data, and choosing a picture anywhere shows the gallery first — the latest used first, or
+*From this computer…*. Settings → Appearance → *Your pictures* adds more, renames them and takes one out (what it was
+used for keeps its own copy).
 
 **Any screen** — Satchel adapts to the window: a narrow window (a small laptop, a window beside another) gets the
 compact sidebar and a shorter top bar, page headers move their buttons under the title instead of squeezing it, side

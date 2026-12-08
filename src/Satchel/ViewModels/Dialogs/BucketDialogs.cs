@@ -82,9 +82,9 @@ public sealed partial class BucketDoneDialogViewModel : DialogViewModel
     public bool HasPhoto => Photo != null;
 
     [RelayCommand]
-    private void ChoosePhoto()
+    private async Task ChoosePhoto()
     {
-        var bytes = ImageService.PickImage(1600, photo: true);
+        var bytes = await PictureGallery.PickAsync(1600, true, "Bucket list");
         if (bytes == null) return;
         Photo = bytes;
         PhotoChanged = true;

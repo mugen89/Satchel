@@ -133,9 +133,9 @@ public sealed partial class InvoicePartyDialogViewModel : DialogViewModel
     [RelayCommand] private void SetLanguage(string? key) => Language = key is "en" or "bg" or "both" ? key : "";
 
     [RelayCommand]
-    private void ChooseLogo()
+    private async Task ChooseLogo()
     {
-        if (ImageService.PickImage(600) is { } bytes) Logo = bytes;
+        if (await PictureGallery.PickAsync(600, false, "Invoicing") is { } bytes) Logo = bytes;
     }
 
     [RelayCommand] private void RemoveLogo() => Logo = null;

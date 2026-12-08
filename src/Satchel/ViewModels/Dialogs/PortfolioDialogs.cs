@@ -114,9 +114,9 @@ public sealed partial class PortfolioProfileDialogViewModel : DialogViewModel
     [RelayCommand] private void SetTheme(string? theme) { Profile.SiteTheme = theme == "dark" ? "dark" : "light"; }
 
     [RelayCommand]
-    private void ChoosePhoto()
+    private async Task ChoosePhoto()
     {
-        if (ImageService.PickImage(480, photo: true) is { } bytes) Profile.PhotoBytes = bytes;
+        if (await PictureGallery.PickAsync(480, true, "Portfolio") is { } bytes) Profile.PhotoBytes = bytes;
     }
 
     [RelayCommand] private void RemovePhoto() => Profile.PhotoBytes = null;

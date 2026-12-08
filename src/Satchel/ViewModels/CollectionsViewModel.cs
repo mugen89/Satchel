@@ -397,11 +397,12 @@ public sealed partial class CollectionsViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void PickImage()
+    private async Task PickImage()
     {
-        if (Selected == null) return;
-        var img = ImageService.PickImage(ImageService.CoverSize, photo: true);
-        if (img != null) Selected.Image = img;
+        if (Selected is not { } item) return;
+        // 2.0.0: Satchel's picture gallery first (or one from this computer, kept there too)
+        var img = await PictureGallery.PickAsync(ImageService.CoverSize, true, "Collections");
+        if (img != null) item.Image = img;
     }
 
     [RelayCommand]

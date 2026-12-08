@@ -318,13 +318,13 @@ public sealed partial class CvViewModel : PageViewModel, IDisposable
     [RelayCommand] private void SetPaper(string? paper) { if (Current != null && paper != null) Current.Paper = paper; }
 
     [RelayCommand]
-    private void ChoosePhoto()
+    private async Task ChoosePhoto()
     {
-        if (Current == null) return;
-        if (ImageService.PickImage(480, photo: true) is { } bytes)
+        if (Current is not { } cv) return;
+        if (await PictureGallery.PickAsync(480, true, "CV") is { } bytes)
         {
-            Current.Photo = bytes;
-            Current.ShowPhoto = true;
+            cv.Photo = bytes;
+            cv.ShowPhoto = true;
         }
     }
 

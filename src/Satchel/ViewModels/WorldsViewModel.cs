@@ -415,9 +415,9 @@ public sealed partial class WorldsViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void ChooseCover()
+    private async Task ChooseCover()
     {
-        if (ImageService.PickImage(1000, photo: true) is { } bytes) SetCover(bytes);
+        if (await PictureGallery.PickAsync(1000, true, "Worlds") is { } bytes) SetCover(bytes);
     }
 
     [RelayCommand]
@@ -534,9 +534,9 @@ public sealed partial class WorldsViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void ChoosePicture()
+    private async Task ChoosePicture()
     {
-        if (ImageService.PickImage(800, photo: true) is { } bytes) SetPicture(bytes);
+        if (await PictureGallery.PickAsync(800, true, "Worlds") is { } bytes) SetPicture(bytes);
     }
 
     [RelayCommand]

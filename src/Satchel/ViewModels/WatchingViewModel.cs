@@ -898,11 +898,12 @@ public sealed partial class WatchingViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void PickPoster()
+    private async Task PickPoster()
     {
-        if (Selected == null) return;
-        var img = ImageService.PickImage(ImageService.CoverSize, photo: true);
-        if (img != null) Selected.Poster = img;
+        if (Selected is not { } show) return;
+        // 2.0.0: Satchel's picture gallery first (or one from this computer, kept there too)
+        var img = await PictureGallery.PickAsync(ImageService.CoverSize, true, "Watching");
+        if (img != null) show.Poster = img;
     }
 
     [RelayCommand]

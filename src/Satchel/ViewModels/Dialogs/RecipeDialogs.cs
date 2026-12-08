@@ -58,9 +58,9 @@ public sealed partial class RecipeDialogViewModel : DialogViewModel
     public bool HasPhoto => Photo != null;
 
     [RelayCommand]
-    private void ChoosePhoto()
+    private async Task ChoosePhoto()
     {
-        var bytes = ImageService.PickImage(1600, photo: true);
+        var bytes = await PictureGallery.PickAsync(1600, true, "Recipes");
         if (bytes == null) return;
         Photo = bytes;
         _photoChanged = true;

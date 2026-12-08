@@ -74,9 +74,9 @@ public sealed partial class CourseDialogViewModel : DialogViewModel
     [ObservableProperty] private int _skillChoice;
 
     [RelayCommand]
-    private void ChooseCover()
+    private async Task ChooseCover()
     {
-        var bytes = ImageService.PickImage(900, photo: true);
+        var bytes = await PictureGallery.PickAsync(900, true, "Learning");
         if (bytes != null) Cover = bytes;
     }
 

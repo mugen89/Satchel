@@ -68,22 +68,15 @@ public sealed partial class BookmarkCardDialogViewModel : DialogViewModel
     [RelayCommand] private void ClearBadge() => Badge = "";
 
     [RelayCommand]
-    private void PickPicture()
+    private async Task PickPicture()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "A picture for the card", Filter = "Pictures|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.tif;*.tiff|All files|*.*" };
-        if (dialog.ShowDialog() != true) return;
-        try
-        {
-            var data = File.ReadAllBytes(dialog.FileName);
-            Image = ImageService.Resize(data, 640, photo: true);
-            CustomImage = true;
-            HideImage = false;
-            RefetchImage = false;
-        }
-        catch (Exception ex)
-        {
-            App.Log("Bookmark picture", ex);
-        }
+        // 2.0.0: Satchel's picture gallery first (or one from this computer, kept there too)
+        var image = await PictureGallery.PickAsync(640, true, "Bookmarks");
+        if (image == null) return;
+        Image = image;
+        CustomImage = true;
+        HideImage = false;
+        RefetchImage = false;
     }
 
     [RelayCommand]

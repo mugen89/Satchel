@@ -28,6 +28,11 @@ public partial class Trip : Entity
     [ObservableProperty][property: Encrypted] private string _notes = "";
     /// <summary>A reminder the evening before it starts (from six).</summary>
     [ObservableProperty] private bool _remindBefore = true;
+    /// <summary>2.0.0: its picture (from Satchel's picture gallery or this computer); none: the aeroplane in its colour.</summary>
+    [ObservableProperty][property: Encrypted] private byte[]? _picture;
+
+    [NotMapped] public bool HasPicture => Picture is { Length: > 0 };
+    partial void OnPictureChanged(byte[]? value) => OnPropertyChanged(nameof(HasPicture));
 
     // ----- worked out by the page (not saved) -----
     [ObservableProperty][property: NotMapped] private bool _isOpen;

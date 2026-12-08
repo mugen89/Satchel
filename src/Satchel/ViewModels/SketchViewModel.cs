@@ -155,11 +155,11 @@ public sealed partial class SketchViewModel : PageViewModel
     [RelayCommand]
     private async Task PickReference()
     {
-        if (Selected == null) return;
-        var img = ImageService.PickImage(1800, photo: true);
+        if (Selected is not { } sketch) return;
+        var img = await PictureGallery.PickAsync(1800, true, "Sketch");
         if (img == null) return;
-        Selected.Reference = img;
-        await _store.UpdateAsync(Selected);
+        sketch.Reference = img;
+        await _store.UpdateAsync(sketch);
     }
 
     [RelayCommand]

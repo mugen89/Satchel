@@ -66,14 +66,28 @@ public sealed partial class SoftwareIconDialogViewModel : DialogViewModel
     ];
 
     [RelayCommand]
-    private void PickPicture()
+    private async Task PickPicture()
     {
-        var dialog = new OpenFileDialog
+        // 2.0.0: Satchel's picture gallery first; from this computer, a picture or the icon inside a program (kept there too)
+        string? problem = null;
+        var png = await PictureGallery.PickAsync(256, false, "Software", () =>
         {
-            Title = $"A picture for {Name}",
-            Filter = "Pictures and programs|*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.ico;*.tif;*.tiff;*.webp;*.exe;*.dll|All files|*.*"
-        };
-        if (dialog.ShowDialog() == true) UseFile(dialog.FileName);
+            var dialog = new OpenFileDialog
+            {
+                Title = $"A picture for {Name}",
+                Filter = "Pictures and programs|*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.ico;*.tif;*.tiff;*.webp;*.exe;*.dll|All files|*.*"
+            };
+            if (dialog.ShowDialog() != true) return null;
+            if (SoftwareService.PictureFromFile(dialog.FileName) is { } picture) return (picture, System.IO.Path.GetFileNameWithoutExtension(dialog.FileName));
+            problem = "That file has no picture or icon in it.";
+            return null;
+        });
+        if (png != null)
+        {
+            Preview.Picture = png;
+            Problem = "";
+        }
+        else if (problem != null) Problem = problem;
     }
 
     /// <summary>A picture from a file: an image, or the icon inside a program, a .dll or an .ico.</summary>

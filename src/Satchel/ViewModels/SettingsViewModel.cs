@@ -524,8 +524,37 @@ public sealed partial class SettingsViewModel : PageViewModel, IDisposable
         set { if (value != null) S.FontFamily = value.Value; }
     }
 
+    // ----- 2.0.0: Satchel's picture gallery -----
+
+    [ObservableProperty] private string _galleryText = "";
+
+    private async Task CountPicturesAsync()
+    {
+        try
+        {
+            int n = await PictureGallery.CountAsync(_store);
+            GalleryText = n switch
+            {
+                0 => "None yet — a picture you choose anywhere in Satchel (a cover, a contact's photo, an icon, a logo) is kept here, and offered again wherever a picture is chosen.",
+                1 => "1 picture you've customised something with — offered again wherever a picture is chosen.",
+                _ => $"{n} pictures you've customised things with — offered again wherever a picture is chosen."
+            };
+        }
+        catch (Exception ex) { App.Log("Picture gallery", ex); }
+    }
+
+    /// <summary>The gallery, to look after: add pictures, rename them, take one out.</summary>
+    [RelayCommand]
+    private async Task OpenGallery()
+    {
+        var pictures = await PictureGallery.ListAsync(_store);
+        await _dialogs.ShowAsync(new PictureGalleryDialogViewModel(_store, pictures, manage: true));
+        await CountPicturesAsync();
+    }
+
     public override Task OnNavigatedToAsync(object? parameter)
     {
+        _ = CountPicturesAsync();
         RefreshBackups();
         BuildKeyRows();
         Updates.Refresh();

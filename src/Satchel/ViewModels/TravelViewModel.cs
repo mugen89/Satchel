@@ -368,6 +368,29 @@ public sealed partial class TravelViewModel : PageViewModel
         if (t != null) Selected = t;
     }
 
+    /// <summary>2.0.0: a picture for the trip — Satchel's picture gallery first, or one from this computer (kept there too).</summary>
+    [RelayCommand]
+    private async Task ChoosePicture(Trip? t)
+    {
+        t ??= Selected;
+        if (t == null) return;
+        var picture = await PictureGallery.PickAsync(600, true, "Travel");
+        if (picture == null) return;
+        t.Picture = picture;
+        t.Touch();
+        await _store.UpdateAsync(t);
+    }
+
+    [RelayCommand]
+    private async Task RemovePicture(Trip? t)
+    {
+        t ??= Selected;
+        if (t?.Picture == null) return;
+        t.Picture = null;
+        t.Touch();
+        await _store.UpdateAsync(t);
+    }
+
     [RelayCommand]
     private async Task Edit(Trip? t)
     {

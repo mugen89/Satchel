@@ -18,16 +18,7 @@ public static class ImageService
 
     public static bool IsImageFile(string path) => ImageExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
-    public static byte[]? PickImage(int maxSize = AvatarSize, bool photo = false)
-    {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Choose an image",
-            Filter = "Images|*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.ico;*.tif;*.tiff;*.webp|All files|*.*"
-        };
-        if (dialog.ShowDialog() != true) return null;
-        return FromFile(dialog.FileName, maxSize, photo);
-    }
+    // 2.0.0: a picture is chosen through Satchel's picture gallery (PictureGallery.PickAsync), the gallery first.
 
     public static byte[]? FromFile(string path, int maxSize, bool photo = true)
     {

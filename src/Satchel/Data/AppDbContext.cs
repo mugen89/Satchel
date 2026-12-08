@@ -166,6 +166,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<Audiobook> Audiobooks => Set<Audiobook>();
     // 2.0.0: files of the File vault kept with a contact, a project, a task, a Home & car thing, a meter, a licence, a trip
     public DbSet<FileLink> FileLinks => Set<FileLink>();
+    // 2.0.0: Satchel's own picture gallery — the pictures you customise things with
+    public DbSet<GalleryPicture> GalleryPictures => Set<GalleryPicture>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -333,6 +335,7 @@ public sealed class AppDbContext : DbContext
         b.Entity<TripItem>().HasIndex(i => new { i.TripId, i.Day });
         b.Entity<FileLink>().HasIndex(l => new { l.Owner, l.OwnerId });
         b.Entity<FileLink>().HasIndex(l => l.FileId);
+        b.Entity<GalleryPicture>().HasIndex(p => p.Hash);
         b.Entity<TripPack>().HasOne<Trip>().WithMany().HasForeignKey(p => p.TripId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<TripPack>().HasIndex(p => p.TripId);
 
@@ -607,6 +610,8 @@ public sealed class AppDbContext : DbContext
         Filter<TripPack>(x => (HiddenTabs & TabBits.Travel) == 0 && (ShowPrivate || (!x.IsPrivate && Trips.Any(t => t.Id == x.TripId))));
         // 2.0.0: files kept with things are the File vault's (its files are filtered as they're read)
         Filter<FileLink>(x => (HiddenTabs & TabBits.Files) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: the picture gallery belongs to no tab
+        Filter<GalleryPicture>(x => ShowPrivate || !x.IsPrivate);
         // 2.0.0: Audiobooks live in Music
         Filter<Audiobook>(x => (HiddenTabs & TabBits.Music) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));

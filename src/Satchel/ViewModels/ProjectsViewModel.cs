@@ -387,11 +387,12 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void PickCover()
+    private async Task PickCover()
     {
-        if (Selected == null) return;
-        var img = ImageService.PickImage(1200, photo: true);
-        if (img != null) Selected.Cover = img;
+        if (Selected is not { } project) return;
+        // 2.0.0: Satchel's picture gallery first (or one from this computer, kept there too)
+        var img = await PictureGallery.PickAsync(1200, true, "Projects");
+        if (img != null) project.Cover = img;
     }
 
     [RelayCommand]

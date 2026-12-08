@@ -391,6 +391,79 @@
         </DockPanel>
     </DataTemplate>
 
+    <!-- ===== 2.0.0: Satchel's picture gallery — choosing one, or looking after them ===== -->
+    <DataTemplate DataType="{x:Type dvm:PictureGalleryDialogViewModel}">
+        <DockPanel MaxHeight="620">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="{Binding Message}" Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBox Style="{StaticResource SearchBox}" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Search the pictures" Margin="0,14,0,4"
+                         b:Ui.FocusOnLoad="True" b:Ui.EnterCommand="{Binding PickFirstCommand}" Visibility="{Binding ShowSearch, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" Visibility="{Binding IsPicking, Converter={StaticResource BoolToVis}}" />
+                    <Button Content="Done" Command="{Binding CancelCommand}" MinWidth="90" Style="{StaticResource AccentButton}"
+                            Visibility="{Binding IsManaging, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <Button x:Name="GalleryFromComputer" Style="{StaticResource GhostButton}" Content="From this computer…" b:Ui.Icon="{x:Static core:Glyphs.Folder}" HorizontalAlignment="Left"
+                        Command="{Binding ComputerCommand}" Visibility="{Binding IsPicking, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Windows' picker — the picture is kept in the gallery too" />
+                <Button Style="{StaticResource GhostButton}" Content="Add pictures…" b:Ui.Icon="{x:Static core:Glyphs.Add}" HorizontalAlignment="Left"
+                        Command="{Binding AddPicturesCommand}" Visibility="{Binding IsManaging, Converter={StaticResource BoolToVis}}" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding CountText}" Style="{StaticResource Caption}" Margin="0,10,0,0" />
+            <TextBlock DockPanel.Dock="Top" Text="None of them is called that." Style="{StaticResource Muted}" Margin="0,10,0,0"
+                       Visibility="{Binding HasNoMatch, Converter={StaticResource BoolToVis}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,-10,0" Padding="0,0,10,0">
+                <ItemsControl ItemsSource="{Binding Pictures}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid x:Name="tile" Width="150" Margin="0,0,10,12">
+                                <Grid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Rename…" Command="{Binding PlacementTarget.Tag.RenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        <MenuItem Header="Take it out of the gallery" Command="{Binding PlacementTarget.Tag.RemoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                </Grid.ContextMenu>
+                                <Grid.Tag>
+                                    <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                </Grid.Tag>
+                                <Button Style="{StaticResource RowButton}" Padding="6" HorizontalContentAlignment="Stretch" ToolTip="{Binding Line}"
+                                        Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <StackPanel>
+                                        <Border Height="100" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource SegmentBrush}">
+                                            <Image Source="{Binding Thumb, Converter={StaticResource BytesToImage}}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        </Border>
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" Margin="2,6,0,0" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}" Margin="2,0,0,0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Button>
+                                <!-- looking after them: rename, take one out (choosing one: right-click) -->
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,11,11,0" CornerRadius="8" Padding="2"
+                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                                        Visibility="{Binding DataContext.IsManaging, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" ToolTip="Rename" Margin="0,0,2,0"
+                                                Command="{Binding DataContext.RenameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Remove}" ToolTip="Take it out of the gallery (what it's used for keeps it)"
+                                                Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
     <!-- ===== Name, icon and colour (channel groups, game categories) ===== -->
     <DataTemplate DataType="{x:Type dvm:CategoryDialogViewModel}">
         <StackPanel>

@@ -60,6 +60,7 @@ namespace Satchel;
 /// Audiobooks (DebugAutomation.V200Audiobooks.cs): BookRead, BookStore, BookPlay, BookPage, BookLook.
 /// Software: installers on the drive (DebugAutomation.V200Installers.cs): InstallerFacts, InstallerKeep, InstallerUse, InstallerLook.
 /// Files where they make sense (DebugAutomation.V200FileBoxes.cs): FileBoxAdd, FileBoxUse, FileBoxPanels, FileBoxLook.
+/// Satchel's own picture gallery (DebugAutomation.V200Gallery.cs): GalleryStore, GalleryPick, GalleryManage, GalleryLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -289,6 +290,10 @@ internal static partial class DebugAutomation
                          ("FileBoxUse", () => FileBoxUse200Async(window, vm, dir, log)),
                          ("FileBoxPanels", () => FileBoxPanels200Async(window, vm, dir, log)),
                          ("FileBoxLook", () => FileBoxLook200Async(window, vm, dir, log)),
+                         ("GalleryStore", () => GalleryStore200Async(dir, log)),
+                         ("GalleryPick", () => GalleryPick200Async(window, vm, dir, log)),
+                         ("GalleryManage", () => GalleryManage200Async(window, vm, dir, log)),
+                         ("GalleryLook", () => GalleryLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

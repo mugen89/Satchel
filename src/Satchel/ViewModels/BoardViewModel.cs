@@ -375,7 +375,7 @@ public sealed partial class BoardViewModel : PageViewModel, IDisposable
     [RelayCommand]
     private async Task AddImage()
     {
-        var image = ImageService.PickImage(ImageService.PhotoSize, photo: true);
+        var image = await PictureGallery.PickAsync(ImageService.PhotoSize, true, "Board");
         if (image != null) await AddImageAt(ViewCenter, image);
     }
 

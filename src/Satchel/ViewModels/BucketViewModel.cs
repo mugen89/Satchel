@@ -293,7 +293,7 @@ public sealed partial class BucketViewModel : PageViewModel, IDisposable
     private async Task ChoosePhoto()
     {
         if (Selected is not { } item) return;
-        var bytes = ImageService.PickImage(1600, photo: true);
+        var bytes = await PictureGallery.PickAsync(1600, true, "Bucket list");
         if (bytes == null) return;
         item.Photo = bytes;
         await SavePhotoAsync(item);

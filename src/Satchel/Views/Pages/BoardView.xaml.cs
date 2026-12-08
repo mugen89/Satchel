@@ -338,6 +338,14 @@ public partial class BoardView : UserControl
         FormatBarShift.Y = y;
     }
 
+    /// <summary>2.0.0: a picture into a sticky note — Satchel's picture gallery first (or one from this computer).</summary>
+    private static async Task InsertPictureAsync(RichTextEditor? editor)
+    {
+        if (editor == null) return;
+        var image = await PictureGallery.PickAsync(ImageService.PhotoSize, true, "Board");
+        if (image != null) editor.InsertImage(image);
+    }
+
     private void RefreshFormatState()
     {
         if (_activeEditor == null) return;
@@ -400,9 +408,7 @@ public partial class BoardView : UserControl
                 _activeEditor.Editor.Focus();
                 break;
             case "image":
-                var editor = _activeEditor;
-                var image = ImageService.PickImage(ImageService.PhotoSize, photo: true);
-                if (image != null) editor.InsertImage(image);
+                _ = InsertPictureAsync(_activeEditor);
                 break;
         }
         RefreshFormatState();

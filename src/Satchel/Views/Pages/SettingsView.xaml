@@ -331,6 +331,14 @@
                                            Style="{StaticResource RowDesc}" />
                             </StackPanel>
                         </DockPanel>
+                        <!-- 2.0.0: Satchel's own picture gallery -->
+                        <DockPanel Style="{StaticResource Row}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Open the gallery…" Command="{Binding OpenGalleryCommand}" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="Your pictures" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{Binding GalleryText}" Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                        </DockPanel>
                     </StackPanel>
                 </Border>
 

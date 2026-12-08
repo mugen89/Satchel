@@ -65,9 +65,10 @@ public sealed partial class ProfileEditorViewModel : DialogViewModel
     }
 
     [RelayCommand]
-    private void PickImage()
+    private async Task PickImage()
     {
-        var img = ImageService.PickImage();
+        // 2.0.0: Satchel's picture gallery first (or one from this computer, kept there too)
+        var img = await PictureGallery.PickAsync(ImageService.AvatarSize, false, "Vault");
         if (img != null) Image = img;
     }
 
@@ -262,9 +263,10 @@ public sealed partial class AccountEditorViewModel : DialogViewModel
     }
 
     [RelayCommand]
-    private void PickImage()
+    private async Task PickImage()
     {
-        var img = ImageService.PickImage();
+        // 2.0.0: Satchel's picture gallery first (or one from this computer, kept there too)
+        var img = await PictureGallery.PickAsync(ImageService.AvatarSize, false, "Vault");
         if (img != null) Image = img;
     }
 

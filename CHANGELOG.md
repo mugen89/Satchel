@@ -24,6 +24,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   *Files* box: add a file (or drop it there) and it's kept in the File vault — encrypted, in Satchel's data on your drive
   — and with that thing, opened from there in its app. Pick one that's in the File vault already, or take one off (it
   stays in the File vault). The same file is never stored twice; a private thing's files are private too.
+- **Your pictures: Satchel's own picture gallery** — the pictures you customise things with (covers, posters, photos of
+  contacts, a project's or a trip's picture, icons, logos) are kept in Satchel's data, and wherever a picture is chosen
+  the gallery comes first: the latest used first, or one from this computer (it joins the gallery). Settings →
+  Appearance → *Your pictures* to add, rename or take some out. Trips can have a picture now too.
 
 ### Fixed
 

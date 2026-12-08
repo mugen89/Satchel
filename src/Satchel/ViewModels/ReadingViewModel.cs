@@ -288,11 +288,12 @@ public sealed partial class ReadingViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void PickCover()
+    private async Task PickCover()
     {
-        if (Selected == null) return;
-        var img = ImageService.PickImage(ImageService.CoverSize, photo: true);
-        if (img != null) Selected.Cover = img;
+        if (Selected is not { } book) return;
+        // 2.0.0: Satchel's picture gallery first (or one from this computer, kept there too)
+        var img = await PictureGallery.PickAsync(ImageService.CoverSize, true, "Reading");
+        if (img != null) book.Cover = img;
     }
 
     [RelayCommand]
