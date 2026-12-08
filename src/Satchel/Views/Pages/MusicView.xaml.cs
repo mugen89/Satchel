@@ -108,7 +108,7 @@ public partial class MusicView : UserControl
         if (MainWindow.MusicHost is not { } host || DnD.Root is not { } root) return;
         // 2.0.0: the player lives in the main window; Music in its own window shows the song's picture instead
         bool here = Core.WindowPlaces.IsMain(Window.GetWindow(this));
-        bool show = here && _vm is { ShowVideo: true } && _vm.Player.HasTrack && IsLoaded && VideoSlot.IsVisible && VideoSlot.ActualWidth > 0;
+        bool show = here && _vm is { ShowVideo: true } && _vm.Player is { HasTrack: true, IsBook: false } && IsLoaded && VideoSlot.IsVisible && VideoSlot.ActualWidth > 0;
         if (!show)
         {
             if (host.IsShown) host.IsShown = false;

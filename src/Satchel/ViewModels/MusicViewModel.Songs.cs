@@ -229,6 +229,13 @@ public sealed partial class MusicViewModel
     [RelayCommand]
     private async Task EditCurrent()
     {
+        // 2.0.0: an audiobook's file: the book's own dialog
+        if (Player.PlayingBook is { } book)
+        {
+            await Books.EnsureLoadedAsync();
+            if (Books.All.FirstOrDefault(c => c.Book.Id == book.Id) is { } card) await Books.EditCommand.ExecuteAsync(card);
+            return;
+        }
         if (Player.Current is { } t) await EditTrackAsync(t);
     }
 

@@ -5,6 +5,17 @@ What changed in each version of Satchel, newest first. The section of a version 
 
 Write each version as `## <version> — <date>`, with plain lists under `###` headings.
 
+## 2.0.0 — not released yet
+
+### New
+
+- **Audiobooks** (in Music) — books from your drive, a folder of sound files or one file (MP3, M4B, M4A, FLAC, Ogg,
+  WAV): their chapters read from the files (or one per file), their names, authors and covers from the tags or the
+  folder; a shelf of the books you're listening to, haven't started and have finished, with what's left; a book's
+  chapters, played from any of them. They play in the music player (the top bar, its own window, the lock screen):
+  Previous and Next by chapter, 10 s back and 30 s forward, each book at its own speed (up to 3×), the sleep timer at
+  the end of a chapter, and your place kept as you listen.
+
 ## 1.6.1 — 2026-12-08
 
 ### New

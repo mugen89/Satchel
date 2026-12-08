@@ -65,6 +65,12 @@ public partial class MusicTrack : Entity
     /// <summary>An entry of the queue before the one playing (1.5.16).</summary>
     [ObservableProperty][property: NotMapped] private bool _isPast;
 
+    /// <summary>2.0.0: an audiobook's file in the queue — played from the disk, not from YouTube (never stored).</summary>
+    [NotMapped] public string FilePath { get; set; } = "";
+    /// <summary>2.0.0: which of its book's files it is.</summary>
+    [NotMapped] public int BookPart { get; set; } = -1;
+    [NotMapped] public bool IsBookPart => FilePath.Length > 0;
+
     [NotMapped] public string DurationText => Duration > 0 ? Core.YouTube.FormatTime(Duration) : "";
     [NotMapped] public string DisplayTitle => CustomTitle.Length > 0 ? CustomTitle : string.IsNullOrWhiteSpace(Title) ? "YouTube track" : Title;
     [NotMapped] public string DisplayArtist => CustomArtist.Length > 0 ? CustomArtist : Artist;
@@ -105,7 +111,7 @@ public partial class MusicTrack : Entity
     {
         Id = Id, PlaylistId = PlaylistId, YoutubeId = YoutubeId, Title = Title, Artist = Artist, Thumbnail = Thumbnail, Duration = Duration, SortOrder = SortOrder,
         PlayCount = PlayCount, LastPlayedAt = LastPlayedAt, CannotEmbed = CannotEmbed, CustomTitle = CustomTitle, CustomArtist = CustomArtist, Tags = Tags,
-        IsPrivate = IsPrivate, CreatedAt = CreatedAt, UpdatedAt = UpdatedAt
+        IsPrivate = IsPrivate, CreatedAt = CreatedAt, UpdatedAt = UpdatedAt, FilePath = FilePath, BookPart = BookPart
     };
 
     /// <summary>A tag list as it's kept: no # in front, each once (whatever its case), separated by commas.</summary>

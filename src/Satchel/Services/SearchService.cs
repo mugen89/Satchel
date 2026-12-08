@@ -198,6 +198,10 @@ public sealed class SearchService
                 (string.IsNullOrWhiteSpace(artist) ? "" : artist + " · ") + playlistNames.GetValueOrDefault(t.PlaylistId, "Music"), Glyphs.Music, "Music", new ItemRef(t.PlaylistId, t.Id),
                 $"{t.CustomTitle} {t.Title} {t.CustomArtist} {t.Artist} {t.Tags}"));
         }
+        // 2.0.0: audiobooks (Music → Audiobooks), by title and author
+        foreach (var b in db.Audiobooks.Select(b => new { b.Id, b.Title, b.Author }).ToList())
+            list.Add(new SearchResult("Audiobook", string.IsNullOrWhiteSpace(b.Title) ? "Untitled book" : b.Title.Trim(),
+                (string.IsNullOrWhiteSpace(b.Author) ? "" : b.Author.Trim() + " · ") + "Audiobooks", Glyphs.Book, "Music", "book:" + b.Id, $"{b.Title} {b.Author}"));
 
         foreach (var c in db.Countdowns.Select(c => new { c.Title, c.Emoji, c.Date, c.Color }).ToList())
             list.Add(new SearchResult("Countdown", (c.Emoji + " " + c.Title).Trim(), Format.Date(c.Date), Glyphs.CalendarClock, "Bucket", null, c.Title, c.Color));

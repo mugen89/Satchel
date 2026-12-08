@@ -120,6 +120,7 @@ public partial class App : Application
         services.AddSingleton<HabitService>();
         // 2.0.0: Highlights (every highlight and quote read together; the day's few for Today; cheat sheets' marked rows)
         services.AddSingleton<HighlightService>();
+        services.AddSingleton<AudiobookService>();
         // 2.0.0: Satchel in the tray, and quick capture (a note or a task from any app)
         services.AddSingleton<TrayService>();
         services.AddSingleton<CaptureService>();

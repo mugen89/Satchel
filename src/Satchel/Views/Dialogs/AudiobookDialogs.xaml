@@ -1,0 +1,30 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:b="clr-namespace:Satchel.Behaviors"
+                    xmlns:core="clr-namespace:Satchel.Core"
+                    xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
+
+    <!-- ===== Audiobooks (2.0.0): a book's name and author ===== -->
+    <DataTemplate DataType="{x:Type dvm:AudiobookDialogViewModel}">
+        <StackPanel>
+            <DockPanel>
+                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Private" b:Ui.Icon="{x:Static core:Glyphs.Hide}" IsChecked="{Binding IsPrivate}"
+                              VerticalAlignment="Top" ToolTip="Private books are left out while private items are hidden" />
+                <TextBlock Text="Audiobook" Style="{StaticResource Title}" FontSize="19" />
+            </DockPanel>
+            <TextBlock Text="{Binding Facts}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+            <TextBlock Text="Title" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+            <TextBox x:Name="BookTitleBox" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.SelectAllOnFocus="True"
+                     b:Ui.EnterCommand="{Binding SaveCommand}" />
+            <TextBlock Text="Author" Style="{StaticResource FieldLabel}" Margin="0,12,0,6" />
+            <TextBox Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.Placeholder="Who wrote it (or reads it)" b:Ui.EnterCommand="{Binding SaveCommand}" />
+            <TextBlock Text="Its files" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+            <TextBlock Text="{Binding Where}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

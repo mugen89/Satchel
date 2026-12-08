@@ -160,6 +160,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<TripItem> TripItems => Set<TripItem>();
     public DbSet<TripPack> TripPacks => Set<TripPack>();
+    // 2.0.0: Audiobooks (in Music) — a folder or a file on the drive, its chapters, your place and speed
+    public DbSet<Audiobook> Audiobooks => Set<Audiobook>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -593,6 +595,8 @@ public sealed class AppDbContext : DbContext
         Filter<Trip>(x => (HiddenTabs & TabBits.Travel) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<TripItem>(x => (HiddenTabs & TabBits.Travel) == 0 && (ShowPrivate || (!x.IsPrivate && Trips.Any(t => t.Id == x.TripId))));
         Filter<TripPack>(x => (HiddenTabs & TabBits.Travel) == 0 && (ShowPrivate || (!x.IsPrivate && Trips.Any(t => t.Id == x.TripId))));
+        // 2.0.0: Audiobooks live in Music
+        Filter<Audiobook>(x => (HiddenTabs & TabBits.Music) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

@@ -179,6 +179,31 @@ public sealed class YouTubePlayer : Grid
         _ = LoadCoreAsync();
     }
 
+    /// <summary>
+    /// 2.0.0: which file it is (its whole path, size and time), in its address: the address is otherwise only its name, and
+    /// the browser kept what it had read under it — another folder's "01.mp3" (another audiobook) played the first one.
+    /// </summary>
+    private static string FolderHost(string folder) =>
+        "f" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder.TrimEnd('\\', '/').ToUpperInvariant())))[..14].ToLowerInvariant()
+        + "." + MediaHost;
+
+    /// <summary>One of the addresses files are played from (a folder's own: f….satchel.media).</summary>
+    public static bool IsMediaAddress(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var u) && (u.Host.Equals(MediaHost, StringComparison.OrdinalIgnoreCase) || u.Host.EndsWith("." + MediaHost, StringComparison.OrdinalIgnoreCase));
+
+    private static string FileTag(string file)
+    {
+        long size = 0, time = 0;
+        try
+        {
+            var info = new System.IO.FileInfo(file);
+            if (info.Exists) { size = info.Length; time = info.LastWriteTimeUtc.Ticks; }
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException) { }
+        var key = System.Text.Encoding.UTF8.GetBytes($"{file.ToUpperInvariant()}|{size}|{time}");
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(key))[..16].ToLowerInvariant();
+    }
+
     /// <summary>The error code for a downloaded file that couldn't be played (missing, unreadable or not a video).</summary>
     public const int FileErrorCode = 900;
 
@@ -227,9 +252,12 @@ public sealed class YouTubePlayer : Grid
             {
                 var folder = System.IO.Path.GetDirectoryName(file)!;
                 if (!System.IO.Directory.Exists(folder)) throw new System.IO.DirectoryNotFoundException(folder);
-                try { _view.CoreWebView2.ClearVirtualHostNameToFolderMapping(MediaHost); } catch { /* nothing mapped yet */ }
-                _view.CoreWebView2.SetVirtualHostNameToFolderMapping(MediaHost, folder, CoreWebView2HostResourceAccessKind.Allow);
-                url = $"https://{MediaHost}/" + Uri.EscapeDataString(System.IO.Path.GetFileName(file));
+                // 2.0.0: each folder has an address of its own (moving one address to another folder didn't take: another
+                // audiobook's "01.mp3" played the first book's), and the file's own tag (a file replaced isn't the old one)
+                var host = FolderHost(folder);
+                try { _view.CoreWebView2.ClearVirtualHostNameToFolderMapping(host); } catch { /* nothing mapped yet */ }
+                _view.CoreWebView2.SetVirtualHostNameToFolderMapping(host, folder, CoreWebView2HostResourceAccessKind.Allow);
+                url = $"https://{host}/" + Uri.EscapeDataString(System.IO.Path.GetFileName(file)) + "?v=" + FileTag(file);
             }
             catch (Exception ex)
             {
@@ -239,8 +267,10 @@ public sealed class YouTubePlayer : Grid
                 return;
             }
             var js = JsonSerializer.Serialize(url);
-            if (_pageReady) await RunAsync($"setRate({rate}); loadFile({js}, {start}, {(p.Autoplay ? "true" : "false")})");
-            else _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?f={Uri.EscapeDataString(url)}&t={start}&a={(p.Autoplay ? 1 : 0)}&r={rate}");
+            // 2.0.0: a file starts where it's asked to, to the tenth of a second (an audiobook's chapter or your place)
+            var at = Math.Max(0, p.Start).ToString("0.###", CultureInfo.InvariantCulture);
+            if (_pageReady) await RunAsync($"setRate({rate}); loadFile({js}, {at}, {(p.Autoplay ? "true" : "false")})");
+            else _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?f={Uri.EscapeDataString(url)}&t={at}&a={(p.Autoplay ? 1 : 0)}&r={rate}");
             return;
         }
         if (_pageReady)
@@ -280,7 +310,7 @@ public sealed class YouTubePlayer : Grid
         {
             if (_streamHeaders is not { } headers || e.Response != null) return;
             var uri = e.Request.Uri;
-            if (uri.StartsWith($"https://{WebViewEnv.Host}/", StringComparison.OrdinalIgnoreCase) || uri.StartsWith($"https://{MediaHost}/", StringComparison.OrdinalIgnoreCase)) return;
+            if (uri.StartsWith($"https://{WebViewEnv.Host}/", StringComparison.OrdinalIgnoreCase) || IsMediaAddress(uri)) return;
             foreach (var (name, value) in headers) e.Request.Headers.SetHeader(name, value);
             HeaderedRequests++;
         };
@@ -306,10 +336,10 @@ public sealed class YouTubePlayer : Grid
 
     public void ToggleMute() => _ = RunAsync("mute()");
 
-    /// <summary>Playback speed (0.25 – 2); kept for the next video too.</summary>
+    /// <summary>Playback speed (0.25 – 2; up to 3 for an audiobook's file, 2.0.0); kept for the next video too.</summary>
     public void SetRate(double rate)
     {
-        _rate = Math.Clamp(rate, 0.25, 2);
+        _rate = Math.Clamp(rate, 0.25, 3);
         _ = RunAsync($"setRate({_rate.ToString(CultureInfo.InvariantCulture)})");
     }
 

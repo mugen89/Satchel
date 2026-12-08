@@ -57,6 +57,7 @@ namespace Satchel;
 /// Licences & keys (DebugAutomation.V200Licenses.cs): LicenseMath, LicenseTab, LicenseRemind, LicenseLook.
 /// Highlights (DebugAutomation.V200Highlights.cs): HighlightMath, HighlightTab, HighlightToday, HighlightLook.
 /// Travel (DebugAutomation.V200Travel.cs): TravelMath, TravelTab, TravelPack, TravelMoney, TravelToday, TravelRemind, TravelLook.
+/// Audiobooks (DebugAutomation.V200Audiobooks.cs): BookRead, BookStore, BookPlay, BookPage, BookLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -272,6 +273,12 @@ internal static partial class DebugAutomation
                          ("TravelToday", () => TravelToday200Async(vm, log)),
                          ("TravelRemind", () => TravelRemind200Async(vm, log)),
                          ("TravelLook", () => TravelLook200Async(window, vm, dir, log)),
+                         // Audiobooks
+                         ("BookRead", () => { BookRead200(dir, log); return Task.CompletedTask; }),
+                         ("BookStore", () => BookStore200Async(dir, log)),
+                         ("BookPlay", () => BookPlay200Async(vm, dir, log)),
+                         ("BookPage", () => BookPage200Async(vm, dir, log)),
+                         ("BookLook", () => BookLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

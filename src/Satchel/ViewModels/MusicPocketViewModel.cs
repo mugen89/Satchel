@@ -377,7 +377,7 @@ public sealed partial class MusicPocketViewModel : ObservableObject, IDisposable
             Setting("Repeat", RepeatName(Player.RepeatMode), () => Player.CycleRepeatCommand.Execute(null)),
             Setting("Speed", Player.SpeedText, () =>
             {
-                var speeds = MusicService.Speeds;
+                var speeds = Player.SpeedChoices;
                 int at = 0;
                 for (int i = 0; i < speeds.Count; i++) if (Math.Abs(speeds[i] - Player.Speed) < 0.01) at = i;
                 Player.Speed = speeds[(at + 1) % speeds.Count];
@@ -392,7 +392,7 @@ public sealed partial class MusicPocketViewModel : ObservableObject, IDisposable
         ];
     }
 
-    private List<PocketItem> Sleep() => MusicService.SleepChoices.Select(c => Choose(c.Label, c.Value == Player.SleepMode, () => Player.SleepMode = c.Value)).ToList();
+    private List<PocketItem> Sleep() => Player.SleepMenu.Select(c => Choose(c.Label, c.Value == Player.SleepMode, () => Player.SleepMode = c.Value)).ToList();
 
     private List<PocketItem> Colors() => PocketColor.All.Select(c => Choose(c.Name, c.Key == PocketColor.Of(_service.Settings.Current.MusicPocketColor).Key, () => _service.Settings.Current.MusicPocketColor = c.Key)).ToList();
 

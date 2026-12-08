@@ -571,6 +571,8 @@
                                      b:Ui.Badge="{Binding Player.QueueCount, Converter={StaticResource CountBadge}}" b:DnD.Group="tracks" b:DnD.DropCommand="{Binding DropOnQueueCommand}" />
                         <RadioButton Style="{StaticResource SideItem}" Content="All tracks" b:Ui.Icon="&#xE93C;" GroupName="musicside" IsChecked="{Binding IsAllOpen, Mode=OneWay}" Command="{Binding OpenAllCommand}"
                                      b:Ui.Badge="{Binding AllCountText}" ToolTip="Every song of every playlist — search, filter, sort, tag, move" />
+                        <RadioButton x:Name="BooksSide" Style="{StaticResource SideItem}" Content="Audiobooks" b:Ui.Icon="{x:Static core:Glyphs.Book}" GroupName="musicside" IsChecked="{Binding IsBooks, Mode=OneWay}"
+                                     Command="{Binding OpenBooksCommand}" b:Ui.Badge="{Binding BooksCountText}" ToolTip="Books to listen to, from your drive — with chapters, your place and their own speed" />
                         <DockPanel Margin="0,8,0,0">
                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Add}" Command="{Binding NewPlaylistCommand}" ToolTip="New playlist"
                                     FontSize="11" VerticalAlignment="Bottom" Margin="0,0,0,2" />
@@ -679,20 +681,25 @@
                                 <c:HeaderBar MinTitleWidth="250" Gap="12">
                                     <StackPanel Orientation="Horizontal">
                                         <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{x:Static core:Glyphs.Shuffle}" IsChecked="{Binding Player.Shuffle}"
-                                                      ToolTip="Shuffle" Margin="0,0,4,0" />
+                                                      ToolTip="Shuffle" Margin="0,0,4,0" Visibility="{Binding Player.IsBook, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                        <Button Style="{StaticResource TransportButton}" Content="&#xED3C;" Command="{Binding Player.SkipByCommand}" CommandParameter="-10" ToolTip="Back 10 seconds"
+                                                Margin="0,0,4,0" Visibility="{Binding Player.IsBook, Converter={StaticResource BoolToVis}}" />
                                         <Button Style="{StaticResource TransportButton}" Content="&#xE892;" Command="{Binding Player.PreviousCommand}" ToolTip="Previous (Ctrl+Shift+←)" />
                                         <Button Style="{StaticResource AccentButton}" Width="46" Height="46" MinHeight="0" Padding="0" FontFamily="{StaticResource IconFont}" FontSize="17"
                                                 Command="{Binding Player.PlayPauseCommand}" ToolTip="Play / pause (Ctrl+Shift+Space)" Margin="4,0"
                                                 Content="{Binding Player.IsPlaying, Converter={StaticResource BoolToString}, ConverterParameter=&#xE769;|&#xE768;}" />
                                         <Button Style="{StaticResource TransportButton}" Content="&#xE893;" Command="{Binding Player.NextCommand}" ToolTip="Next (Ctrl+Shift+→)" />
                                         <ToggleButton Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="{Binding Player.RepeatGlyph}" IsChecked="{Binding Player.RepeatOn, Mode=OneWay}"
-                                                      Command="{Binding Player.CycleRepeatCommand}" ToolTip="{Binding Player.RepeatTip}" Margin="4,0,0,0" />
+                                                      Command="{Binding Player.CycleRepeatCommand}" ToolTip="{Binding Player.RepeatTip}" Margin="4,0,0,0"
+                                                      Visibility="{Binding Player.IsBook, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                        <Button Style="{StaticResource TransportButton}" Content="&#xED3D;" Command="{Binding Player.SkipByCommand}" CommandParameter="30" ToolTip="Forward 30 seconds"
+                                                Margin="4,0,0,0" Visibility="{Binding Player.IsBook, Converter={StaticResource BoolToVis}}" />
                                     </StackPanel>
                                     <WrapPanel VerticalAlignment="Center">
                                         <c:VolumeBar DataContext="{Binding Player}" ShowNumber="True" Width="172" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Volume (Ctrl+Shift+↑/↓)" />
                                         <Button Style="{StaticResource IconButtonSmall}" Width="30" Height="30" Content="{x:Static core:Glyphs.Moon}" b:Ui.MenuOnClick="True" ToolTip="Sleep timer">
                                             <Button.ContextMenu>
-                                                <ContextMenu ItemsSource="{x:Static s:MusicService.SleepChoices}">
+                                                <ContextMenu ItemsSource="{Binding PlacementTarget.DataContext.Player.SleepMenu, RelativeSource={RelativeSource Self}}">
                                                     <ContextMenu.ItemContainerStyle>
                                                         <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                                             <Setter Property="Header" Value="{Binding Label}" />
@@ -705,7 +712,7 @@
                                         </Button>
                                         <Button Style="{StaticResource GhostButton}" Content="{Binding Player.SpeedText}" MinHeight="30" Padding="8,0" b:Ui.MenuOnClick="True" ToolTip="Speed" Margin="0,0,6,0">
                                             <Button.ContextMenu>
-                                                <ContextMenu ItemsSource="{x:Static s:MusicService.Speeds}">
+                                                <ContextMenu ItemsSource="{Binding PlacementTarget.DataContext.Player.SpeedChoices, RelativeSource={RelativeSource Self}}">
                                                     <ContextMenu.ItemContainerStyle>
                                                         <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                                             <Setter Property="Header" Value="{Binding}" />
@@ -718,7 +725,7 @@
                                             </Button.ContextMenu>
                                         </Button>
                                         <ToggleButton Style="{StaticResource Chip}" Content="Video" b:Ui.Icon="{x:Static core:Glyphs.Video}" IsChecked="{Binding ShowVideo}" VerticalAlignment="Center"
-                                                      ToolTip="Show the video instead of the cover" />
+                                                      ToolTip="Show the video instead of the cover" Visibility="{Binding Player.IsBook, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                                     </WrapPanel>
                                 </c:HeaderBar>
                                 <TextBlock Text="{Binding Player.SleepText}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,4,0,0" Visibility="{Binding Player.IsSleeping, Converter={StaticResource BoolToVis}}" />
@@ -752,245 +759,255 @@
                 </Border>
             </Grid>
 
-            <!-- what's being read from YouTube -->
-            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="12,7" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}"
-                    Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
-                <StackPanel Orientation="Horizontal">
-                    <c:Spinner Width="16" Height="16" Margin="0,0,10,0" />
-                    <TextBlock Text="{Binding WorkText}" VerticalAlignment="Center" />
-                </StackPanel>
-            </Border>
-
-            <!-- title and actions -->
-            <c:HeaderBar DockPanel.Dock="Top" Margin="0,0,0,10" MinTitleWidth="220">
-                <StackPanel VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding HeaderTitle}" Style="{StaticResource Title}" FontSize="20" MaxWidth="560" />
-                        <Button Style="{StaticResource IconButtonSmall}" Width="24" Height="24" FontSize="11" Content="{x:Static core:Glyphs.Edit}" Command="{Binding RenamePlaylistCommand}" ToolTip="Rename the playlist" Margin="6,2,0,0"
-                                Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVis}}" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding HeaderInfo}" Style="{StaticResource Caption}" />
-                </StackPanel>
-                <WrapPanel VerticalAlignment="Center">
-                    <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Width="220" MinHeight="34" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Search songs, artists, tags"
-                             b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,10,0" />
-                    <!-- rows or tiles -->
-                    <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="RowsButton" Style="{StaticResource Segment}" IsChecked="{Binding IsTiles, Mode=OneWay, Converter={StaticResource Not}}" Command="{Binding SetLayoutCommand}" CommandParameter="list"
-                                         ToolTip="Rows" Padding="9,0" GroupName="musicLayout" b:Ui.Icon="{x:Static core:Glyphs.List}" />
-                            <RadioButton x:Name="TilesButton" Style="{StaticResource Segment}" IsChecked="{Binding IsTiles, Mode=OneWay}" Command="{Binding SetLayoutCommand}" CommandParameter="tiles"
-                                         ToolTip="Tiles" Padding="9,0" GroupName="musicLayout" b:Ui.Icon="{x:Static core:Glyphs.Grid}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding IsTiles, Converter={StaticResource BoolToVis}}">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" Content="S" ToolTip="Small tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=S, Mode=OneWay}"
-                                         Command="{Binding SetTileSizeCommand}" CommandParameter="S" />
-                            <RadioButton Style="{StaticResource Segment}" Content="M" ToolTip="Medium tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=M, Mode=OneWay}"
-                                         Command="{Binding SetTileSizeCommand}" CommandParameter="M" />
-                            <RadioButton Style="{StaticResource Segment}" Content="L" ToolTip="Large tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=L, Mode=OneWay}"
-                                         Command="{Binding SetTileSizeCommand}" CommandParameter="L" />
-                        </StackPanel>
-                    </Border>
-                    <ToggleButton x:Name="PicturesButton" Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="&#xEB9F;" IsChecked="{Binding Pictures}" VerticalAlignment="Center" Margin="-4,0,8,0"
-                                  ToolTip="Pictures on this page (the player has its own switch, in its settings)" />
-                    <Button Content="Shuffle" b:Ui.Icon="{x:Static core:Glyphs.Shuffle}" Command="{Binding ShuffleAllCommand}" Margin="0,0,8,0" MinHeight="34"
-                            Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-                    <Button Style="{StaticResource AccentButton}" Content="Play all" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding PlayAllCommand}" MinHeight="34"
-                            Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Margin="6,0,0,0" ToolTip="Playlist options"
-                            Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVis}}">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Add links…" Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" />
-                                <MenuItem Header="Add it to the queue" Icon="&#xE90B;" Command="{Binding QueuePlaylistCommand}" />
-                                <MenuItem Header="Refresh from YouTube" Icon="{x:Static core:Glyphs.Sync}" Command="{Binding RefreshFromSourceCommand}"
-                                          Visibility="{Binding CanRefreshFromSource, Converter={StaticResource BoolToVis}}" ToolTip="Tracks added to the YouTube playlist since you brought it in join at the end" />
-                                <Separator />
-                                <MenuItem Header="Select all" Icon="{x:Static core:Glyphs.SelectAll}" InputGestureText="Ctrl+A" Command="{Binding SelectAllCommand}" />
-                                <MenuItem Header="Tags for its songs…" Icon="{x:Static core:Glyphs.Tag}" Command="{Binding TagPlaylistCommand}" />
-                                <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding RenamePlaylistCommand}" />
-                                <!-- 2.0.0: the playlist pinned to the sidebar, one click away under the tabs (or unpinned) -->
-                                <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding Selected}">
-                                    <MenuItem.Header>
-                                        <MultiBinding Converter="{StaticResource SidebarPinText}">
-                                            <Binding Path="Selected" />
-                                            <Binding Path="(core:PinState.Version)" />
-                                        </MultiBinding>
-                                    </MenuItem.Header>
-                                </MenuItem>
-                                <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
-                                          Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
-                                <Separator />
-                                <MenuItem Header="Delete playlist" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeletePlaylistCommand}" />
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-                    <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.SelectAll}" Command="{Binding SelectAllCommand}" ToolTip="Select all (Ctrl+A)" Margin="6,0,0,0"
-                            Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
-                    <Button Content="Clear up next" Command="{Binding Player.ClearUpNextCommand}" Margin="0,0,8,0" MinHeight="34" Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}}"
-                            ToolTip="Everything after the song playing leaves the queue" />
-                    <Button Content="Stop" b:Ui.Icon="&#xE71A;" Command="{Binding Player.StopCommand}" MinHeight="34"
-                            Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}}" ToolTip="Stop and clear the queue" />
-                </WrapPanel>
-            </c:HeaderBar>
-
-            <!-- sorting, groups, filters -->
-            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4" Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{Binding SortChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SortBy}" Width="150" Margin="0,0,8,6" ToolTip="Sort" />
-                <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.GroupChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GroupBy}" Width="170" Margin="0,0,8,6" ToolTip="Groups"
-                          Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
-                <ToggleButton x:Name="FiltersButton" Style="{StaticResource Chip}" Content="{Binding FiltersText}" b:Ui.Icon="{x:Static core:Glyphs.Filter}" IsChecked="{Binding ShowFilters}" MinHeight="32" Margin="0,0,8,6" ToolTip="Filter by playlist, artist, length, plays…" />
-                <WrapPanel Visibility="{Binding ShowFilterRow, Converter={StaticResource BoolToVis}}">
-                    <ComboBox x:Name="PlaylistBox" Style="{StaticResource SmallCombo}" ItemsSource="{Binding PlaylistFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding PlaylistFilter}" Width="160" Margin="0,0,8,6" ToolTip="Playlist"
-                              Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
-                    <ComboBox x:Name="ArtistBox" Style="{StaticResource SmallCombo}" ItemsSource="{Binding ArtistFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding ArtistFilter}" Width="170" Margin="0,0,8,6" ToolTip="Artist" />
-                    <ComboBox x:Name="LengthBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.LengthFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding LengthFilter}" Width="150" Margin="0,0,8,6" ToolTip="Length" />
-                    <ComboBox x:Name="PlayedBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.PlayedFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding PlayedFilter}" Width="170" Margin="0,0,8,6" ToolTip="Plays" />
-                    <ComboBox x:Name="MoreBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.MoreFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding MoreFilter}" Width="180" Margin="0,0,8,6" ToolTip="More" />
-                </WrapPanel>
-                <Button Style="{StaticResource LinkButton}" Content="Clear filters" Command="{Binding ClearAllFiltersCommand}" VerticalAlignment="Center" Margin="2,0,0,6" Visibility="{Binding IsFiltered, Converter={StaticResource BoolToVis}}" />
-            </WrapPanel>
-
-            <!-- tags -->
-            <WrapPanel x:Name="TagRow" DockPanel.Dock="Top" Margin="0,0,0,6" Visibility="{Binding ShowTags, Converter={StaticResource BoolToVis}}">
-                <ItemsControl ItemsSource="{Binding Tags}" Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:MusicTag}">
-                            <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" Padding="10,0" MinHeight="26" FontSize="12.5" IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                          Command="{Binding DataContext.ToggleTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                                          Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding CountText}" Foreground="{DynamicResource TextFaintBrush}" FontSize="11.5" Margin="6,0,0,0" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </ToggleButton>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Style="{StaticResource GhostButton}" Content="{Binding MoreTagsText}" Command="{Binding ToggleAllTagsCommand}" MinHeight="26" Padding="8,0" FontSize="12.5" Margin="0,0,6,6"
-                        Visibility="{Binding MoreTagsText, Converter={StaticResource HasValueToVis}}" />
-                <Button Style="{StaticResource GhostButton}" Command="{Binding ToggleTagsModeCommand}" MinHeight="26" Padding="8,0" FontSize="12.5" Margin="0,0,6,6"
-                        Content="{Binding TagsAll, Converter={StaticResource BoolToString}, ConverterParameter='With all of them|With any of them'}" ToolTip="Songs with all of the chosen tags, or with any of them — click to change"
-                        Visibility="{Binding ShowTagsMode, Converter={StaticResource BoolToVis}}" />
-            </WrapPanel>
-
             <Grid>
-                <ItemsControl x:Name="SongList" ItemsSource="{Binding Rows}" Focusable="False" b:DnD.IsReorderable="{Binding CanReorder}" b:DnD.Group="tracks" b:DnD.ReorderCommand="{Binding ReorderCommand}"
-                              MouseRightButtonUp="OnSongRightClick">
-                    <ItemsControl.Style>
-                        <Style TargetType="ItemsControl">
-                            <Setter Property="ItemTemplateSelector" Value="{StaticResource Rows}" />
-                            <Setter Property="b:DnD.Mode" Value="Vertical" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsTiles}" Value="True">
-                                    <Setter Property="ItemTemplateSelector" Value="{StaticResource Tiles}" />
-                                    <Setter Property="b:DnD.Mode" Value="Hover" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Pictures}" Value="False">
-                                    <Setter Property="ItemTemplateSelector" Value="{StaticResource RowsPlain}" />
-                                </DataTrigger>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsTiles}" Value="True" />
-                                        <Condition Binding="{Binding Pictures}" Value="False" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="ItemTemplateSelector" Value="{StaticResource TilesPlain}" />
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ItemsControl.Style>
-                    <ItemsControl.Template>
-                        <ControlTemplate TargetType="ItemsControl">
-                            <ScrollViewer x:Name="Scroll" CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
-                                <ItemsPresenter />
-                            </ScrollViewer>
-                        </ControlTemplate>
-                    </ItemsControl.Template>
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <c:TilePanel MinItemWidth="{Binding TileMinWidth}" ItemHeight="{Binding ItemHeight}" ItemRatio="{Binding ItemRatio}" Spacing="{Binding ItemSpacing}" RowSpacing="{Binding LineSpacing}" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-
-                <!-- nothing yet -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsFirstTime, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
-                    <Border Style="{StaticResource EmptyIcon}">
-                        <TextBlock Text="{x:Static core:Glyphs.Music}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                <!-- the songs: hidden while the audiobooks are open (2.0.0) -->
+                <DockPanel x:Name="SongsArea" Visibility="{Binding IsBooks, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <!-- what's being read from YouTube -->
+                    <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="12,7" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource AccentSubtleBrush}"
+                            Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <c:Spinner Width="16" Height="16" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding WorkText}" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Border>
-                    <TextBlock Text="Your music, in the background" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
-                    <TextBlock Text="Paste YouTube or YouTube Music links — songs, mixes, whole playlists." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
-                    <Button Style="{StaticResource AccentButton}" Content="Add music" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" HorizontalAlignment="Center" Margin="0,18,0,0" />
-                </StackPanel>
-                <TextBlock Text="{Binding EmptyText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsEmpty}" Value="True" />
-                                        <Condition Binding="{Binding IsFirstTime}" Value="False" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsNothingFound, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="No song matches." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
-                    <Button Content="Clear filters" Command="{Binding ClearAllFiltersCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
-                </StackPanel>
 
-                <!-- what to do with the songs selected -->
-                <!-- at the left, under the ticks: the messages with Undo come up at the right -->
-                <Border x:Name="SelectionBar" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="14,6,6,6" CornerRadius="22" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource StrokeBrush}"
-                        BorderThickness="1" Effect="{DynamicResource PopupShadow}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
-                        <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Play}" Command="{Binding PlaySelectedCommand}" ToolTip="Play them" />
-                        <Button Style="{StaticResource IconButtonSmall}" Content="&#xE893;" Command="{Binding PlayNextCommand}" ToolTip="Play them next" />
-                        <Button Style="{StaticResource IconButtonSmall}" Content="&#xE90B;" Command="{Binding AddToQueueCommand}" ToolTip="Add them to the queue"
-                                Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
-                        <Border Style="{StaticResource VDivider}" Margin="8,4" />
-                        <Button x:Name="MoveButton" Style="{StaticResource GhostButton}" Content="Move to" b:Ui.Icon="&#xE8DE;" MinHeight="30" Padding="10,0" b:Ui.MenuOnClick="True" ToolTip="Out of where they are, into that playlist"
-                                Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
-                            <Button.ContextMenu>
-                                <ContextMenu ItemsSource="{Binding Targets}">
-                                    <ContextMenu.ItemContainerStyle>
-                                        <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
-                                            <EventSetter Event="Click" Handler="OnMoveSelectedTo" />
-                                        </Style>
-                                    </ContextMenu.ItemContainerStyle>
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
-                        <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="Copy to" b:Ui.Icon="{x:Static core:Glyphs.Copy}" MinHeight="30" Padding="10,0" b:Ui.MenuOnClick="True" ToolTip="Into that playlist too">
-                            <Button.ContextMenu>
-                                <ContextMenu ItemsSource="{Binding Targets}">
-                                    <ContextMenu.ItemContainerStyle>
-                                        <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
-                                            <EventSetter Event="Click" Handler="OnCopySelectedTo" />
-                                        </Style>
-                                    </ContextMenu.ItemContainerStyle>
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
-                        <Button Style="{StaticResource GhostButton}" Content="Tags" b:Ui.Icon="{x:Static core:Glyphs.Tag}" Command="{Binding EditTagsCommand}" MinHeight="30" Padding="10,0" ToolTip="Tags for all of them" />
-                        <Button Style="{StaticResource GhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding RemoveCommand}" MinHeight="30" Padding="10,0" Foreground="{DynamicResource DangerBrush}"
-                                ToolTip="{Binding RemoveText}" />
-                        <Border Style="{StaticResource VDivider}" Margin="8,4" />
-                        <Button Style="{StaticResource IconButtonSmall}" FontSize="11" Content="{x:Static core:Glyphs.Close}" Command="{Binding ClearSelectionCommand}" ToolTip="Select nothing (Esc)" />
-                    </StackPanel>
-                </Border>
+                    <!-- title and actions -->
+                    <c:HeaderBar DockPanel.Dock="Top" Margin="0,0,0,10" MinTitleWidth="220">
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding HeaderTitle}" Style="{StaticResource Title}" FontSize="20" MaxWidth="560" />
+                                <Button Style="{StaticResource IconButtonSmall}" Width="24" Height="24" FontSize="11" Content="{x:Static core:Glyphs.Edit}" Command="{Binding RenamePlaylistCommand}" ToolTip="Rename the playlist" Margin="6,2,0,0"
+                                        Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding HeaderInfo}" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Width="220" MinHeight="34" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" b:Ui.Placeholder="Search songs, artists, tags"
+                                     b:Ui.EscapeCommand="{Binding ClearSearchCommand}" Margin="0,0,10,0" />
+                            <!-- rows or tiles -->
+                            <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="RowsButton" Style="{StaticResource Segment}" IsChecked="{Binding IsTiles, Mode=OneWay, Converter={StaticResource Not}}" Command="{Binding SetLayoutCommand}" CommandParameter="list"
+                                                 ToolTip="Rows" Padding="9,0" GroupName="musicLayout" b:Ui.Icon="{x:Static core:Glyphs.List}" />
+                                    <RadioButton x:Name="TilesButton" Style="{StaticResource Segment}" IsChecked="{Binding IsTiles, Mode=OneWay}" Command="{Binding SetLayoutCommand}" CommandParameter="tiles"
+                                                 ToolTip="Tiles" Padding="9,0" GroupName="musicLayout" b:Ui.Icon="{x:Static core:Glyphs.Grid}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SegmentHost}" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding IsTiles, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Segment}" Content="S" ToolTip="Small tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=S, Mode=OneWay}"
+                                                 Command="{Binding SetTileSizeCommand}" CommandParameter="S" />
+                                    <RadioButton Style="{StaticResource Segment}" Content="M" ToolTip="Medium tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=M, Mode=OneWay}"
+                                                 Command="{Binding SetTileSizeCommand}" CommandParameter="M" />
+                                    <RadioButton Style="{StaticResource Segment}" Content="L" ToolTip="Large tiles" Padding="9,0" GroupName="musicTiles" IsChecked="{Binding TileSize, Converter={StaticResource Equals}, ConverterParameter=L, Mode=OneWay}"
+                                                 Command="{Binding SetTileSizeCommand}" CommandParameter="L" />
+                                </StackPanel>
+                            </Border>
+                            <ToggleButton x:Name="PicturesButton" Style="{StaticResource ToolToggle}" Width="34" Height="34" Content="&#xEB9F;" IsChecked="{Binding Pictures}" VerticalAlignment="Center" Margin="-4,0,8,0"
+                                          ToolTip="Pictures on this page (the player has its own switch, in its settings)" />
+                            <Button Content="Shuffle" b:Ui.Icon="{x:Static core:Glyphs.Shuffle}" Command="{Binding ShuffleAllCommand}" Margin="0,0,8,0" MinHeight="34"
+                                    Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            <Button Style="{StaticResource AccentButton}" Content="Play all" b:Ui.Icon="{x:Static core:Glyphs.Play}" Command="{Binding PlayAllCommand}" MinHeight="34"
+                                    Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                            <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.More}" b:Ui.MenuOnClick="True" Margin="6,0,0,0" ToolTip="Playlist options"
+                                    Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVis}}">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Add links…" Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" />
+                                        <MenuItem Header="Add it to the queue" Icon="&#xE90B;" Command="{Binding QueuePlaylistCommand}" />
+                                        <MenuItem Header="Refresh from YouTube" Icon="{x:Static core:Glyphs.Sync}" Command="{Binding RefreshFromSourceCommand}"
+                                                  Visibility="{Binding CanRefreshFromSource, Converter={StaticResource BoolToVis}}" ToolTip="Tracks added to the YouTube playlist since you brought it in join at the end" />
+                                        <Separator />
+                                        <MenuItem Header="Select all" Icon="{x:Static core:Glyphs.SelectAll}" InputGestureText="Ctrl+A" Command="{Binding SelectAllCommand}" />
+                                        <MenuItem Header="Tags for its songs…" Icon="{x:Static core:Glyphs.Tag}" Command="{Binding TagPlaylistCommand}" />
+                                        <MenuItem Header="Rename…" Icon="{x:Static core:Glyphs.Edit}" Command="{Binding RenamePlaylistCommand}" />
+                                        <!-- 2.0.0: the playlist pinned to the sidebar, one click away under the tabs (or unpinned) -->
+                                        <MenuItem Icon="{x:Static core:Glyphs.OpenPane}" Command="{x:Static core:PinState.Toggle}" CommandParameter="{Binding Selected}">
+                                            <MenuItem.Header>
+                                                <MultiBinding Converter="{StaticResource SidebarPinText}">
+                                                    <Binding Path="Selected" />
+                                                    <Binding Path="(core:PinState.Version)" />
+                                                </MultiBinding>
+                                            </MenuItem.Header>
+                                        </MenuItem>
+                                        <MenuItem Header="{Binding Selected.IsPrivate, Converter={StaticResource BoolToString}, ConverterParameter='Remove private flag|Mark private'}"
+                                                  Icon="{x:Static core:Glyphs.Hide}" Command="{x:Static s:PrivacyCommands.Toggle}" CommandParameter="{Binding Selected}" />
+                                        <Separator />
+                                        <MenuItem Header="Delete playlist" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}" Command="{Binding DeletePlaylistCommand}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button Style="{StaticResource IconButton}" Content="{x:Static core:Glyphs.SelectAll}" Command="{Binding SelectAllCommand}" ToolTip="Select all (Ctrl+A)" Margin="6,0,0,0"
+                                    Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
+                            <Button Content="Clear up next" Command="{Binding Player.ClearUpNextCommand}" Margin="0,0,8,0" MinHeight="34" Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Everything after the song playing leaves the queue" />
+                            <Button Content="Stop" b:Ui.Icon="&#xE71A;" Command="{Binding Player.StopCommand}" MinHeight="34"
+                                    Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}}" ToolTip="Stop and clear the queue" />
+                        </WrapPanel>
+                    </c:HeaderBar>
+
+                    <!-- sorting, groups, filters -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4" Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                        <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{Binding SortChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SortBy}" Width="150" Margin="0,0,8,6" ToolTip="Sort" />
+                        <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.GroupChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GroupBy}" Width="170" Margin="0,0,8,6" ToolTip="Groups"
+                                  Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
+                        <ToggleButton x:Name="FiltersButton" Style="{StaticResource Chip}" Content="{Binding FiltersText}" b:Ui.Icon="{x:Static core:Glyphs.Filter}" IsChecked="{Binding ShowFilters}" MinHeight="32" Margin="0,0,8,6" ToolTip="Filter by playlist, artist, length, plays…" />
+                        <WrapPanel Visibility="{Binding ShowFilterRow, Converter={StaticResource BoolToVis}}">
+                            <ComboBox x:Name="PlaylistBox" Style="{StaticResource SmallCombo}" ItemsSource="{Binding PlaylistFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding PlaylistFilter}" Width="160" Margin="0,0,8,6" ToolTip="Playlist"
+                                      Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}" />
+                            <ComboBox x:Name="ArtistBox" Style="{StaticResource SmallCombo}" ItemsSource="{Binding ArtistFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding ArtistFilter}" Width="170" Margin="0,0,8,6" ToolTip="Artist" />
+                            <ComboBox x:Name="LengthBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.LengthFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding LengthFilter}" Width="150" Margin="0,0,8,6" ToolTip="Length" />
+                            <ComboBox x:Name="PlayedBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.PlayedFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding PlayedFilter}" Width="170" Margin="0,0,8,6" ToolTip="Plays" />
+                            <ComboBox x:Name="MoreBox" Style="{StaticResource SmallCombo}" ItemsSource="{x:Static vm:MusicViewModel.MoreFilters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding MoreFilter}" Width="180" Margin="0,0,8,6" ToolTip="More" />
+                        </WrapPanel>
+                        <Button Style="{StaticResource LinkButton}" Content="Clear filters" Command="{Binding ClearAllFiltersCommand}" VerticalAlignment="Center" Margin="2,0,0,6" Visibility="{Binding IsFiltered, Converter={StaticResource BoolToVis}}" />
+                    </WrapPanel>
+
+                    <!-- tags -->
+                    <WrapPanel x:Name="TagRow" DockPanel.Dock="Top" Margin="0,0,0,6" Visibility="{Binding ShowTags, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl ItemsSource="{Binding Tags}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:MusicTag}">
+                                    <ToggleButton Style="{StaticResource Chip}" Margin="0,0,6,6" Padding="10,0" MinHeight="26" FontSize="12.5" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                  Command="{Binding DataContext.ToggleTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                  Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding CountText}" Foreground="{DynamicResource TextFaintBrush}" FontSize="11.5" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource GhostButton}" Content="{Binding MoreTagsText}" Command="{Binding ToggleAllTagsCommand}" MinHeight="26" Padding="8,0" FontSize="12.5" Margin="0,0,6,6"
+                                Visibility="{Binding MoreTagsText, Converter={StaticResource HasValueToVis}}" />
+                        <Button Style="{StaticResource GhostButton}" Command="{Binding ToggleTagsModeCommand}" MinHeight="26" Padding="8,0" FontSize="12.5" Margin="0,0,6,6"
+                                Content="{Binding TagsAll, Converter={StaticResource BoolToString}, ConverterParameter='With all of them|With any of them'}" ToolTip="Songs with all of the chosen tags, or with any of them — click to change"
+                                Visibility="{Binding ShowTagsMode, Converter={StaticResource BoolToVis}}" />
+                    </WrapPanel>
+
+                    <Grid>
+                        <ItemsControl x:Name="SongList" ItemsSource="{Binding Rows}" Focusable="False" b:DnD.IsReorderable="{Binding CanReorder}" b:DnD.Group="tracks" b:DnD.ReorderCommand="{Binding ReorderCommand}"
+                                      MouseRightButtonUp="OnSongRightClick">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="ItemTemplateSelector" Value="{StaticResource Rows}" />
+                                    <Setter Property="b:DnD.Mode" Value="Vertical" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTiles}" Value="True">
+                                            <Setter Property="ItemTemplateSelector" Value="{StaticResource Tiles}" />
+                                            <Setter Property="b:DnD.Mode" Value="Hover" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Pictures}" Value="False">
+                                            <Setter Property="ItemTemplateSelector" Value="{StaticResource RowsPlain}" />
+                                        </DataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsTiles}" Value="True" />
+                                                <Condition Binding="{Binding Pictures}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="ItemTemplateSelector" Value="{StaticResource TilesPlain}" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.Template>
+                                <ControlTemplate TargetType="ItemsControl">
+                                    <ScrollViewer x:Name="Scroll" CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <c:TilePanel MinItemWidth="{Binding TileMinWidth}" ItemHeight="{Binding ItemHeight}" ItemRatio="{Binding ItemRatio}" Spacing="{Binding ItemSpacing}" RowSpacing="{Binding LineSpacing}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <!-- nothing yet -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsFirstTime, Converter={StaticResource BoolToVis}}" b:Motion.Enter="True">
+                            <Border Style="{StaticResource EmptyIcon}">
+                                <TextBlock Text="{x:Static core:Glyphs.Music}" Style="{StaticResource Icon}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}" />
+                            </Border>
+                            <TextBlock Text="Your music, in the background" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" Margin="0,16,0,4" />
+                            <TextBlock Text="Paste YouTube or YouTube Music links — songs, mixes, whole playlists." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
+                            <Button Style="{StaticResource AccentButton}" Content="Add music" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding OpenAddCommand}" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding EmptyText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsEmpty}" Value="True" />
+                                                <Condition Binding="{Binding IsFirstTime}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsNothingFound, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="No song matches." Style="{StaticResource Muted}" HorizontalAlignment="Center" />
+                            <Button Content="Clear filters" Command="{Binding ClearAllFiltersCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                        </StackPanel>
+
+                        <!-- what to do with the songs selected -->
+                        <!-- at the left, under the ticks: the messages with Undo come up at the right -->
+                        <Border x:Name="SelectionBar" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="14,6,6,6" CornerRadius="22" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                                BorderThickness="1" Effect="{DynamicResource PopupShadow}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Play}" Command="{Binding PlaySelectedCommand}" ToolTip="Play them" />
+                                <Button Style="{StaticResource IconButtonSmall}" Content="&#xE893;" Command="{Binding PlayNextCommand}" ToolTip="Play them next" />
+                                <Button Style="{StaticResource IconButtonSmall}" Content="&#xE90B;" Command="{Binding AddToQueueCommand}" ToolTip="Add them to the queue"
+                                        Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                <Border Style="{StaticResource VDivider}" Margin="8,4" />
+                                <Button x:Name="MoveButton" Style="{StaticResource GhostButton}" Content="Move to" b:Ui.Icon="&#xE8DE;" MinHeight="30" Padding="10,0" b:Ui.MenuOnClick="True" ToolTip="Out of where they are, into that playlist"
+                                        Visibility="{Binding IsQueue, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu ItemsSource="{Binding Targets}">
+                                            <ContextMenu.ItemContainerStyle>
+                                                <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
+                                                    <EventSetter Event="Click" Handler="OnMoveSelectedTo" />
+                                                </Style>
+                                            </ContextMenu.ItemContainerStyle>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                                <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="Copy to" b:Ui.Icon="{x:Static core:Glyphs.Copy}" MinHeight="30" Padding="10,0" b:Ui.MenuOnClick="True" ToolTip="Into that playlist too">
+                                    <Button.ContextMenu>
+                                        <ContextMenu ItemsSource="{Binding Targets}">
+                                            <ContextMenu.ItemContainerStyle>
+                                                <Style TargetType="MenuItem" BasedOn="{StaticResource TargetItem}">
+                                                    <EventSetter Event="Click" Handler="OnCopySelectedTo" />
+                                                </Style>
+                                            </ContextMenu.ItemContainerStyle>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                                <Button Style="{StaticResource GhostButton}" Content="Tags" b:Ui.Icon="{x:Static core:Glyphs.Tag}" Command="{Binding EditTagsCommand}" MinHeight="30" Padding="10,0" ToolTip="Tags for all of them" />
+                                <Button Style="{StaticResource GhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding RemoveCommand}" MinHeight="30" Padding="10,0" Foreground="{DynamicResource DangerBrush}"
+                                        ToolTip="{Binding RemoveText}" />
+                                <Border Style="{StaticResource VDivider}" Margin="8,4" />
+                                <Button Style="{StaticResource IconButtonSmall}" FontSize="11" Content="{x:Static core:Glyphs.Close}" Command="{Binding ClearSelectionCommand}" ToolTip="Select nothing (Esc)" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </DockPanel>
+
+                <!-- 2.0.0: the audiobooks -->
+                <Grid x:Name="BooksArea" Visibility="{Binding IsBooks, Converter={StaticResource BoolToVis}}">
+                    <vp:AudiobooksPanel DataContext="{Binding Books}" />
+                </Grid>
             </Grid>
         </DockPanel>
     </Grid>

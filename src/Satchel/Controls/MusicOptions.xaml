@@ -8,7 +8,7 @@
         <DockPanel>
             <TextBlock DockPanel.Dock="Left" Text="Speed" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="78" />
             <Border Style="{StaticResource SegmentHost}">
-                <ItemsControl ItemsSource="{x:Static s:MusicService.Speeds}" Focusable="False">
+                <ItemsControl ItemsSource="{Binding SpeedChoices}" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -33,7 +33,7 @@
         </DockPanel>
         <DockPanel Margin="0,8,0,0">
             <TextBlock DockPanel.Dock="Left" Text="Sleep timer" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="78" />
-            <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{x:Static s:MusicService.SleepChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+            <ComboBox Style="{StaticResource SmallCombo}" ItemsSource="{Binding SleepMenu}" DisplayMemberPath="Label" SelectedValuePath="Value"
                       SelectedValue="{Binding SleepMode}" HorizontalAlignment="Left" Width="212" />
         </DockPanel>
         <DockPanel Margin="0,8,0,0">

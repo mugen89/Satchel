@@ -586,6 +586,12 @@ lock screen. A few tracks don't allow playback outside YouTube; those are skippe
 * **Pictures or not** (1.5.16) — a switch for the Music page's, and one for the player's.
 * **Ask before deleting** (1.5.15) — a switch at the bottom of Music's and of Videos' side panel (and in Settings): off,
   nothing asks first, and *Undo* brings it back for a few seconds — in Videos a downloaded file too.
+* **Audiobooks** (2.0.0) — *Audiobooks* in Music's side panel: add a book's folder or file from the drive (MP3, M4B,
+  M4A, FLAC, Ogg, WAV) or drop it there. Its chapters come from the files (the ones inside an M4B or MP3, else one per
+  file), its name, author and cover from its tags or its folder. A shelf of books you're listening to, haven't started
+  and have finished, with what's left; a book open lists its chapters (click one to play from there). It plays in the
+  music player: *Previous* and *Next* by chapter, 10 s back and 30 s forward, its own speed (up to 3×), the sleep timer
+  at the end of a chapter, and your place kept as you listen. A book whose drive isn't plugged in says so.
 
 **Feeds** — follow blogs, news sites and **podcasts** (paste the site; Satchel finds the RSS / Atom feed), unread
 and starred, a clean reader, OPML import / export, notifications. Episodes play in the background with speed

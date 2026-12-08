@@ -156,6 +156,7 @@ public static class BinKinds
         K<VideoNote>("Videos", "video note", "video notes");
         K<MusicPlaylist>("Music", "playlist", "playlists", open: id => new ItemRef(id, 0));
         K<MusicTrack>("Music", "song", "songs");
+        K<Audiobook>("Music", "audiobook", "audiobooks", b => b.DisplayTitle, open: id => "book:" + id);
         K<Feed>("Feeds", "feed", "feeds");
         K<Deck>("Flashcards", "deck", "decks", open: id => new ItemRef(id, 0));
         K<Flashcard>("Flashcards", "card", "cards");

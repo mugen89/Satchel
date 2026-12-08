@@ -83,6 +83,13 @@ public sealed class MusicCover : FrameworkElement
     private void Reload()
     {
         var track = Track;
+        // 2.0.0: an audiobook's file shows the book's picture
+        if (track is { IsBookPart: true })
+        {
+            _asked = "";
+            Show(track.Thumbnail is { Length: > 0 } cover ? Converters.BytesToImageConverter.ToImage(cover) : null);
+            return;
+        }
         if (_covers == null || track == null || track.YoutubeId.Length == 0)
         {
             _asked = "";

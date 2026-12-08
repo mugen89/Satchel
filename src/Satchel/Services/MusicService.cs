@@ -37,9 +37,10 @@ public sealed partial class MusicService : ObservableObject
     private int _failuresInRow;
     private readonly DispatcherTimer _sleepTimer;
 
-    public MusicService(DataStore store, SettingsService settings, ToastService toasts, WebService web, PrivacyService privacy)
+    public MusicService(DataStore store, SettingsService settings, ToastService toasts, WebService web, PrivacyService privacy, AudiobookService books)
     {
         _store = store;
+        _books = books;
         _settings = settings;
         _toasts = toasts;
         _web = web;
@@ -260,14 +261,19 @@ public sealed partial class MusicService : ObservableObject
     public static IReadOnlyList<double> Speeds { get; } = [0.5, 0.75, 1, 1.25, 1.5, 2];
     public static string SpeedLabel(double s) => s == 1 ? "1×" : $"{s:0.##}×";
 
-    /// <summary>Playback speed (1.5.15).</summary>
+    /// <summary>Playback speed (1.5.15). 2.0.0: while a book plays, the book's own speed (kept with the book).</summary>
     public double Speed
     {
-        get => _settings.Current.MusicSpeed;
+        get => PlayingBook is { } book ? BookSpeed(book) : _settings.Current.MusicSpeed;
         set
         {
-            _settings.Current.MusicSpeed = Math.Clamp(value, 0.25, 2);
-            _player?.SetRate(_settings.Current.MusicSpeed);
+            if (PlayingBook is { } book)
+            {
+                book.Speed = Math.Clamp(value, 0.25, 3);
+                _ = _books.SaveSpeedAsync(book);
+            }
+            else _settings.Current.MusicSpeed = Math.Clamp(value, 0.25, 2);
+            _player?.SetRate(Speed);
             OnPropertyChanged();
             OnPropertyChanged(nameof(SpeedText));
         }
@@ -294,7 +300,18 @@ public sealed partial class MusicService : ObservableObject
         player.RateChanged += rate =>
         {
             // the speed was changed in YouTube's own menu
-            _settings.Current.MusicSpeed = rate;
+            if (PlayingBook is { } book)
+            {
+                if (Math.Abs(book.Speed - rate) < 0.001) return;
+                book.Speed = rate;
+                _ = _books.SaveSpeedAsync(book);
+            }
+            else
+            {
+                // a book's speed still on its way back from the page (the book just ended) isn't the music's
+                if (DateTime.Now - _bookLeft < TimeSpan.FromSeconds(2) || rate < 0.25 || rate > 2) return;
+                _settings.Current.MusicSpeed = rate;
+            }
             OnPropertyChanged(nameof(Speed));
             OnPropertyChanged(nameof(SpeedText));
         };
@@ -322,6 +339,7 @@ public sealed partial class MusicService : ObservableObject
             if (first == null && start != null && ReferenceEquals(t, start)) first = entry;
         }
         if (entries.Count == 0) return;
+        LeaveBook();
         SourceName = sourceName;
         _listOrder = entries;
         _queue = [.. entries];
@@ -351,7 +369,8 @@ public sealed partial class MusicService : ObservableObject
     {
         var list = tracks.Where(t => !string.IsNullOrEmpty(t.YoutubeId)).Select(t => t.Copy()).ToList();
         if (list.Count == 0) return;
-        if (Current == null) { PlayList(list, list[0], "Queue"); return; }
+        // a book's queue is the book: songs start a queue of their own
+        if (Current == null || PlayingBook != null) { PlayList(list, list[0], "Queue"); return; }
         _queue.InsertRange(Index + 1, list);
         _listOrder.InsertRange(_listOrder.IndexOf(Current) + 1, list);
         RaiseQueue();
@@ -363,25 +382,35 @@ public sealed partial class MusicService : ObservableObject
     {
         var list = tracks.Where(t => !string.IsNullOrEmpty(t.YoutubeId)).Select(t => t.Copy()).ToList();
         if (list.Count == 0) return;
-        if (Current == null) { PlayList(list, list[0], "Queue"); return; }
+        if (Current == null || PlayingBook != null) { PlayList(list, list[0], "Queue"); return; }
         _queue.AddRange(list);
         _listOrder.AddRange(list);
         RaiseQueue();
         _toasts.Success(list.Count == 1 ? "Added to the queue" : $"{list.Count:#,0} tracks added to the queue");
     }
 
-    private void PlayEntry(MusicTrack entry)
+    private void PlayEntry(MusicTrack entry, double start = 0)
     {
         foreach (var t in _queue) t.IsCurrent = ReferenceEquals(t, entry);
         Current = entry;
-        Position = 0;
+        Position = start;
         Duration = entry.Duration;
         IsBuffering = true;
+        OnBookEntry(entry, start);
         RaiseQueue();
         if (_player == null) { _toasts.Warning("The music player isn't ready yet"); return; }
         SendVolume();
-        _player.Load(entry.YoutubeId, 0, autoplay: true);
+        // playing before it loads: a file that can't be played says so at once (and stops it)
         IsPlaying = true;
+        LoadEntry(entry, start, autoplay: true);
+    }
+
+    /// <summary>A song from YouTube, or (2.0.0) a book's file from the disk.</summary>
+    private void LoadEntry(MusicTrack entry, double start, bool autoplay)
+    {
+        if (_player == null) return;
+        if (entry.IsBookPart) _player.LoadFile(entry.FilePath, start, autoplay);
+        else _player.Load(entry.YoutubeId, start, autoplay);
     }
 
     [RelayCommand]
@@ -399,11 +428,16 @@ public sealed partial class MusicService : ObservableObject
     }
 
     [RelayCommand]
-    public void Next() => Step(+1);
+    public void Next()
+    {
+        if (BookStep(+1)) return;
+        Step(+1);
+    }
 
     [RelayCommand]
     public void Previous()
     {
+        if (BookStep(-1)) return;
         if (Position > 4 && Current != null) { _player?.Seek(0); Position = 0; return; }
         Step(-1);
     }
@@ -413,6 +447,14 @@ public sealed partial class MusicService : ObservableObject
     {
         if (_queue.Count == 0) return;
         int next = Index + delta;
+        if (PlayingBook != null)
+        {
+            // a book: in order, and its end is the end
+            if (next >= _queue.Count) { FinishBook(); return; }
+            PlayEntry(_queue[Math.Max(0, next)]);
+            SaveBookPlace();
+            return;
+        }
         if (next >= _queue.Count)
         {
             if (byItself && RepeatMode == "off") { Stopped(); return; }
@@ -441,6 +483,7 @@ public sealed partial class MusicService : ObservableObject
     [RelayCommand]
     public void Stop()
     {
+        LeaveBook();
         _player?.Halt();
         foreach (var t in _queue) t.IsCurrent = false;
         Current = null;
@@ -511,7 +554,7 @@ public sealed partial class MusicService : ObservableObject
             Current = after;
             Position = 0;
             Duration = after.Duration;
-            _player?.Load(after.YoutubeId, 0, autoplay: false);
+            LoadEntry(after, 0, autoplay: false);
         }
         RaiseQueue();
     }
@@ -548,7 +591,8 @@ public sealed partial class MusicService : ObservableObject
 
     private void Reorder()
     {
-        if (_queue.Count < 2) return;
+        // a book stays in its order
+        if (_queue.Count < 2 || PlayingBook != null) return;
         if (Shuffle)
         {
             var rest = _queue.Where(t => !ReferenceEquals(t, Current)).ToList();
@@ -612,7 +656,7 @@ public sealed partial class MusicService : ObservableObject
     {
         get
         {
-            if (_sleepMode == "song") return "Stops after this song";
+            if (_sleepMode == "song") return PlayingBook != null ? "Stops after this chapter" : "Stops after this song";
             if (_sleepAt is not { } at) return "";
             double left = Math.Max(0, (at - DateTime.Now).TotalSeconds);
             return left >= 60 ? $"Stops in {Math.Ceiling(left / 60):0} min" : $"Stops in {Math.Ceiling(left):0} s";
@@ -658,7 +702,8 @@ public sealed partial class MusicService : ObservableObject
         {
             _player.Pause();
             IsPlaying = false;
-            _toasts.Info("Sleep timer: the music is paused");
+            SaveBookPlace();
+            _toasts.Info(PlayingBook != null ? "Sleep timer: the book is paused" : "Sleep timer: the music is paused");
         }
         SetSleep("");
     }
@@ -671,13 +716,22 @@ public sealed partial class MusicService : ObservableObject
         {
             case 0: // ended
                 MarkPlayed();
-                if (_sleepMode == "song")
+                if (_sleepMode == "song" && PlayingBook != null && Index + 1 < _queue.Count)
+                {
+                    // the next chapter waits (and Continue starts there)
+                    SetSleep("");
+                    MoveTo(_queue[Index + 1]);
+                    Stopped();
+                    SaveBookPlace();
+                    _toasts.Info("Sleep timer: the book stopped at the end of the chapter");
+                }
+                else if (_sleepMode == "song")
                 {
                     SetSleep("");
                     Stopped();
                     _toasts.Info("Sleep timer: the music stopped after that song");
                 }
-                else if (RepeatMode == "one") _player?.Seek(0);
+                else if (RepeatMode == "one" && PlayingBook == null) _player?.Seek(0);
                 else Step(+1, byItself: true);
                 break;
             case 1:
@@ -688,6 +742,7 @@ public sealed partial class MusicService : ObservableObject
             case 2:
                 IsPlaying = false;
                 IsBuffering = false;
+                if (PlayingBook != null && time >= 0) { Position = time; SaveBookPlace(); }
                 break;
             case 3:
                 IsBuffering = true;
@@ -703,6 +758,7 @@ public sealed partial class MusicService : ObservableObject
     {
         Position = time;
         LearnLength(duration);
+        BookTick();
     }
 
     /// <summary>How long the song is, as the player says: kept for the lists (a song added by its link comes without a length).</summary>
@@ -711,6 +767,7 @@ public sealed partial class MusicService : ObservableObject
         if (duration <= 0) return;
         if (Math.Abs(Duration - duration) > 0.5) Duration = duration;
         if (Current is not { } t || Math.Abs(t.Duration - duration) <= 1) return;
+        if (t.IsBookPart) { LearnBookLength(t, duration); return; }
         double length = t.Duration = Math.Round(duration);
         SaveNumbers(t, s => s.SetProperty(x => x.Duration, length));
     }
@@ -737,6 +794,7 @@ public sealed partial class MusicService : ObservableObject
     private void OnError(int code)
     {
         if (Current is not { } t) return;
+        if (BookError(code)) return;
         _failuresInRow++;
         if (code is 101 or 150 or 152 or 153 && !t.CannotEmbed)
         {
@@ -809,7 +867,14 @@ public sealed partial class MusicService : ObservableObject
     public async Task DropHiddenAsync()
     {
         if (_queue.Count == 0 || _privacy.ShowPrivate || !Crypto.IsUnlocked || PrivacyState.IsTabHidden("Music")) return;
-        var ids = _queue.Select(t => t.Id).Where(id => id != 0).Distinct().ToList();
+        if (PlayingBook is { } book)
+        {
+            // 2.0.0: a book that's just been made private stops (its name must not stay on screen)
+            int bookId = book.Id;
+            if (!await _store.RunAsync(db => db.Audiobooks.Any(b => b.Id == bookId))) Stop();
+            return;
+        }
+        var ids =_queue.Select(t => t.Id).Where(id => id != 0).Distinct().ToList();
         var (all, seen) = await _store.RunAsync(db => (db.MusicTracks.IgnoreQueryFilters().Where(t => ids.Contains(t.Id)).Select(t => t.Id).ToHashSet(),
             db.MusicTracks.Where(t => ids.Contains(t.Id)).Select(t => t.Id).ToHashSet()));
         var hidden = _queue.Where(t => all.Contains(t.Id) && !seen.Contains(t.Id)).ToList();

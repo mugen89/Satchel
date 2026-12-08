@@ -12,8 +12,8 @@ using Satchel.ViewModels.Dialogs;
 
 namespace Satchel.ViewModels;
 
-/// <summary>What the Music page lists: the playing queue, every track (1.5.15), or one playlist.</summary>
-public enum MusicList { Queue, All, Playlist }
+/// <summary>What the Music page lists: the playing queue, every track (1.5.15), one playlist — or (2.0.0) the audiobooks.</summary>
+public enum MusicList { Queue, All, Playlist, Books }
 
 /// <summary>
 /// A song in the list: a playlist's track, an entry of the queue — or, in All tracks, a song with every copy of it (it's
@@ -99,8 +99,11 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     private int _loadVersion;
     private int? _playAfterLoad;
 
-    public MusicViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, MusicService music, MusicWindowService popout, WebService web)
+    public MusicViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, MusicService music, MusicWindowService popout, WebService web,
+        AudiobookService books)
     {
+        Books = new AudiobooksViewModel(books, music, dialogs, toasts);
+        Books.CountChanged += () => OnPropertyChanged(nameof(BooksCountText));
         _store = store;
         _dialogs = dialogs;
         _toasts = toasts;
@@ -118,6 +121,9 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     public override string Title => "Music";
     public MusicService Player { get; }
     public MusicWindowService Popout { get; }
+    /// <summary>2.0.0: the audiobooks (their shelf and one book's chapters).</summary>
+    public AudiobooksViewModel Books { get; }
+    public string? BooksCountText => Books.Count > 0 ? Books.Count.ToString("#,0") : null;
     public ObservableCollection<MusicPlaylist> Playlists { get; } = [];
     public ObservableCollection<MusicTag> SideTags { get; } = [];
 
@@ -128,7 +134,7 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     // ----- which list -----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsQueue), nameof(IsAll), nameof(IsPlaylist))]
+    [NotifyPropertyChangedFor(nameof(IsQueue), nameof(IsAll), nameof(IsPlaylist), nameof(IsBooks))]
     private MusicList _kind = MusicList.All;
 
     [ObservableProperty] private MusicPlaylist? _selected;
@@ -137,6 +143,7 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     public bool IsQueue => Kind == MusicList.Queue;
     public bool IsAll => Kind == MusicList.All;
     public bool IsPlaylist => Kind == MusicList.Playlist;
+    public bool IsBooks => Kind == MusicList.Books;
     /// <summary>All tracks is the open list, with no tag from the side panel chosen.</summary>
     public bool IsAllOpen => IsAll && !SideTags.Any(t => t.IsSelected);
     public bool HasPlaylists => Playlists.Count > 0;
@@ -149,6 +156,7 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     {
         MusicList.Queue => "Playing queue",
         MusicList.All => "All tracks",
+        MusicList.Books => "Audiobooks",
         _ => Selected?.Name ?? "Music"
     };
 
@@ -211,6 +219,8 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
         {
             await LoadAsync();
             if (_disposed) return;
+            await Books.EnsureLoadedAsync();
+            if (_disposed) return;
             RestoreView();
         }
         switch (parameter)
@@ -218,6 +228,12 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
             case "add": _ = OpenAdd(); break;
             case "queue": Open(MusicList.Queue); break;
             case "all": Open(MusicList.All); break;
+            case "books": Open(MusicList.Books); Books.BackCommand.Execute(null); break;
+            case string s when s.StartsWith("book:", StringComparison.Ordinal) && int.TryParse(s.AsSpan(5), out var bookId):
+                Open(MusicList.Books);
+                await Books.LoadAsync();
+                if (!Books.OpenBook(bookId)) Books.BackCommand.Execute(null);
+                break;
             case ItemRef r when Playlists.FirstOrDefault(p => p.Id == r.ParentId) is { } playlist:
                 // A song from search: open its playlist and play it.
                 _playAfterLoad = r.Id == 0 ? null : r.Id;
@@ -232,6 +248,7 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     {
         var last = _settings.Current.MusicLastView;
         if (last == "all") Open(MusicList.All);
+        else if (last == "books") Open(MusicList.Books);
         else if (last == "queue" && Player.HasTrack) Open(MusicList.Queue);
         else if (last.StartsWith("playlist:", StringComparison.Ordinal) && int.TryParse(last.AsSpan(9), out var id) && Playlists.FirstOrDefault(p => p.Id == id) is { } p) Open(MusicList.Playlist, p);
         else if (Player.HasTrack && last.Length == 0) Open(MusicList.Queue);
@@ -254,7 +271,8 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
         }
         ClearSelection();
         MarkSideTags();
-        _settings.Current.MusicLastView = list switch { MusicList.All => "all", MusicList.Queue => "queue", _ => $"playlist:{playlist?.Id}" };
+        _settings.Current.MusicLastView = list switch { MusicList.All => "all", MusicList.Queue => "queue", MusicList.Books => "books", _ => $"playlist:{playlist?.Id}" };
+        if (list == MusicList.Books) _ = Books.EnsureLoadedAsync();
         _loaded = true;
         RaiseView();
         Build();
@@ -280,6 +298,14 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     [RelayCommand]
     private void OpenAll() => Open(MusicList.All);
 
+    /// <summary>2.0.0: the audiobooks' shelf.</summary>
+    [RelayCommand]
+    private void OpenBooks()
+    {
+        Open(MusicList.Books);
+        Books.BackCommand.Execute(null);
+    }
+
     [RelayCommand]
     private void OpenPlaylist(MusicPlaylist? playlist)
     {
@@ -294,7 +320,11 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     }
 
     /// <summary>Where to come back to when pages reload (private items shown or hidden, F5).</summary>
-    public override object? ReloadParameter => Kind switch { MusicList.Queue => "queue", MusicList.All => "all", _ => Selected is { } p ? new ItemRef(p.Id, 0) : "all" };
+    public override object? ReloadParameter => Kind switch
+    {
+        MusicList.Queue => "queue", MusicList.All => "all", MusicList.Books => Books.Open is { } b ? "book:" + b.Book.Id : "books",
+        _ => Selected is { } p ? new ItemRef(p.Id, 0) : "all"
+    };
 
     /// <summary>2.0.0: the playlist open (the top bar's pin button pins it to the sidebar); the queue and All tracks aren't one.</summary>
     public override SidebarPin? PinTarget => Kind == MusicList.Playlist ? SidebarPin.For(Selected) : null;
@@ -849,7 +879,7 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
     /// <summary>Lists again what's open: searched, filtered, sorted, in groups.</summary>
     private void Build()
     {
-        if (!_loaded || _disposed) return;
+        if (!_loaded || _disposed || IsBooks) return;
         var source = Source();
         FillFilterChoices(source);
         var words = Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -1083,5 +1113,6 @@ public sealed partial class MusicViewModel : PageViewModel, IDisposable
         Player.LibraryChanged -= OnLibraryChanged;
         Player.SongsEdited -= OnSongsEdited;
         Player.TrackPlayed -= OnTrackPlayed;
+        Books.Dispose();
     }
 }
