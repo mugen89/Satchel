@@ -14,7 +14,7 @@
     <Product>Satchel</Product>
     <Description>Portable personal organizer: notes, tasks, calendar and an encrypted vault.</Description>
     <!-- Raise this for every release (and use the same number for the GitHub release tag, e.g. v1.3.1). -->
-    <Version>1.6.1</Version>
+    <Version>1.6.2</Version>
     <!-- The GitHub repository the app checks for updates, as "owner/name" (e.g. "yourname/Satchel").
          Settings → Updates can override it. See "GitHub and update instructions.md". -->
     <SatchelUpdateRepository>mugen89/Satchel</SatchelUpdateRepository>

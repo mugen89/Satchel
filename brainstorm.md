@@ -20,6 +20,20 @@ Satchel already knows. Then everything else.
 
 ---
 
+## Done in 1.6.2 (2026-12-09)
+
+Items 36 to 46 of [2.0.0 plan.md](2.0.0%20plan.md), released as 1.6.2 (ticked below, and in PFA):
+
+- **Audiobooks** in Music, and **Software: installers on the drive**.
+- **Files where they make sense** (a *Files* box on contacts, projects, tasks, Home & car things, meters, licences
+  and trips) and **Satchel's own picture gallery**.
+- The dashboard: **more widgets** and **a gallery to add widgets** (↺ PFA).
+- Upcoming bills: **paid automatically**, **will the money be there?**, **pay a loan instalment from the widget** and
+  **until payday** (↺ PFA).
+- Videos: **more sites without downloading**, the sites that want a sign-in included (↺ PFA).
+
+---
+
 ## Done in 1.6.1 (2026-12-08)
 
 Items 12 to 35 of [2.0.0 plan.md](2.0.0%20plan.md), released as 1.6.1 (ticked below):
@@ -442,8 +456,8 @@ First the ones that reuse what Satchel already has.
 - [ ] **Connections** (S–M, new). SSH, database and remote-desktop connections with their passwords from the Vault,
   opened in your own terminal or client in one click. It needs the same caution as *Home PC* below: only over a private
   network, and no code of Satchel's own that controls another computer.
-- [ ] **Audiobooks** (S–M, new). Audiobook files from the drive, with chapters, speed and your place kept for each
-  book. It could live in Music.
+- [x] **Audiobooks** (S–M, new). Audiobook files from the drive, with chapters, speed and your place kept for each
+  book. It could live in Music. *(1.6.2)*
 - [ ] Also listed, all still possible:
   - PTE: **Chess**, **Screen time**, **Wardrobe**.
   - PFA: **Pets**, **Plants & garden**, **Deliveries**, **Places**, **Events & tickets**, **Family**, **Writing

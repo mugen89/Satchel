@@ -178,14 +178,14 @@ toast when one comes out, the release notes and download links in Satchel, a das
 1.5.2 added Upcoming bills: bills, subscriptions and loan instalments due in the next week or month (a switch it
 remembers), what they come to, a bar per day, ✓ to mark one paid with Undo. Natural follow-ups:
 
-- [ ] **Paid automatically** (S) — a bill or subscription on auto-pay logs its payment by itself on the due date (into
-  the ledger too), instead of waiting for the ✓; a toast says so, with Undo.
-- [ ] **Will the money be there?** (M) — the widget compares what's due with what's in the account each one is paid
-  from, and warns before a payment would take an account below zero (or below a floor you choose).
-- [ ] **Pay a loan instalment from the widget** (S) — the ✓ on a loan's row too (Money → Loans' payment, the interest
-  worked out), not only on bills and subscriptions.
-- [ ] **Until payday** (S) — a third choice next to Week and Month: up to the day your money month starts (Money's
-  "month starts on"), so you see what still has to go out before the next salary.
+- [x] **Paid automatically** (S) — a bill or subscription on auto-pay logs its payment by itself on the due date (into
+  the ledger too), instead of waiting for the ✓; a toast says so, with Undo. *(1.6.2)*
+- [x] **Will the money be there?** (M) — the widget compares what's due with what's in the account each one is paid
+  from, and warns before a payment would take an account below zero (or below a floor you choose). *(1.6.2)*
+- [x] **Pay a loan instalment from the widget** (S) — the ✓ on a loan's row too (Money → Loans' payment, the interest
+  worked out), not only on bills and subscriptions. *(1.6.2)*
+- [x] **Until payday** (S) — a third choice next to Week and Month: up to the day your money month starts (Money's
+  "month starts on"), so you see what still has to go out before the next salary. *(1.6.2)*
 
 ## After 1.5.1 — the dashboard's widgets (added 2026-11-17)
 
@@ -208,8 +208,8 @@ follow-ups:
   countdowns; click a day for the Calendar.
 - [ ] **Keep in touch** (M) — contacts you haven't been in touch with for a while (a "last talked" date on a contact,
   and how often you'd like to).
-- [ ] **A gallery to add widgets** (S) — the Add widgets bar as small previews with a line on what each shows, grouped
-  like the sidebar (Money, Track, Media…).
+- [x] **A gallery to add widgets** (S) — the Add widgets bar as small previews with a line on what each shows, grouped
+  like the sidebar (Money, Track, Media…). *(1.6.2)*
 
 ## After 1.5.0 — next steps (added 2026-11-16)
 
@@ -237,9 +237,10 @@ grid became a PDF report. Natural follow-ups:
 1.4.11 made videos deletable (the bin on a card, the menu, the player; Undo; deleted ones stay deleted), the
 Downloads list easy to clear, and other sites' videos play straight from the site. Natural follow-ups:
 
-- [ ] **More sites without downloading** (M) — videos whose picture and sound come as separate pieces (DASH: Bilibili,
+- [x] **More sites without downloading** (M) — videos whose picture and sound come as separate pieces (DASH: Bilibili,
   some news sites) played by joining them in the player; sites that want you signed in (Vimeo, Reddit, Instagram) read
-  with your browser's sign-in, if you allow it (yt-dlp can borrow it; asked first, per site).
+  with your browser's sign-in, if you allow it (yt-dlp can borrow it; asked first, per site). *(1.6.2: when picture
+  and sound each come as one file; a stream in many small pieces is still a download)*
 - [ ] **Pick the quality when streaming** (S) — the stream's sizes in the speed menu's style (Auto, 1080p, 720p…), and
   a setting for the largest one on a slow connection.
 
@@ -273,9 +274,10 @@ Heads-up and Cards. Natural follow-ups:
 style), Bookmark groups and card looks, Videos tabs, whole playlists and other sites, and the GitHub tab. Natural
 follow-ups:
 
-- [ ] **Videos from sites that want a sign-in** (S–M) — Vimeo and Reddit now refuse yt-dlp without one (checked
+- [x] **Videos from sites that want a sign-in** (S–M) — Vimeo and Reddit now refuse yt-dlp without one (checked
   2026-11-15). yt-dlp can use a browser's sign-in (Firefox's cookies; Chrome's are locked on Windows) or a cookies
-  file you export; the cookies would stay on this PC and only go to that site.
+  file you export; the cookies would stay on this PC and only go to that site. *(1.6.2: the browser's sign-in, asked
+  once per site; not from an exported file)*
 - [ ] **FFmpeg offered on the spot** (S) — when another site sends its video in pieces (Dailymotion does), offer to set
   FFmpeg up right there instead of the message.
 - [ ] **Stop-loss and stop-win per bankroll** (S) — a daily limit for each bankroll, a warning while you log games, and

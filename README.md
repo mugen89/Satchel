@@ -72,9 +72,9 @@ Satchel\
 live 2FA codes, password health, calendar, stats, birthdays, active projects, continue reading, new videos, weather,
 countdowns, a daily quote and, if you add them, world clocks, *rediscover* (a random old note) and the music player.
 More to add from the bar (1.5.1): **upcoming bills** (1.5.2: bills, subscriptions and loan instalments due in the
-next week or month — a Week / Month switch it remembers; (2.0.0) *Payday*: up to the day your money month starts, what
+next week or month — a Week / Month switch it remembers; (1.6.2) *Payday*: up to the day your money month starts, what
 still has to go out before the next salary — what they come to, a bar per day, ✓ to mark one paid with
-Undo — (2.0.0) a loan's instalment too, the interest worked out as in Money → Loans; (2.0.0) *will the money be there?* — each account that pays something, what's in it now and after, and a ⚠ on a
+Undo — (1.6.2) a loan's instalment too, the interest worked out as in Money → Loans; (1.6.2) *will the money be there?* — each account that pays something, what's in it now and after, and a ⚠ on a
 payment that would take it below zero, below the floor you set in the account (*Warn me below*) or a card past its
 limit; the bell says so a week ahead), **subscriptions** (a month and a year, by kind, the next to renew), **net worth**,
 **savings goals** (put money aside from the dashboard), **budgets**, **GitHub** (repositories with their newest
@@ -83,7 +83,7 @@ you follow, the ones with a new release first), **up next to watch** (✓ for wa
 **feeds** (episodes play from it), **flashcards** due with Study, **on this day** (a photo from this date years ago),
 **bookmarks**, **what to cook**, **snippets** with Copy, the **bucket list**, **Spin & Go** bankrolls (while Gamble is
 on), **invoices to pay**, **timers**, **boards in miniature**, **year progress** and **storage & backup**. And
-(2.0.0) **habits today** (ticked there, with their streaks), **meters** (the one to read first, this month's use and
+(1.6.2) **habits today** (ticked there, with their streaks), **meters** (the one to read first, this month's use and
 cost, *Read*), **next trip** (its picture, how soon, the packing; the trip under way first), **licences & keys** (what
 ends, renews or must be redeemed next), **Home & car** (the jobs late or due soon, *Done* with Undo), **meals** (today's
 and tomorrow's, ticked as cooked), **a highlight** (one of the day's few, starred or put to rest), **recently changed**
@@ -92,7 +92,7 @@ on the dashboard, and steps aside while its tab is private and hidden.
 * **Customize** (`Esc` when done): drag a widget to move it — it lands in the spot closest to where you hold it — and
   drag its corner to resize: the width snaps to columns, the height to 10 px (a widget given a fixed height shows more
   rows and scrolls; double-click the corner to fit the content again). Hide widgets or add them back from the bar —
-  (2.0.0) a gallery: each widget as a small preview with a line on what it shows, grouped like your sidebar (General,
+  (1.6.2) a gallery: each widget as a small preview with a line on what it shows, grouped like your sidebar (General,
   Organize, Keep… — a tab moved to another group takes its widgets along), one group at a time.
 * **Profiles** — different setups of widgets (say *Work* and *Evening*), each with its own widgets, order and sizes.
   Pick an icon for a profile and it gets a one-click shortcut in the top bar; `Alt+1 … 9` switches between all of them.
@@ -152,7 +152,7 @@ by right-click; the bookings — a flight, a train, a bus, a car, a ferry, a sta
 and arrives, the booking code (copied like a password) and the tickets, kept in the File vault. A packing list starts
 from the usual one or another trip's; the budget adds up what it cost, and the costs go into Money in a click. The
 trip under way and those coming up show on Today, with what's left to pack, and a reminder comes the evening before.
-A trip can have a picture (2.0.0: click its aeroplane), and *Other files for the trip* under the bookings.
+A trip can have a picture (1.6.2: click its aeroplane), and *Other files for the trip* under the bookings.
 
 **Mail** — your Gmail accounts, several at once: one inbox across all of them or one account at a time, conversations
 with the older messages folded, labels, stars, archive, delete, spam, and search (typing filters the copy on this PC;
@@ -184,7 +184,7 @@ above the real file name, only inside Satchel), a note, tags, a section, a favou
   temporary copy in `Data\Temp` that's wiped when Satchel locks or closes; if that app changes the copy, Satchel offers to
   keep the changes as a new version. A file can also be dragged out to a folder.
 * **Versions**: replacing a file keeps the earlier ones (up to ten); restore or save any of them.
-* **Files kept with things** (2.0.0) — a contact, a project, a task, a Home & car thing, a meter, a licence and a trip
+* **Files kept with things** (1.6.2) — a contact, a project, a task, a Home & car thing, a meter, a licence and a trip
   have *Files*: *Add a file…* (or drop one there) keeps it in the File vault, in a section named after the tab, and with
   that thing; *From the File vault…* keeps one that's there already. Each opens from Satchel's data like any vault file;
   *Take it off* leaves it in the File vault (Undo). The same file isn't stored twice, and a private thing's files are
@@ -225,7 +225,7 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
 * **PATH and variables** (1.6.1) — PATH's folders in the order Windows looks (the missing, doubled and empty ones
   said), *Which one runs?* for a command, the variables (secret-looking values hidden until asked), and *Variables it
   needs* on a script — typed, or found in its file — each set here or not. Only read.
-* **Installers on the drive** (2.0.0) — *Keep an installer…* on a program (or drop one on *On the drive*) copies it into
+* **Installers on the drive** (1.6.2) — *Keep an installer…* on a program (or drop one on *On the drive*) copies it into
   Satchel's data on this drive, with the version it installs (an MSI's own, else from its name or the file's details)
   and who signed it (Windows' check: signed, changed since, not signed). **Install** runs the newest one from there —
   on any computer, without the internet — and so does *Install what's missing*; each one also has its own Install, its
@@ -255,7 +255,7 @@ it cost; a name day on each contact, and a reminder a week before a birthday or 
 * **Bills & subscriptions** — weekly to yearly, every *n* days, or once; what's due next, *mark paid* with a payment
   history (paid from an account, it's written into the ledger; a bill asks for its real amount), totals per currency,
   spending by category, the matching vault profile, a document from the File vault, and a reminder a few days before
-  each payment. One *paid automatically* (card / direct debit) pays itself on its due date (2.0.0): the payment is
+  each payment. One *paid automatically* (card / direct debit) pays itself on its due date (1.6.2): the payment is
   logged on that date (into the ledger too, from an account in your currency), a toast says so with Undo; due dates
   that came while Satchel was closed are caught up when it opens (those of the last 45 days), and one you undid waits
   for you.
@@ -265,12 +265,12 @@ it cost; a name day on each contact, and a reminder a week before a birthday or 
   month for how they went, and suggestions for categories without one.
 * **Accounts** — balances (opening balance + entries), net worth (minus loans, plus money lent), drag to reorder, move
   money between them (W; not spending unless you say so), *Check* to compare with reality and correct the books,
-  archive, a link to the Vault entry with the IBAN or card; (2.0.0) *Warn me below* — what to keep in it, for
+  archive, a link to the Vault entry with the IBAN or card; (1.6.2) *Warn me below* — what to keep in it, for
   Upcoming bills' warnings.
 * **Goals** — savings targets with progress, what to save each month for the date, *Bought it* (optionally into the
   ledger).
 * **Loans** — borrowed or lent, payments split into interest and principal, the full schedule, the payout recorded so
-  net worth doesn't drop; (2.0.0) an instalment paid a few days early counts for it (the next one due is the one after).
+  net worth doesn't drop; (1.6.2) an instalment paid a few days early counts for it (the next one due is the one after).
 * **Reports** — any range against the one before: in and out over time, categories both ways with the change, top
   payees and items.
 * **Setup** — currency, the day the month starts, categories (drag to order; archive), payees (rename / merge), items
@@ -561,8 +561,8 @@ watching*, history, hide Shorts.
   refreshed, downloaded all at once.
 * **Other sites** — Dailymotion, the Internet Archive, Bilibili and the many other sites yt-dlp reads: saved here and
   played in the player straight from the site (yt-dlp finds the video's address when you click it: one file, or an HLS
-  stream), or downloaded for offline. (2.0.0) Picture and sound sent as separate files (Bilibili, Instagram, some news
-  sites) play together, kept in step; a stream in many small pieces is offered as a download instead. (2.0.0) Sites
+  stream), or downloaded for offline. (1.6.2) Picture and sound sent as separate files (Bilibili, Instagram, some news
+  sites) play together, kept in step; a stream in many small pieces is offered as a download instead. (1.6.2) Sites
   that want you signed in (Vimeo, Reddit, Instagram) are read with your browser's sign-in if you allow it — asked once
   per site (Firefox works best: Chrome and Edge lock theirs while they're open); Videos → Downloads lists them, ✕
   forgets one. Satchel keeps no sign-in: yt-dlp takes it from the browser each time it reads the site.
@@ -615,7 +615,7 @@ lock screen. A few tracks don't allow playback outside YouTube; those are skippe
 * **Pictures or not** (1.5.16) — a switch for the Music page's, and one for the player's.
 * **Ask before deleting** (1.5.15) — a switch at the bottom of Music's and of Videos' side panel (and in Settings): off,
   nothing asks first, and *Undo* brings it back for a few seconds — in Videos a downloaded file too.
-* **Audiobooks** (2.0.0) — *Audiobooks* in Music's side panel: add a book's folder or file from the drive (MP3, M4B,
+* **Audiobooks** (1.6.2) — *Audiobooks* in Music's side panel: add a book's folder or file from the drive (MP3, M4B,
   M4A, FLAC, Ogg, WAV) or drop it there. Its chapters come from the files (the ones inside an M4B or MP3, else one per
   file), its name, author and cover from its tags or its folder. A shelf of books you're listening to, haven't started
   and have finished, with what's left; a book open lists its chapters (click one to play from there). It plays in the
@@ -769,7 +769,7 @@ Settings → Appearance: 9 themes (none purple), 14 accent colours or any hex, f
 corner roundness, animations, ambient glow, card shadows, collapsed sidebar, and the sidebar going compact by itself on
 narrow windows.
 
-**Your pictures** (2.0.0) — Satchel's own picture gallery: every picture you customise something with (a cover, a
+**Your pictures** (1.6.2) — Satchel's own picture gallery: every picture you customise something with (a cover, a
 poster, a contact's or a CV's photo, a project's or a trip's picture, a program's icon, an invoice logo, a recipe's
 photo…) is kept in Satchel's data, and choosing a picture anywhere shows the gallery first — the latest used first, or
 *From this computer…*. Settings → Appearance → *Your pictures* adds more, renames them and takes one out (what it was
@@ -1052,7 +1052,7 @@ private ones), the month, week and agenda, the little calendars and the Today pa
 moved and put back, dropping in each view and one drag with made-up mouse input, and GitHub → Following's groups, tags
 and notes, with screenshots (`--debug-v1519-only <part,part>` runs some); `--debug-v1519-before <dir>` then
 `--debug-v1519-upgrade <dir>` on the same folder checks data from 1.5.18.
-`--debug-v200-test <dir>` checks the 2.0.0 work so far (items 1–11 are in 1.6.0, 12–35 in 1.6.1) on made-up data, a part per feature:
+`--debug-v200-test <dir>` checks the 2.0.0 work so far (items 1–11 are in 1.6.0, 12–35 in 1.6.1, 36–46 in 1.6.2) on made-up data, a part per feature:
 several GitHub accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN checks, numbering, sums, the page), tabs in
 their own windows, the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey),
 side by side, pins, Recently deleted, Recently changed, tags across tabs (one tag however it's written, rename and
