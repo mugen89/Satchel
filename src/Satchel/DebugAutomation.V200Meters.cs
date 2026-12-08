@@ -198,8 +198,8 @@ internal static partial class DebugAutomation
             // ----- a reading -----
             toasts.Toasts.Clear();
             var adding = page.AddReadingCommand.ExecuteAsync(null);
-            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(), 30);
-            var add = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().First();
+            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing), 30);
+            var add = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Last(d => !d.IsClosing);
             Check(log, add is { IsEdit: false, Heading: "Read The flat's electricity", Unit: "kWh", HasNight: false } && add.Date == today
                        && add.BeforeText == $"The one before: {Kwh(1600)} on {Format.Date(today.AddDays(-10))}",
                 $"Add a reading: {add.Heading} — {add.BeforeText}");
@@ -221,8 +221,8 @@ internal static partial class DebugAutomation
 
             // ----- changed -----
             var editing = page.EditReadingCommand.ExecuteAsync(page.Rows[0]);
-            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => d.IsEdit), 30);
-            var edit = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().First(d => d.IsEdit);
+            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing && d.IsEdit), 30);
+            var edit = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Last(d => !d.IsClosing && d.IsEdit);
             Check(log, edit.Heading == "Reading" && MeterReadingDialogViewModel.Parse(edit.ValueText) == 1720, $"Change: {edit.ValueText}");
             edit.ValueText = "1700";
             edit.Note = "the photo was blurry";
@@ -233,8 +233,8 @@ internal static partial class DebugAutomation
             // ----- a new meter, the same day -----
             toasts.Toasts.Clear();
             adding = page.AddReadingCommand.ExecuteAsync(null);
-            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsEdit), 30);
-            add = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().First(d => !d.IsEdit);
+            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing && !d.IsEdit), 30);
+            add = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Last(d => !d.IsClosing && !d.IsEdit);
             add.ValueText = "3";
             add.SaveCommand.Execute(null);
             Check(log, add.Error?.Contains("a new meter?", StringComparison.Ordinal) == true, "3 after 1 600: asked if it's a new meter");
@@ -257,8 +257,8 @@ internal static partial class DebugAutomation
             // ----- a new meter -----
             toasts.Toasts.Clear();
             var making = page.New();
-            await Until(() => dialogs.Dialogs.OfType<MeterDialogViewModel>().Any(), 30);
-            var make = dialogs.Dialogs.OfType<MeterDialogViewModel>().First();
+            await Until(() => dialogs.Dialogs.OfType<MeterDialogViewModel>().Any(d => !d.IsClosing), 30);
+            var make = dialogs.Dialogs.OfType<MeterDialogViewModel>().Last(d => !d.IsClosing);
             Check(log, make is { IsNew: true, Heading: "A new meter", Kind: MeterKind.Electricity, Unit: "kWh", CanHaveNight: true, RemindDay: 1 } && make.Kinds.Count == 5,
                 "A new meter: electricity, kWh, two rates possible");
             make.SetKindCommand.Execute(make.Kinds.First(k => k.Kind == MeterKind.Water));
@@ -290,8 +290,8 @@ internal static partial class DebugAutomation
             await store.AddAsync(new Payment { SubscriptionId = bill.Id, Date = today.AddMonths(-1), Amount = 76.5m, Currency = "EUR" });
             page.OpenCommand.Execute(page.Meters.First(m => m.Id == flat.Id));
             var changing = page.EditCommand.ExecuteAsync(null);
-            await Until(() => dialogs.Dialogs.OfType<MeterDialogViewModel>().Any(d => d.IsEdit), 30);
-            var change = dialogs.Dialogs.OfType<MeterDialogViewModel>().First(d => d.IsEdit);
+            await Until(() => dialogs.Dialogs.OfType<MeterDialogViewModel>().Any(d => !d.IsClosing && d.IsEdit), 30);
+            var change = dialogs.Dialogs.OfType<MeterDialogViewModel>().Last(d => !d.IsClosing && d.IsEdit);
             Check(log, change is { Heading: "Meter", Kind: MeterKind.Electricity, PriceText: "0.25", FeeText: "5", Remind: false, HasBills: true } && change.Bill.Id == null
                        && change.Bills.Any(b => b.Name == MeterBill200),
                 "Change: as it was; Money's bills to pick from");
@@ -329,13 +329,13 @@ internal static partial class DebugAutomation
             var hits = SearchService.Filter(await Svc<SearchService>().BuildIndexAsync(), "garden water");
             Check(log, hits.Any(x => x is { Kind: "Meter", Title: "Garden water", Page: "Meters" } && x.Parameter is int gid && gid == garden.Id), "search finds a meter and opens it");
             page.OnNewShortcut();
-            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(), 30);
-            Check(log, dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().FirstOrDefault()?.Heading == "Read Garden water", "Ctrl+N: a reading for the meter that's open");
+            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing), 30);
+            Check(log, dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().LastOrDefault(d => !d.IsClosing)?.Heading == "Read Garden water", "Ctrl+N: a reading for the meter that's open");
             foreach (var open in dialogs.Dialogs.ToList()) open.Cancel();
             await Task.Delay(200);
             vm.Shell!.NavigateTo("Meters", "read");
-            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(), 60);
-            Check(log, dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(), "Ctrl+K “Read a meter”: a reading to write down");
+            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing), 60);
+            Check(log, dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing), "Ctrl+K “Read a meter”: a reading to write down");
             foreach (var open in dialogs.Dialogs.ToList()) open.Cancel();
             await Task.Delay(200);
             Check(log, page.OnEscape() && page.Selected == null && page.ShowPickHint && !page.OnEscape(), "Esc: closed (a word to pick one); again: nothing to close");
@@ -400,8 +400,8 @@ internal static partial class DebugAutomation
 
             // Open: the meter, with its reading to write down
             vm.Shell!.NavigateTo("Meters", "read:" + due.Id);
-            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(), 60);
-            var read = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().FirstOrDefault();
+            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing), 60);
+            var read = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().LastOrDefault(d => !d.IsClosing);
             var page = vm.Shell.GetPage<MetersViewModel>("Meters");
             Check(log, read?.Heading == "Read Garden water" && page?.Selected?.Id == due.Id && page.Selected.IsDueToRead, "Open: the meter, and its reading to write down");
             if (read != null)
@@ -413,7 +413,7 @@ internal static partial class DebugAutomation
             Check(log, page?.Selected is { IsDueToRead: false } s && s.LastText == $"read today · {MeterMath.Figure(104.5, "m³")}", $"read: {page?.Selected?.LastText}");
             vm.Shell.NavigateTo("Meters", "read:" + due.Id);
             await Task.Delay(900);
-            Check(log, !dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any() && page?.Selected?.Id == due.Id, "the bell, read since: Open just opens the meter");
+            Check(log, !dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing) && page?.Selected?.Id == due.Id, "the bell, read since: Open just opens the meter");
             _ = never;
         }
         finally
@@ -496,8 +496,8 @@ internal static partial class DebugAutomation
 
             page.OpenCommand.Execute(page.Meters.First(m => m.Id == flat.Id));
             var reading = page.AddReadingCommand.ExecuteAsync(null);
-            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(), 30);
-            var r = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().First();
+            await Until(() => dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Any(d => !d.IsClosing), 30);
+            var r = dialogs.Dialogs.OfType<MeterReadingDialogViewModel>().Last(d => !d.IsClosing);
             var last = flatReadings[^1];
             r.ValueText = (last.Value + 51.3).ToString("0.#", CultureInfo.CurrentCulture);
             r.NightValueText = (last.NightValue!.Value + 24.8).ToString("0.#", CultureInfo.CurrentCulture);
@@ -507,8 +507,8 @@ internal static partial class DebugAutomation
             await reading;
 
             var making = page.New();
-            await Until(() => dialogs.Dialogs.OfType<MeterDialogViewModel>().Any(), 30);
-            var make = dialogs.Dialogs.OfType<MeterDialogViewModel>().First();
+            await Until(() => dialogs.Dialogs.OfType<MeterDialogViewModel>().Any(d => !d.IsClosing), 30);
+            var make = dialogs.Dialogs.OfType<MeterDialogViewModel>().Last(d => !d.IsClosing);
             make.Name = "The workshop";
             make.HasNight = true;
             make.PriceText = "0.2589";

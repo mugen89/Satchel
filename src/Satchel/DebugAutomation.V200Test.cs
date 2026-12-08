@@ -75,6 +75,9 @@ internal static partial class DebugAutomation
         window.Height = 1000;
         await Task.Delay(700);
         await Svc<DataStore>().WaitIdleAsync();
+        // a part stuck with the window's thread blocked: a timer on another thread writes down who holds the database
+        DataStore.TraceHolders = true;
+        using var watchdog = new System.Threading.Timer(_ => Watchdog200(vm, dir), null, 30_000, 30_000);
         UiCommands.LinkCatcher = url => _links200.Add(url);
         _fake200 = Seed200();
         GitHubService.FakeApi = _fake200.Answer;
@@ -258,8 +261,18 @@ internal static partial class DebugAutomation
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
                 log.AppendLine($"== {name} ==");
-                try { await part(); }
+                _part200 = (name, System.Diagnostics.Stopwatch.GetTimestamp());
+                try
+                {
+                    // a part that never ends (a wait nothing answers): said, with what was open, and the run goes on
+                    var running = part();
+                    if (await Task.WhenAny(running, Task.Delay(TimeSpan.FromMinutes(PartMinutes200))) != running)
+                        Check(log, false, $"{name} still running after {PartMinutes200} minutes — left behind; {Stuck200(vm)}");
+                    else await running;
+                }
                 catch (Exception ex) { Check(log, false, $"{name} threw: {ex}"); }
+                _part200 = (null, 0);
+                while (DataStore.Calls.TryDequeue(out _)) { }
                 foreach (var open in Svc<DialogService>().Dialogs.ToList()) open.Cancel();
                 await Task.Delay(300);
                 File.WriteAllText(Path.Combine(dir, "v200.txt"), log.ToString());
@@ -268,6 +281,8 @@ internal static partial class DebugAutomation
         }
         finally
         {
+            DataStore.TraceHolders = false;
+            while (DataStore.Calls.TryDequeue(out _)) { }
             UiCommands.LinkCatcher = null;
             GitHubService.FakeApi = null;
             GitHubService.HealthReads = true;
@@ -275,6 +290,43 @@ internal static partial class DebugAutomation
         }
         log.AppendLine(_fails == 0 ? "ALL PASSED" : $"{_fails} FAILED");
         File.WriteAllText(Path.Combine(dir, "v200.txt"), log.ToString());
+    }
+
+    // ===== a part that never ends =====
+
+    /// <summary>How long a part may run before the run goes on without it.</summary>
+    private const int PartMinutes200 = 6;
+    /// <summary>The part running and since when (read by the watchdog's timer, on another thread).</summary>
+    private static (string? Name, long Since) _part200;
+    private static string? _stuckSaid200;
+
+    /// <summary>A part running for 5 minutes: what's open and who holds the database, written to v200-stuck.txt — even when the window's thread is blocked (then the part never ends, and this is all there is).</summary>
+    private static void Watchdog200(MainWindowViewModel vm, string dir)
+    {
+        var (name, since) = _part200;
+        if (name == null || name == _stuckSaid200) return;
+        double minutes = (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency / 60;
+        if (minutes < 5) return;
+        _stuckSaid200 = name;
+        try { File.AppendAllText(Path.Combine(dir, "v200-stuck.txt"), $"  FAIL stuck: {name}, {minutes:0} minutes — {Stuck200(vm)}{Environment.NewLine}"); }
+        catch { }
+    }
+
+    /// <summary>The dialogs open (with what they say), the page, and who holds the database (with where it asked for it).</summary>
+    private static string Stuck200(MainWindowViewModel vm)
+    {
+        var said = new List<string>();
+        try
+        {
+            var dialogs = Svc<DialogService>().Dialogs.ToList();
+            said.Add("dialogs: " + (dialogs.Count == 0 ? "none" : string.Join(", ", dialogs.Select(d =>
+                d.GetType().Name + (d.GetType().GetProperty("Error")?.GetValue(d) is string { Length: > 0 } e ? $" (says “{e}”)" : "") + (d.IsClosing ? ", closing" : "")))));
+            said.Add("page: " + (vm.Shell?.CurrentPage?.GetType().Name ?? "none"));
+        }
+        catch (Exception ex) { said.Add("(" + ex.GetType().Name + ")"); }
+        var (who, ms) = Svc<DataStore>().CurrentHolder;
+        said.Add(who == null ? "the database: free" : $"the database held for {ms / 1000:0} s, asked for at: {who.Replace(Environment.NewLine, " | ")}");
+        return string.Join("; ", said);
     }
 
     // ===== a made-up GitHub =====

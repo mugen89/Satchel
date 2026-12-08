@@ -145,6 +145,8 @@ internal static partial class DebugAutomation
             $"a gift given, opened: “{given?.PaidText}”");
         given?.OpenInMoneyCommand.Execute(null);
         await running;
+        // Money reads everything first (more, the longer the run): up to 10 seconds for its entry
+        await Until(() => Svc<DialogService>().Dialogs.OfType<EntryDialogViewModel>().Any(d => !d.IsClosing), 100);
         var money = await Dialog1411<EntryDialogViewModel>();
         Check(log, money is { IsEdit: true } && money.AmountText.StartsWith("32", StringComparison.Ordinal), $"Open in Money: the entry ({money?.AmountText})");
         money?.CancelCommand.Execute(null);

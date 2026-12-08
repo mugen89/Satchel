@@ -209,8 +209,8 @@ internal static partial class DebugAutomation
 
             // ----- changed -----
             var editing = page.EditCommand.ExecuteAsync(g);
-            await Until(() => dialogs.Dialogs.OfType<HabitDialogViewModel>().Any(), 30);
-            var edit = dialogs.Dialogs.OfType<HabitDialogViewModel>().FirstOrDefault();
+            await Until(() => dialogs.Dialogs.OfType<HabitDialogViewModel>().Any(d => !d.IsClosing), 30);
+            var edit = dialogs.Dialogs.OfType<HabitDialogViewModel>().LastOrDefault(d => !d.IsClosing);
             Check(log, edit is { IsEdit: true, IsWeekly: true, Target: 3, Summary: "3 times a week", Heading: "Habit" }, $"Change: {edit?.Summary}");
             edit?.FewerCommand.Execute(null);
             Check(log, edit is { Target: 2, Summary: "2 times a week", TargetLabel: "times a week" }, "one fewer: 2 times a week");
@@ -220,8 +220,8 @@ internal static partial class DebugAutomation
 
             // ----- a new one -----
             var adding = page.New();
-            await Until(() => dialogs.Dialogs.OfType<HabitDialogViewModel>().Any(d => d.IsNew), 30);
-            var add = dialogs.Dialogs.OfType<HabitDialogViewModel>().First(d => d.IsNew);
+            await Until(() => dialogs.Dialogs.OfType<HabitDialogViewModel>().Any(d => !d.IsClosing && d.IsNew), 30);
+            var add = dialogs.Dialogs.OfType<HabitDialogViewModel>().Last(d => !d.IsClosing && d.IsNew);
             add.SaveCommand.Execute(null);
             Check(log, add.Error?.StartsWith("What's the habit?", StringComparison.Ordinal) == true && dialogs.Dialogs.Contains(add), "no name: asked for one, still open");
             add.Name = "Stretch";
@@ -447,8 +447,8 @@ internal static partial class DebugAutomation
             settings.Theme = theme;
 
             var adding = page.New();
-            await Until(() => dialogs.Dialogs.OfType<HabitDialogViewModel>().Any(), 30);
-            var add = dialogs.Dialogs.OfType<HabitDialogViewModel>().First();
+            await Until(() => dialogs.Dialogs.OfType<HabitDialogViewModel>().Any(d => !d.IsClosing), 30);
+            var add = dialogs.Dialogs.OfType<HabitDialogViewModel>().Last(d => !d.IsClosing);
             add.Name = "Floss";
             add.SetDaysCommand.Execute("all");
             add.Remind = true;
