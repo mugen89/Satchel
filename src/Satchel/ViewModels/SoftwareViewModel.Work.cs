@@ -39,7 +39,8 @@ public sealed partial class SoftwareViewModel
     public bool CanInstall => InstallText.Length > 0 || Selected?.HasDownload == true;
     public bool HasCheckCommand => CheckText.Length > 0;
     /// <summary>The usual commands, shown in the empty boxes for your own.</summary>
-    public string InstallPlaceholder => Selected is { } s && SoftwareService.UsualInstallCommand(s) is { Length: > 0 } usual ? usual : "Your own, when there's no usual one";
+    public string InstallPlaceholder => Selected is { } s && InstallerFor(s) is { } kept ? $"Its installer on the drive ({kept.FileName}) — or your own"
+        : Selected is { } t && SoftwareService.UsualInstallCommand(t) is { Length: > 0 } usual ? usual : "Your own, when there's no usual one";
     public string CheckPlaceholder => Selected is { } s && SoftwareService.UsualCheckCommand(s) is { Length: > 0 } usual ? usual : "e.g. python -c \"import requests\"";
     public bool HasVault => Selected?.VaultProfileId != null;
     public bool HasVaultFile => Selected?.VaultFileId != null;
@@ -117,7 +118,9 @@ public sealed partial class SoftwareViewModel
                 if (_all.FirstOrDefault(x => x.Id == id) is { } used) SelectedUses.Add(used);
             foreach (var other in _all.Where(x => x.Uses.Contains(s.Id)).OrderBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase)) SelectedUsedBy.Add(other);
         }
-        InstallText = s == null ? "" : SoftwareService.InstallCommandOf(s);
+        InstallText = s == null ? "" : CommandOf(s);
+        // 2.0.0: its installers on the drive
+        ShowInstallers();
         UpdateText = s is { Kind: not SoftwareKind.Script } ? SoftwareService.UpdateCommandOf(s) : "";
         CheckText = s == null ? "" : SoftwareService.CheckCommandOf(s);
         RunText = s is { Kind: SoftwareKind.Script } ? RunCommandFor(s) : "";
@@ -253,6 +256,7 @@ public sealed partial class SoftwareViewModel
                 var file = SoftwareService.FileAt(s, SoftwareService.DriveOf(s, place, Places) ?? place, Places);
                 if (file.Length == 0) return null;
                 installed = await Task.Run(() => SoftwareService.Exists(file), ct);
+                ForgetFile(s);
                 _exists[s] = new HereFile(file, installed == true);
                 break;
             case SoftwareDetect.Command:
@@ -377,7 +381,13 @@ public sealed partial class SoftwareViewModel
     {
         s ??= Selected;
         if (s == null) return;
-        var command = SoftwareService.InstallCommandOf(s);
+        // 2.0.0: no command of your own — its newest installer on the drive, said as such
+        if (string.IsNullOrWhiteSpace(s.InstallCommand) && InstallerFor(s) is { } kept)
+        {
+            await InstallFromDrive(kept);
+            return;
+        }
+        var command = CommandOf(s);
         if (command.Length == 0)
         {
             // 1.5.11: no command, but where to download it
@@ -396,7 +406,7 @@ public sealed partial class SoftwareViewModel
     /// </summary>
     public IReadOnlyList<SoftwareItem> MissingWithInstall => ThisPlace == null ? []
         : _all.Where(s => (SelectedList is { } list ? list.Contains(s.Id) : s.MustHave) && s.Kind != SoftwareKind.Script && s.HereState == SoftwareState.Missing
-                          && SoftwareService.InstallCommandOf(s).Length > 0).ToList();
+                          && CommandOf(s).Length > 0).ToList();
 
     public int MissingHereCount => MissingWithInstall.Count;
     public bool CanInstallMissing => MissingHereCount > 0;
@@ -408,11 +418,11 @@ public sealed partial class SoftwareViewModel
     {
         var items = MissingWithInstall;
         if (items.Count == 0) { _toasts.Info("Nothing missing here has an install command"); return; }
-        var list = string.Join("\n", items.Select(s => "• " + s.DisplayName + "  —  " + SoftwareService.InstallCommandOf(s)));
+        var list = string.Join("\n", items.Select(s => "• " + s.DisplayName + "  —  " + InstallLine(s)));
         var forList = SelectedList is { } open ? $" for “{open.DisplayName}”" : "";
         if (!await _dialogs.ConfirmAsync($"Install {items.Count} missing at {ThisPlace!.Name}{forList}?", $"One window installs them one after the other:\n\n{list}\n\nClose it when it's done — Satchel checks them again then.", "Install them"))
             return;
-        var command = string.Join(" & ", items.Select(s => SoftwareService.InstallCommandOf(s)));
+        var command = string.Join(" & ", items.Select(CommandOf));
         await RunAndCheckAsync(command, "Installing what's missing", items);
     }
 
@@ -443,10 +453,10 @@ public sealed partial class SoftwareViewModel
         if (Selected is not { } s || !NeedThisPlace()) return;
         var items = NeedsMissing;
         if (items.Count == 0) { _toasts.Info($"Everything {s.DisplayName} needs is installed at {ThisPlace!.Name} (as far as Satchel knows — Check them to be sure)"); return; }
-        var list = string.Join("\n", items.Select(x => "• " + x.DisplayName + "  —  " + SoftwareService.InstallCommandOf(x)));
+        var list = string.Join("\n", items.Select(x => "• " + x.DisplayName + "  —  " + InstallLine(x)));
         if (!await _dialogs.ConfirmAsync($"Install what {s.DisplayName} needs?", $"One window installs them one after the other:\n\n{list}\n\nClose it when it's done — Satchel checks them again then.", "Install them"))
             return;
-        await RunAndCheckAsync(string.Join(" & ", items.Select(SoftwareService.InstallCommandOf)), $"Installing what {s.DisplayName} needs", items);
+        await RunAndCheckAsync(string.Join(" & ", items.Select(CommandOf)), $"Installing what {s.DisplayName} needs", items);
     }
 
     /// <summary>Updates what the open entry needs (those with an update command), one after the other in one window.</summary>
@@ -573,7 +583,13 @@ public sealed partial class SoftwareViewModel
     // ----- downloading (1.5.11) -----
 
     /// <summary>The Install button's tip: what it runs, or that it opens the download link.</summary>
-    public string InstallTip => InstallText.Length > 0 ? InstallText : Selected?.HasDownload == true ? "No install command — opens the download link" : "";
+    public string InstallTip => Selected is { } s && string.IsNullOrWhiteSpace(s.InstallCommand) && InstallerFor(s) is { } kept
+        ? $"Runs its installer from the drive: {kept.FileName}" + (kept.HasVersion ? $" ({kept.Version.Trim()})" : "")
+        : InstallText.Length > 0 ? InstallText : Selected?.HasDownload == true ? "No install command — opens the download link" : "";
+
+    /// <summary>2.0.0: how it's installed, said in a list: its command, or "from the drive: setup.exe".</summary>
+    private string InstallLine(SoftwareItem s) =>
+        string.IsNullOrWhiteSpace(s.InstallCommand) && InstallerFor(s) is { } kept ? "from the drive: " + kept.FileName : CommandOf(s);
 
     /// <summary>"Install" — or "Download" when all there is, is a download link.</summary>
     public string InstallButtonText => InstallText.Length == 0 && Selected?.HasDownload == true ? "Download" : "Install";
@@ -637,7 +653,7 @@ public sealed partial class SoftwareViewModel
         if (s.Kind == SoftwareKind.Script && (s.Flavor.Length == 0 || s.Flavor == "powershell" && !file.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)) && SoftwareFlavors.LanguageForFile(file) is { Length: > 0 } language)
             s.Flavor = language;
         if (string.IsNullOrWhiteSpace(s.Name)) s.Name = Path.GetFileNameWithoutExtension(file);
-        _exists.Remove(s);
+        ForgetFile(s);
         Refresh(s);
         UpdateDetail();
     }
@@ -810,6 +826,8 @@ public sealed partial class SoftwareViewModel
         sb.Append('\n');
         var install = SoftwareService.InstallCommandOf(s);
         if (install.Length > 0) sb.Append("  - `").Append(install).Append("`\n");
+        // 2.0.0: its installer on the drive
+        if (InstallerFor(s) is { } kept) sb.Append("  - On the drive: ").Append(kept.FileName).Append(kept.HasVersion ? $" ({kept.Version.Trim()})" : "").Append('\n');
         if (s.HasDownload) sb.Append("  - Download: ").Append(s.DownloadUrl.Trim()).Append('\n');
         if (s.Kind == SoftwareKind.Script && s.Path.Length > 0) sb.Append("  - ").Append(s.Path).Append('\n');
     }

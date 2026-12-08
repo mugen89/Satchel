@@ -209,6 +209,12 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
 * **PATH and variables** (1.6.1) — PATH's folders in the order Windows looks (the missing, doubled and empty ones
   said), *Which one runs?* for a command, the variables (secret-looking values hidden until asked), and *Variables it
   needs* on a script — typed, or found in its file — each set here or not. Only read.
+* **Installers on the drive** (2.0.0) — *Keep an installer…* on a program (or drop one on *On the drive*) copies it into
+  Satchel's data on this drive, with the version it installs (an MSI's own, else from its name or the file's details)
+  and who signed it (Windows' check: signed, changed since, not signed). **Install** runs the newest one from there —
+  on any computer, without the internet — and so does *Install what's missing*; each one also has its own Install, its
+  switches for a quiet install, and how it compares with the version installed here. Deleted, it waits in Recently
+  deleted with its file.
 
 **Licences & keys** (1.6.1) — the software and game keys you own: the key itself (hidden but for its end until shown;
 copied, it stays out of Windows' clipboard history and is cleared after a while), the account it's on and the store,

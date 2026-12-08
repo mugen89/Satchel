@@ -64,4 +64,29 @@ public partial class SoftwareView : UserControl
         e.Handled = true;
         if (_vm?.Selected is { } s && DroppedFile(e) is { } file) _vm.SetPictureFromFile(s, file);
     }
+
+    // ----- 2.0.0: an installer dropped on "On the drive" is kept there -----
+
+    private void OnInstallerDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = DroppedFile(e) != null && _vm is { IsKeeping: false } ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnInstallerDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (_vm?.Selected is { IsProgram: true } s && DroppedFile(e) is { } file) await _vm.KeepInstallerFromAsync(file, s);
+    }
+
+    /// <summary>An installer's ⋯: its menu, under the button.</summary>
+    private void OnInstallerMore(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: Models.SoftwareInstaller installer } button || Resources["InstallerMenu"] is not ContextMenu menu) return;
+        // the button's Tag is the page (the menu's commands), its DataContext the installer (their parameter)
+        menu.DataContext = installer;
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
 }

@@ -237,6 +237,10 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
             case string copyKey when copyKey.StartsWith("settings-copy:", StringComparison.Ordinal) && int.TryParse(copyKey[14..], out var copyId):
                 await OpenSettingsByIdAsync(null, copyId);
                 break;
+            // 2.0.0: an installer on the drive (its program)
+            case string installerKey when installerKey.StartsWith("installer:", StringComparison.Ordinal) && int.TryParse(installerKey[10..], out var installerId):
+                await OpenInstallerAsync(installerId);
+                break;
             // 2.0.0: what starts with Windows
             case "startup":
                 Search = "";
@@ -277,6 +281,9 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
 
     public async Task LoadAsync()
     {
+        // 2.0.0: what's waiting to be saved first — read again, the same entries are new objects, and the old ones saved beside
+        // them made the save fail ("another instance with the same key")
+        if (_loaded) await FlushAsync();
         IsLoading = true;
         // the view last open — read before anything below can change the view (and keep that instead)
         var remembered = _settings.Current.SoftwareFilter;
@@ -292,6 +299,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
                 s.PropertyChanged += OnItemChanged;
             }
             await LoadListsAsync();
+            // 2.0.0: programs' installers on the drive
+            await LoadInstallersAsync();
             // 2.0.0 (each file here is looked at below, with the rest of this computer)
             await LoadSettingsFilesAsync(look: false);
             // 1.5.12: categories of your own (made from the names in use the first time); the place shown
@@ -334,7 +343,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         // 1.5.12: a category typed on an entry is one of yours from now on (or the one you have, written the same way)
         if (name is nameof(SoftwareItem.Category) && AdoptCategory(s)) return;
         // a new file — or (1.5.14) other places, which can mean a drive's file: look for it again
-        if (name is nameof(SoftwareItem.Path) or nameof(SoftwareItem.PlacesJson) or nameof(SoftwareItem.OnlyAt) or nameof(SoftwareItem.Kind)) _exists.Remove(s);
+        if (name is nameof(SoftwareItem.Path) or nameof(SoftwareItem.PlacesJson) or nameof(SoftwareItem.OnlyAt) or nameof(SoftwareItem.Kind)) ForgetFile(s);
         // what the page works out from these
         if (name is nameof(SoftwareItem.Path) or nameof(SoftwareItem.PlacesJson) or nameof(SoftwareItem.OnlyAt) or nameof(SoftwareItem.UsesJson)
             or nameof(SoftwareItem.MustHave) or nameof(SoftwareItem.Kind) or nameof(SoftwareItem.DetectBy) or nameof(SoftwareItem.Flavor))
@@ -370,15 +379,31 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         // 1.5.14: the drives plugged in now, and each file where it is on this computer (a flash drive's at its letter here) —
         // worked out here, out of the way: finding a file on a drive can mean looking for it (a network drive can take a while)
         bool drives = places.Any(p => p.IsDrive);
-        var found = await Task.Run(() =>
+        int since = _fileChanges;
+        _lookups++;
+        Dictionary<SoftwareItem, HereFile> found;
+        try
         {
-            if (drives) SoftwareDrives.Connected(fresh: true);
-            return items.ToDictionary(s => s, s =>
+            found = await Task.Run(() =>
             {
-                var path = SoftwareService.FileAt(s, SoftwareService.DriveOf(s, place, places) ?? place, places);
-                return new HereFile(path, path.Length > 0 && SoftwareService.Exists(path));
+                if (drives) SoftwareDrives.Connected(fresh: true);
+                return items.ToDictionary(s => s, s =>
+                {
+                    var path = SoftwareService.FileAt(s, SoftwareService.DriveOf(s, place, places) ?? place, places);
+                    return new HereFile(path, path.Length > 0 && SoftwareService.Exists(path));
+                });
             });
-        });
+        }
+        finally { _lookups--; }
+        // 2.0.0: an entry whose file changed while they were looked for keeps what was found for it since — else a script's
+        // path typed meanwhile was shown as "No file yet" until the next look
+        foreach (var (s, at) in _fileChangedAt)
+        {
+            if (at <= since) continue;
+            found.Remove(s);
+            if (_exists.TryGetValue(s, out var now)) found[s] = now;
+        }
+        if (_lookups == 0) _fileChangedAt.Clear();
         _exists = found;
         foreach (var p in Places) p.DriveText = SoftwareDrives.Describe(p);
         OnPropertyChanged(nameof(ComputerPlaces));
@@ -400,6 +425,17 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
 
     /// <summary>Each entry's file here and whether it was found, the last time it was looked for.</summary>
     private Dictionary<SoftwareItem, HereFile> _exists = [];
+
+    /// <summary>2.0.0: when each entry's file last changed (a count), so a look started before it doesn't put back what it had.</summary>
+    private readonly Dictionary<SoftwareItem, int> _fileChangedAt = [];
+    private int _fileChanges, _lookups;
+
+    /// <summary>Its file is looked for again, the next time it's needed.</summary>
+    private void ForgetFile(SoftwareItem s)
+    {
+        _exists.Remove(s);
+        _fileChangedAt[s] = ++_fileChanges;
+    }
 
     /// <summary>
     /// The file here and whether it's there, as found the last time (all at once off the UI thread) — or, right after its file
@@ -462,7 +498,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
             };
         }
         // 1.5.14: a script's Needs shows Install beside what isn't installed here
-        s.NeedsInstall = s.Kind != SoftwareKind.Script && s.HereState == SoftwareState.Missing && SoftwareService.InstallCommandOf(s).Length > 0;
+        s.NeedsInstall = s.Kind != SoftwareKind.Script && s.HereState == SoftwareState.Missing && CommandOf(s).Length > 0;
         // ... and the open entry's buttons for them count it again
         if (Selected is { } open && !ReferenceEquals(open, s) && open.Uses.Contains(s.Id)) NeedsChanged();
         // Must have: a tick for each place of computers (1.5.14: a drive isn't checked — no computer is at it)
@@ -690,7 +726,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         // its lists let it go (Undo puts it back on them) — in the same entry of Recently deleted: putting it back puts it back on them
         var onLists = Lists.Where(l => l.Contains(s.Id)).ToList();
         foreach (var l in onLists) l.SetItems(l.ItemIds.Where(i => i != s.Id));
-        await _store.BinAsync(s, db =>
+        var binned = await _store.BinAsync(s, db =>
         {
             db.Remove(s);
             foreach (var l in onLists)
@@ -705,8 +741,25 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         foreach (var x in _all) Refresh(x);
         RefreshSide();
         Apply();
+        // 2.0.0: its installers on the drive went with it (their files wait)
+        _installers.Remove(s.Id);
         _toasts.Show($"“{s.DisplayName}” deleted", ToastKind.Info, "Undo", async () =>
         {
+            // 2.0.0: back from Recently deleted with its own id and what went with it (its installers on the drive)
+            if (binned is int entry && (await _store.RestoreFromBinAsync(entry)).Problem == null)
+            {
+                s.PropertyChanged += OnItemChanged;
+                _all.Add(s);
+                _links.ItemsChanged();
+                await LoadInstallersAsync();
+                Refresh(s);
+                RefreshSide();
+                foreach (var l in onLists.Where(Lists.Contains).Where(l => !l.Contains(s.Id))) l.SetItems(l.ItemIds.Append(s.Id));
+                await FlushAsync();
+                CountLists();
+                Apply();
+                return;
+            }
             s.Id = 0;
             await AddAsync(s);
             foreach (var l in onLists.Where(Lists.Contains)) l.SetItems(l.ItemIds.Append(s.Id));

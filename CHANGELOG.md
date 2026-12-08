@@ -15,6 +15,17 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   chapters, played from any of them. They play in the music player (the top bar, its own window, the lock screen):
   Previous and Next by chapter, 10 s back and 30 s forward, each book at its own speed (up to 3×), the sleep timer at
   the end of a chapter, and your place kept as you listen.
+- **Software: installers on the drive** — keep a program's installer in Satchel's data on your drive (*Keep an
+  installer…*, or drop it on the program): the version it installs is read from it and its signature checked by Windows
+  (who signed it, or that it changed since). *Install* runs the newest from the drive, on any computer and without the
+  internet, and so does *Install what's missing*; each installer can also be installed on its own, given switches for a
+  quiet install, and compared with the version installed here. A deleted one waits in Recently deleted with its file.
+
+### Fixed
+
+- Software: a change made a moment before the list was read again (opening a program made elsewhere) could be lost.
+- Software: a script's file typed while Software was still looking for the files (just after a place became a drive,
+  say) could show "No file yet" until the next look.
 
 ## 1.6.1 — 2026-12-08
 

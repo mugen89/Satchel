@@ -361,4 +361,26 @@
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" AcceptsReturn="True" VerticalContentAlignment="Top" />
         </DockPanel>
     </DataTemplate>
+
+    <!-- ===== 2.0.0: an installer kept on the drive — the version it installs and its switches ===== -->
+    <DataTemplate DataType="{x:Type dvm:InstallerDialogViewModel}">
+        <StackPanel>
+            <TextBlock Text="Installer" Style="{StaticResource Title}" FontSize="19" />
+            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding FileName}" />
+            <TextBlock Text="{Binding Facts}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,6"><Run Text="The version of " /><Run Text="{Binding Program, Mode=OneWay}" /><Run Text=" it installs" /></TextBlock>
+            <TextBox x:Name="InstallerVersionBox" Text="{Binding Version, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" b:Ui.FocusOnLoad="True" b:Ui.SelectAllOnFocus="True"
+                     b:Ui.Placeholder="e.g. 1.95.3" b:Ui.EnterCommand="{Binding SaveCommand}" />
+            <TextBlock Text="Switches it runs with" Style="{StaticResource FieldLabel}" Margin="0,12,0,6" />
+            <TextBox Text="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" MinHeight="34" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                     b:Ui.Placeholder="{Binding ArgumentsHint}" b:Ui.EnterCommand="{Binding SaveCommand}" />
+            <TextBlock Text="A quiet install's switches let Install what's missing run it without questions." Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+            <TextBlock Text="Kept at" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+            <TextBlock Text="{Binding Where}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" />
+                <Button Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="96" Margin="10,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
 </ResourceDictionary>

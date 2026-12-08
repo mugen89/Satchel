@@ -58,6 +58,7 @@ namespace Satchel;
 /// Highlights (DebugAutomation.V200Highlights.cs): HighlightMath, HighlightTab, HighlightToday, HighlightLook.
 /// Travel (DebugAutomation.V200Travel.cs): TravelMath, TravelTab, TravelPack, TravelMoney, TravelToday, TravelRemind, TravelLook.
 /// Audiobooks (DebugAutomation.V200Audiobooks.cs): BookRead, BookStore, BookPlay, BookPage, BookLook.
+/// Software: installers on the drive (DebugAutomation.V200Installers.cs): InstallerFacts, InstallerKeep, InstallerUse, InstallerLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -279,6 +280,10 @@ internal static partial class DebugAutomation
                          ("BookPlay", () => BookPlay200Async(vm, dir, log)),
                          ("BookPage", () => BookPage200Async(vm, dir, log)),
                          ("BookLook", () => BookLook200Async(window, vm, dir, log)),
+                         ("InstallerFacts", () => InstallerFacts200(dir, log)),
+                         ("InstallerKeep", () => InstallerKeep200Async(vm, dir, log)),
+                         ("InstallerUse", () => InstallerUse200Async(vm, dir, log)),
+                         ("InstallerLook", () => InstallerLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

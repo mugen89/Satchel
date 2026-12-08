@@ -136,6 +136,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<SettingsVersion> SettingsVersions => Set<SettingsVersion>();
     // 1.5.12: Software's own categories
     public DbSet<SoftwareCategory> SoftwareCategories => Set<SoftwareCategory>();
+    /// <summary>2.0.0: programs' installers kept on the drive (their files in Data\Installers).</summary>
+    public DbSet<SoftwareInstaller> SoftwareInstallers => Set<SoftwareInstaller>();
     // 2.0.0: Invoicing — issuers and clients, and the invoices you make
     public DbSet<InvoiceParty> InvoiceParties => Set<InvoiceParty>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
@@ -315,6 +317,9 @@ public sealed class AppDbContext : DbContext
         b.Entity<GiftIdea>().HasOne<MoneyEntry>().WithMany().HasForeignKey(g => g.MoneyEntryId).OnDelete(DeleteBehavior.SetNull);
         // 2.0.0: a settings file's copies go with it
         b.Entity<SettingsVersion>().HasOne<SettingsFile>().WithMany().HasForeignKey(v => v.FileId).OnDelete(DeleteBehavior.Cascade);
+        // 2.0.0: a program's installers on the drive go with it (their files when the bin lets them go)
+        b.Entity<SoftwareInstaller>().HasOne<SoftwareItem>().WithMany().HasForeignKey(i => i.ItemId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SoftwareInstaller>().HasIndex(i => i.ItemId);
         // 2.0.0: a habit's days go with it
         b.Entity<HabitCheck>().HasOne<Habit>().WithMany().HasForeignKey(c => c.HabitId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<HabitCheck>().HasIndex(c => new { c.HabitId, c.Day });
@@ -570,6 +575,7 @@ public sealed class AppDbContext : DbContext
         Filter<SettingsFile>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<SettingsVersion>(v => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || (!v.IsPrivate && SettingsFiles.Any(f => f.Id == v.FileId))));
         Filter<SoftwareCategory>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<SoftwareInstaller>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || (!x.IsPrivate && SoftwareItems.Any(s => s.Id == x.ItemId))));
         // 2.0.0: Invoicing. A private client or issuer hides its invoices (a deleted one leaves them: their ids go to 0).
         Filter<InvoiceParty>(x => (HiddenTabs & TabBits.Invoices) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<Invoice>(x => (HiddenTabs & TabBits.Invoices) == 0 && (ShowPrivate || (!x.IsPrivate
