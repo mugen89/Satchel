@@ -44,7 +44,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         nameof(SoftwareItem.Kind), nameof(SoftwareItem.Name), nameof(SoftwareItem.Purpose), nameof(SoftwareItem.Notes), nameof(SoftwareItem.Category),
         nameof(SoftwareItem.Flavor), nameof(SoftwareItem.Website), nameof(SoftwareItem.Version), nameof(SoftwareItem.WingetId), nameof(SoftwareItem.InstallCommand),
         nameof(SoftwareItem.CheckCommand), nameof(SoftwareItem.DetectBy), nameof(SoftwareItem.DetectName), nameof(SoftwareItem.Path), nameof(SoftwareItem.Arguments),
-        nameof(SoftwareItem.WorkingFolder), nameof(SoftwareItem.RunWith), nameof(SoftwareItem.RunInWindow), nameof(SoftwareItem.AskBeforeRun),
+        nameof(SoftwareItem.WorkingFolder), nameof(SoftwareItem.RunWith), nameof(SoftwareItem.Variables), nameof(SoftwareItem.RunInWindow), nameof(SoftwareItem.AskBeforeRun),
         nameof(SoftwareItem.RunAsAdmin), nameof(SoftwareItem.MustHave), nameof(SoftwareItem.OnlyAt), nameof(SoftwareItem.PlacesJson), nameof(SoftwareItem.UsesJson),
         nameof(SoftwareItem.VaultProfileId), nameof(SoftwareItem.VaultFileId), nameof(SoftwareItem.Icon), nameof(SoftwareItem.SortOrder),
         nameof(SoftwareItem.Picture), nameof(SoftwareItem.Glyph), nameof(SoftwareItem.Color), nameof(SoftwareItem.DownloadUrl), nameof(SoftwareItem.License),
@@ -78,6 +78,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         SettingsFilesFilter = new SideFilter("settings", "Settings files", Glyphs.Sliders);
         // 2.0.0: what Windows starts on this PC, with what each is for
         StartupFilter = new SideFilter("startup", "Starts with Windows", Glyphs.Power);
+        // 2.0.0: PATH, the variables, and what scripts need set
+        EnvironmentFilter = new SideFilter("environment", "PATH and variables", Glyphs.Braces);
         _selectedFilter = AllFilter;
         AllFilter.IsSelected = true;
     }
@@ -92,7 +94,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
     public SideFilter MissingFilter { get; }
     public SideFilter UncheckedFilter { get; }
     public IReadOnlyList<SideFilter> KindFilters => [AllFilter, ProgramsFilter, LibrariesFilter, ScriptsFilter];
-    public IReadOnlyList<SideFilter> SetupFilters => [MustHaveFilter, MissingFilter, UncheckedFilter, SettingsFilesFilter, StartupFilter];
+    public IReadOnlyList<SideFilter> SetupFilters => [MustHaveFilter, MissingFilter, UncheckedFilter, SettingsFilesFilter, StartupFilter, EnvironmentFilter];
     public ObservableCollection<SideFilter> CategoryFilters { get; } = [];
     /// <summary>1.5.11: Free, Open source, Paid… — the ones in use.</summary>
     public ObservableCollection<SideFilter> LicenseFilters { get; } = [];
@@ -170,6 +172,12 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
             Selected = null;
             if (_loaded) _ = LookAtStartupAsync();
         }
+        // and PATH and the variables
+        if (IsEnvironmentOpen)
+        {
+            Selected = null;
+            if (_loaded) _ = LookAtEnvironmentAsync();
+        }
     }
 
     partial void OnSearchChanged(string value) => Apply();
@@ -226,6 +234,10 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
             case "startup":
                 Search = "";
                 SelectedFilter = StartupFilter;
+                break;
+            case "environment":
+                Search = "";
+                SelectedFilter = EnvironmentFilter;
                 break;
         }
     }
@@ -334,7 +346,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
                  or nameof(SoftwareItem.WingetId) or nameof(SoftwareItem.InstallCommand) or nameof(SoftwareItem.CheckCommand) or nameof(SoftwareItem.DetectName)
                  or nameof(SoftwareItem.UpdateCommand)
                  or nameof(SoftwareItem.DetectBy) or nameof(SoftwareItem.Path) or nameof(SoftwareItem.VaultProfileId) or nameof(SoftwareItem.VaultFileId)
-                 or nameof(SoftwareItem.RunWith) or nameof(SoftwareItem.Arguments) or nameof(SoftwareItem.MustHave) or nameof(SoftwareItem.DownloadUrl))
+                 or nameof(SoftwareItem.RunWith) or nameof(SoftwareItem.Arguments) or nameof(SoftwareItem.MustHave) or nameof(SoftwareItem.DownloadUrl)
+                 or nameof(SoftwareItem.Variables))
             UpdateDetail();
     }
 
@@ -370,8 +383,9 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         RebuildDetail();
         // 2.0.0: the settings files here, against their copies (one changed here is kept by itself)
         await LookAtSettingsAsync(keep: true);
-        // 2.0.0: what starts with Windows here, against the entries (their files here)
+        // 2.0.0: what starts with Windows here, against the entries (their files here); PATH, the variables, what scripts need
         await LookAtStartupAsync();
+        await LookAtEnvironmentAsync();
     }
 
     /// <summary>An entry's file on this computer (filled in; 1.5.14: on a drive's letter here) and whether it's there.</summary>
@@ -516,7 +530,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
     {
         var f = SelectedFilter;
         // 2.0.0: settings files are a view of their own
-        if (ReferenceEquals(f, SettingsFilesFilter) || ReferenceEquals(f, StartupFilter)) return false;
+        if (ReferenceEquals(f, SettingsFilesFilter) || ReferenceEquals(f, StartupFilter) || ReferenceEquals(f, EnvironmentFilter)) return false;
         if (f.Payload is SoftwareKind kind && s.Kind != kind) return false;
         if (ReferenceEquals(f, MustHaveFilter) && !s.MustHave) return false;
         if (ReferenceEquals(f, MissingFilter) && !IsMissingHere(s)) return false;
@@ -618,8 +632,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         }
         else if (SelectedFilter.Payload is SoftwareKind shown && shown != k) SelectedFilter = AllFilter;
         else if (SelectedFilter.Key.StartsWith("lic:", StringComparison.Ordinal)) SelectedFilter = AllFilter;
-        // 2.0.0: settings files and what starts with Windows are views of their own (no list to show it in)
-        else if (IsSettingsOpen || IsStartupOpen) SelectedFilter = AllFilter;
+        // 2.0.0: settings files, what starts with Windows, PATH are views of their own (no list to show it in)
+        else if (!IsListShown) SelectedFilter = AllFilter;
         Selected = s;
         NameFocusRequested?.Invoke();
     }
@@ -648,7 +662,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         {
             Kind = s.Kind, Name = s.Name + " (copy)", Purpose = s.Purpose, Notes = s.Notes, Category = s.Category, Flavor = s.Flavor, Website = s.Website,
             Version = s.Version, WingetId = s.WingetId, InstallCommand = s.InstallCommand, UpdateCommand = s.UpdateCommand, CheckCommand = s.CheckCommand, DetectBy = s.DetectBy, DetectName = s.DetectName,
-            Path = s.Path, Arguments = s.Arguments, WorkingFolder = s.WorkingFolder, RunWith = s.RunWith, RunInWindow = s.RunInWindow, AskBeforeRun = s.AskBeforeRun,
+            Path = s.Path, Arguments = s.Arguments, WorkingFolder = s.WorkingFolder, RunWith = s.RunWith, Variables = s.Variables, RunInWindow = s.RunInWindow, AskBeforeRun = s.AskBeforeRun,
             RunAsAdmin = s.RunAsAdmin, MustHave = s.MustHave, OnlyAt = s.OnlyAt, UsesJson = s.UsesJson, VaultProfileId = s.VaultProfileId, VaultFileId = s.VaultFileId,
             Icon = s.Icon, Picture = s.Picture, Glyph = s.Glyph, Color = s.Color, DownloadUrl = s.DownloadUrl, License = s.License,
             IsPrivate = s.IsPrivate, SortOrder = s.SortOrder + 0.5

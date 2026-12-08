@@ -99,6 +99,7 @@ public sealed partial class SoftwareViewModel
         // 2.0.0: the settings files' view, in or out
         RaiseSettings();
         RaiseStartup();
+        RaiseEnvironment();
     }
 
     private void OnListChanged(object? sender, PropertyChangedEventArgs e)

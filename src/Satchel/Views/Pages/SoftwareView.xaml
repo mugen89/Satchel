@@ -297,6 +297,51 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- 2.0.0: a variable a script needs, set here or not -->
+        <DataTemplate x:Key="VariableNeedItem" DataType="{x:Type s:VariableNeed}">
+            <DockPanel Margin="0,2,0,2">
+                <TextBlock x:Name="glyph" DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource SuccessBrush}"
+                           Margin="0,2,8,0" VerticalAlignment="Top" />
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12.5" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="missing">
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Warning}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="restart">
+                    <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Info}" />
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource InfoBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- 2.0.0: an environment variable (a value that looks secret is hidden until it's asked for) -->
+        <DataTemplate x:Key="EnvVariableItem" DataType="{x:Type vm:EnvVariableRow}">
+            <DockPanel Margin="2,2,0,2" MinHeight="28">
+                <Button x:Name="eye" DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.View}" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding DataContext.ToggleVariableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                        Visibility="{Binding IsSecret, Converter={StaticResource BoolToVis}}" ToolTip="Show or hide its value" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold" Width="240" Margin="0,0,12,0"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" VerticalAlignment="Center" />
+                <TextBlock x:Name="value" Text="{Binding ValueText}" FontFamily="{StaticResource MonoFont}" FontSize="12" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextMutedBrush}" ToolTip="{Binding ValueText}" VerticalAlignment="Center" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsShown}" Value="True">
+                    <Setter TargetName="eye" Property="Content" Value="{x:Static core:Glyphs.Hide}" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSecret}" Value="True" />
+                        <Condition Binding="{Binding IsShown}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="value" Property="FontStyle" Value="Italic" />
+                    <Setter TargetName="value" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid>
@@ -848,6 +893,122 @@
             </ScrollViewer>
         </DockPanel>
 
+        <!-- ===== 2.0.0: PATH and the variables on this PC (read only), and what scripts need set ===== -->
+        <DockPanel x:Name="EnvironmentView" Grid.Column="1" Grid.ColumnSpan="2" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}"
+                   Visibility="{Binding IsEnvironmentOpen, Converter={StaticResource BoolToVis}}">
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,8" MinTitleWidth="240">
+                <StackPanel>
+                    <TextBlock Text="PATH and variables" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding EnvironmentCaption}" Style="{StaticResource Caption}" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Content="Look again" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding LookAtEnvironmentCommand}" Margin="0,0,8,6"
+                            ToolTip="Read PATH, the variables and your scripts again" />
+                    <Button Content="Variables in Windows" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenWindowsEnvironmentCommand}" Margin="0,0,0,6"
+                            ToolTip="Windows' window for environment variables, where they're changed (Satchel only reads them)" />
+                </WrapPanel>
+            </c:HeaderBar>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,12"
+                       Text="Read from where Windows keeps them — nothing is changed here. A program gets them as they were when it started: one set since needs the program started again." />
+
+            <ScrollViewer x:Name="EnvironmentScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                <StackPanel MaxWidth="980" HorizontalAlignment="Left" Margin="0,0,0,16">
+                    <!-- which one runs -->
+                    <TextBlock Text="Which one runs?" Style="{StaticResource Overline}" Margin="2,0,0,6" />
+                    <TextBox x:Name="WhichBox" Text="{Binding WhichCommand, UpdateSourceTrigger=PropertyChanged, Delay=250}" MinHeight="32" Width="420" HorizontalAlignment="Left"
+                             FontFamily="{StaticResource MonoFont}" FontSize="12" b:Ui.Placeholder="A command: python, git, node…" />
+                    <TextBlock Text="{Binding WhichText}" Style="{StaticResource Caption}" Margin="2,6,0,2" Visibility="{Binding HasWhich, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding WhichRows}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type s:WhichMatch}">
+                                <DockPanel Margin="2,3,0,3">
+                                    <TextBlock x:Name="glyph" DockPanel.Dock="Left" Text="{x:Static core:Glyphs.Play}" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                               Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Text}" Style="{StaticResource Caption}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="file" Text="{Binding File}" FontFamily="{StaticResource MonoFont}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               ToolTip="{Binding File}" />
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Runs}" Value="False">
+                                        <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                        <Setter TargetName="file" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- what scripts need -->
+                    <StackPanel Visibility="{Binding HasScriptNeeds, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="What your scripts need set" Style="{StaticResource Overline}" Margin="2,22,0,6" />
+                        <ItemsControl x:Name="ScriptNeedList" ItemsSource="{Binding ScriptNeedRows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ScriptNeeds}">
+                                    <StackPanel Margin="2,0,0,10">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Open" Padding="10,0" MinHeight="28" Margin="12,0,0,0"
+                                                    Command="{Binding DataContext.OpenScriptNeedsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    ToolTip="The script's entry" />
+                                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Script.DisplayName, Mode=OneWay}" FontSize="14" /><Run Text="   " /><Run Text="{Binding Summary, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                            </TextBlock>
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Needs}" ItemTemplate="{StaticResource VariableNeedItem}" Margin="2,2,0,0" Focusable="False" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- PATH -->
+                    <TextBlock Text="PATH — in the order Windows looks" Style="{StaticResource Overline}" Margin="2,22,0,6" />
+                    <ItemsControl x:Name="PathList" ItemsSource="{Binding PathRows}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type s:PathEntry}">
+                                <Border x:Name="row" Background="Transparent" Padding="6,5" CornerRadius="{DynamicResource RadiusSmall}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Number}" Width="26" TextAlignment="Right" FontSize="12" Foreground="{DynamicResource TextFaintBrush}"
+                                                   Margin="0,1,12,0" VerticalAlignment="Top" />
+                                        <Border x:Name="pill" DockPanel.Dock="Right" Style="{StaticResource Pill}" Background="{DynamicResource WarningSubtleBrush}" Padding="8,2" Margin="12,0,0,0"
+                                                VerticalAlignment="Top" Visibility="{Binding HasProblem, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding ProblemText}" FontSize="11.5" />
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ScopeText}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextFaintBrush}" Margin="12,1,0,0"
+                                                   VerticalAlignment="Top" />
+                                        <StackPanel>
+                                            <TextBlock x:Name="written" Text="{Binding Written}" FontFamily="{StaticResource MonoFont}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Written}" />
+                                            <TextBlock Text="{Binding FolderText}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}"
+                                                       TextTrimming="CharacterEllipsis" Visibility="{Binding FolderText, Converter={StaticResource HasValueToVis}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding IsTwice}" Value="True">
+                                        <Setter TargetName="pill" Property="Background" Value="{DynamicResource SegmentBrush}" />
+                                        <Setter TargetName="written" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                        <Setter TargetName="written" Property="Text" Value="(nothing between two semicolons)" />
+                                        <Setter TargetName="written" Property="FontStyle" Value="Italic" />
+                                        <Setter TargetName="written" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- the variables -->
+                    <TextBlock Text="Your variables" Style="{StaticResource Overline}" Margin="2,22,0,6" Visibility="{Binding HasMyVariables, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding MyVariables}" ItemTemplate="{StaticResource EnvVariableItem}" Focusable="False" />
+                    <TextBlock Text="Every account's variables" Style="{StaticResource Overline}" Margin="2,22,0,6" Visibility="{Binding HasMachineVariables, Converter={StaticResource BoolToVis}}" />
+                    <ItemsControl ItemsSource="{Binding MachineVariables}" ItemTemplate="{StaticResource EnvVariableItem}" Focusable="False" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+
         <!-- ===== The entry ===== -->
         <Border Grid.Column="2" Width="{Binding (core:LayoutState.Of).DetailPanelWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Multiply}, ConverterParameter=1.25}"
                 Style="{StaticResource DetailPanel}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
@@ -1005,6 +1166,12 @@
                             <TextBlock Text="Run with" Style="{StaticResource FieldLabel}" />
                             <TextBox Text="{Binding Selected.RunWith, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
                                      b:Ui.Placeholder="By its language — or your own: pwsh -File &quot;{file}&quot; {args}" />
+                            <!-- 2.0.0: the environment variables it needs — typed, and the ones its file uses -->
+                            <TextBlock Text="Variables it needs" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding Selected.Variables, UpdateSourceTrigger=LostFocus}" MinHeight="32" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                     b:Ui.Placeholder="Names, such as API_KEY, DATA_DIR — the ones its file uses are found by themselves" />
+                            <ItemsControl ItemsSource="{Binding SelectedVariables}" ItemTemplate="{StaticResource VariableNeedItem}" Margin="0,6,0,0" Focusable="False"
+                                          Visibility="{Binding HasSelectedVariables, Converter={StaticResource BoolToVis}}" />
                         </StackPanel>
 
                         <!-- ===== a program or a library: installing and checking ===== -->

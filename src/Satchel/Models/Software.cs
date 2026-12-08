@@ -80,6 +80,8 @@ public partial class SoftwareItem : Entity
     [ObservableProperty][property: Encrypted] private string _workingFolder = "";
     /// <summary>Your own way to run it, with {file} and {args} ("" = by its language).</summary>
     [ObservableProperty][property: Encrypted] private string _runWith = "";
+    /// <summary>2.0.0: the environment variables a script needs set, typed (names, by commas or spaces) — the ones its file uses are found by themselves.</summary>
+    [ObservableProperty][property: Encrypted] private string _variables = "";
     /// <summary>In a console window that stays open (else inside Satchel, with the output beside it).</summary>
     [ObservableProperty] private bool _runInWindow = true;
     [ObservableProperty] private bool _askBeforeRun = true;

@@ -29,7 +29,7 @@ public sealed partial class SoftwareViewModel
     [ObservableProperty] private SettingsFile? _selectedSettings;
 
     public bool IsSettingsOpen => ReferenceEquals(SelectedFilter, SettingsFilesFilter);
-    public bool IsListShown => !IsSettingsOpen && !IsStartupOpen;
+    public bool IsListShown => !IsSettingsOpen && !IsStartupOpen && !IsEnvironmentOpen;
     public bool HasSettingsFiles => SettingsList.Count > 0;
     public bool HasSettingsSelection => SelectedSettings != null;
     public bool HasSettingsCopies => SettingsCopyRows.Count > 0;

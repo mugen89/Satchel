@@ -144,6 +144,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Software: what starts with Windows** — what Windows starts as you sign in on this PC (the Run keys, the Startup
   folders, apps' startup tasks), each with what it's for from its Software entry, the ones turned off and those whose
   file is gone marked, and one that isn't in Software added in a click. Only read: nothing is changed.
+- **Software: PATH and environment variables** — PATH's folders in the order Windows looks, with the ones missing,
+  listed twice or empty said; which file a command runs; your variables and every account's (values that look like
+  keys hidden until asked); and the variables a script needs — typed, or found in its file — each set here or not.
+  Only read.
 
 ### Fixed
 

@@ -121,6 +121,8 @@ public sealed partial class SoftwareViewModel
         UpdateText = s is { Kind: not SoftwareKind.Script } ? SoftwareService.UpdateCommandOf(s) : "";
         CheckText = s == null ? "" : SoftwareService.CheckCommandOf(s);
         RunText = s is { Kind: SoftwareKind.Script } ? RunCommandFor(s) : "";
+        // 2.0.0: the variables a script needs, set here or not
+        RefreshSelectedVariables();
         _ = DescribeLinksAsync(s);
         ShowRun(s);
         RefreshSelectedLists();
@@ -352,7 +354,7 @@ public sealed partial class SoftwareViewModel
             if (icons[i] is { } png) added[i].Icon = png;
         await FlushAsync();
         // 2.0.0: from a view of its own (settings files, what starts with Windows): to the list, to see them
-        if (IsSettingsOpen || IsStartupOpen) SelectedFilter = AllFilter;
+        if (!IsListShown) SelectedFilter = AllFilter;
         if (added.Count == 1) Selected = added[0];
     }
 

@@ -51,6 +51,7 @@ namespace Satchel;
 /// Contacts: gift ideas (DebugAutomation.V200Gifts.cs): GiftIdeas, GiftNameDay, GiftRemind, GiftLook.
 /// Software: settings files (DebugAutomation.V200Settings.cs): SettingsDiff, SettingsKeep, SettingsPut, SettingsNewPc, SettingsDelete, SettingsLook.
 /// Software: what starts with Windows (DebugAutomation.V200Startup.cs): StartupRead, StartupMatch, StartupView, StartupLook.
+/// Software: PATH and environment variables (DebugAutomation.V200Environment.cs): EnvRead, EnvView, EnvLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -233,6 +234,9 @@ internal static partial class DebugAutomation
                          ("StartupMatch", () => StartupMatch200Async(dir, log)),
                          ("StartupView", () => StartupView200Async(vm, dir, log)),
                          ("StartupLook", () => StartupLook200Async(window, vm, dir, log)),
+                         ("EnvRead", () => EnvRead200Async(dir, log)),
+                         ("EnvView", () => EnvView200Async(vm, dir, log)),
+                         ("EnvLook", () => EnvLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
