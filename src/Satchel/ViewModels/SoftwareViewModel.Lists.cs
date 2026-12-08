@@ -98,6 +98,7 @@ public sealed partial class SoftwareViewModel
             OnPropertyChanged(n);
         // 2.0.0: the settings files' view, in or out
         RaiseSettings();
+        RaiseStartup();
     }
 
     private void OnListChanged(object? sender, PropertyChangedEventArgs e)

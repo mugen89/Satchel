@@ -141,6 +141,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   Windows Terminal's settings, any file) with copies from each computer: how each stands here, what changed line by
   line, a change kept by itself, the newest (or any) copy put in place with Undo — and all of them at once on a new
   computer.
+- **Software: what starts with Windows** — what Windows starts as you sign in on this PC (the Run keys, the Startup
+  folders, apps' startup tasks), each with what it's for from its Software entry, the ones turned off and those whose
+  file is gone marked, and one that isn't in Software added in a click. Only read: nothing is changed.
 
 ### Fixed
 

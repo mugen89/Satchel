@@ -351,6 +351,8 @@ public sealed partial class SoftwareViewModel
         for (int i = 0; i < added.Count; i++)
             if (icons[i] is { } png) added[i].Icon = png;
         await FlushAsync();
+        // 2.0.0: from a view of its own (settings files, what starts with Windows): to the list, to see them
+        if (IsSettingsOpen || IsStartupOpen) SelectedFilter = AllFilter;
         if (added.Count == 1) Selected = added[0];
     }
 

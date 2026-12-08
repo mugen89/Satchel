@@ -76,6 +76,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         UncheckedFilter = new SideFilter("unchecked", "Not checked here", Glyphs.Help);
         // 2.0.0: config files kept with copies from each place
         SettingsFilesFilter = new SideFilter("settings", "Settings files", Glyphs.Sliders);
+        // 2.0.0: what Windows starts on this PC, with what each is for
+        StartupFilter = new SideFilter("startup", "Starts with Windows", Glyphs.Power);
         _selectedFilter = AllFilter;
         AllFilter.IsSelected = true;
     }
@@ -90,7 +92,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
     public SideFilter MissingFilter { get; }
     public SideFilter UncheckedFilter { get; }
     public IReadOnlyList<SideFilter> KindFilters => [AllFilter, ProgramsFilter, LibrariesFilter, ScriptsFilter];
-    public IReadOnlyList<SideFilter> SetupFilters => [MustHaveFilter, MissingFilter, UncheckedFilter, SettingsFilesFilter];
+    public IReadOnlyList<SideFilter> SetupFilters => [MustHaveFilter, MissingFilter, UncheckedFilter, SettingsFilesFilter, StartupFilter];
     public ObservableCollection<SideFilter> CategoryFilters { get; } = [];
     /// <summary>1.5.11: Free, Open source, Paid… — the ones in use.</summary>
     public ObservableCollection<SideFilter> LicenseFilters { get; } = [];
@@ -162,6 +164,12 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
             Selected = null;
             if (_loaded) _ = LookAtSettingsAsync(keep: true);
         }
+        // and so has what starts with Windows — read again as it opens
+        if (IsStartupOpen)
+        {
+            Selected = null;
+            if (_loaded) _ = LookAtStartupAsync();
+        }
     }
 
     partial void OnSearchChanged(string value) => Apply();
@@ -213,6 +221,11 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
                 break;
             case string copyKey when copyKey.StartsWith("settings-copy:", StringComparison.Ordinal) && int.TryParse(copyKey[14..], out var copyId):
                 await OpenSettingsByIdAsync(null, copyId);
+                break;
+            // 2.0.0: what starts with Windows
+            case "startup":
+                Search = "";
+                SelectedFilter = StartupFilter;
                 break;
         }
     }
@@ -357,6 +370,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         RebuildDetail();
         // 2.0.0: the settings files here, against their copies (one changed here is kept by itself)
         await LookAtSettingsAsync(keep: true);
+        // 2.0.0: what starts with Windows here, against the entries (their files here)
+        await LookAtStartupAsync();
     }
 
     /// <summary>An entry's file on this computer (filled in; 1.5.14: on a drive's letter here) and whether it's there.</summary>
@@ -501,7 +516,7 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
     {
         var f = SelectedFilter;
         // 2.0.0: settings files are a view of their own
-        if (ReferenceEquals(f, SettingsFilesFilter)) return false;
+        if (ReferenceEquals(f, SettingsFilesFilter) || ReferenceEquals(f, StartupFilter)) return false;
         if (f.Payload is SoftwareKind kind && s.Kind != kind) return false;
         if (ReferenceEquals(f, MustHaveFilter) && !s.MustHave) return false;
         if (ReferenceEquals(f, MissingFilter) && !IsMissingHere(s)) return false;
@@ -603,6 +618,8 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
         }
         else if (SelectedFilter.Payload is SoftwareKind shown && shown != k) SelectedFilter = AllFilter;
         else if (SelectedFilter.Key.StartsWith("lic:", StringComparison.Ordinal)) SelectedFilter = AllFilter;
+        // 2.0.0: settings files and what starts with Windows are views of their own (no list to show it in)
+        else if (IsSettingsOpen || IsStartupOpen) SelectedFilter = AllFilter;
         Selected = s;
         NameFocusRequested?.Invoke();
     }

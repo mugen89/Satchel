@@ -196,6 +196,9 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
   VS Code's or Windows Terminal's settings, any file) with copies from each place: how each stands here, *What changed*
   line by line, a change kept by itself, *Put the newest copy here* (or any copy) with Undo, and all of them at once on
   a new computer.
+* **Starts with Windows** (2.0.0) — what Windows starts on this PC as you sign in (the Run keys, the Startup folders,
+  apps' startup tasks), each with what it's for from its Software entry; the ones turned off and those whose file is
+  gone marked, one that isn't in Software added in a click. Only read.
 
 **Contacts** — phones, emails, address, birthday, photo; vCard import/export.
 **Gift ideas** (2.0.0): on a contact's page — mark one given (and add it in Money), see what you gave before and what
@@ -997,9 +1000,10 @@ budget (an entry for a project, what counts, the card, Add an expense, Money's e
 ideas (written, given and added in Money, what was given and what it cost, a name day in the calendar, Birthdays and
 the dashboard, the reminder a week before) and Software's settings files (the comparison, how a file stands, kept by
 itself and by hand, put here with a backup and Undo, a new computer, deleted and put back — only files in the test's
-folder), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
-`Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`,
-`Streak`, `Budget`, `Gift` or `Settings`).
+folder) and what starts with Windows (commands split, shortcuts, Task Manager's on and off, the entry each one is, one
+added to Software — a made-up list; this PC's only read), with screenshots in light and dark (`--debug-v200-only
+<part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`,
+`Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`, `Streak`, `Budget`, `Gift`, `Settings` or `Startup`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

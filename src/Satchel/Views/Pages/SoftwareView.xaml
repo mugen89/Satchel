@@ -769,6 +769,85 @@
             </Grid>
         </DockPanel>
 
+        <!-- ===== 2.0.0: what starts with Windows on this PC (read only), with what each is for ===== -->
+        <DockPanel x:Name="StartupView" Grid.Column="1" Grid.ColumnSpan="2" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}"
+                   Visibility="{Binding IsStartupOpen, Converter={StaticResource BoolToVis}}">
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,8" MinTitleWidth="240">
+                <StackPanel>
+                    <TextBlock Text="Starts with Windows" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding StartupCaption}" Style="{StaticResource Caption}" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Content="Look again" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding LookAtStartupCommand}" Margin="0,0,8,6"
+                            ToolTip="Read the startup places again" />
+                    <Button Content="Startup apps in Windows" b:Ui.Icon="{x:Static core:Glyphs.OpenExternal}" Command="{Binding OpenWindowsStartupSettingsCommand}" Margin="0,0,0,6"
+                            ToolTip="Windows' Settings → Apps → Startup: where one is turned on or off (Satchel only reads them)" />
+                </WrapPanel>
+            </c:HeaderBar>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,0,0,12"
+                       Text="Read from the registry's Run keys, the Startup folders and apps' startup tasks — nothing is changed here. What each is for comes from its Software entry." />
+
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,12,0,0" Text="Nothing starts with Windows on this computer — or it couldn't be read."
+                       Visibility="{Binding HasStartupRows, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                <ItemsControl x:Name="StartupList" ItemsSource="{Binding StartupRows}" Focusable="False" MaxWidth="980" HorizontalAlignment="Left">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:StartupRow}">
+                            <Border x:Name="row" Background="Transparent" Padding="10,9" Margin="0,0,0,2" CornerRadius="{DynamicResource RadiusSmall}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Border Style="{StaticResource Pill}" Background="{DynamicResource WarningSubtleBrush}" Padding="8,2" Margin="0,0,8,0"
+                                                Visibility="{Binding FileMissing, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="The file isn't there" FontSize="11.5" />
+                                        </Border>
+                                        <Border Style="{StaticResource Pill}" Background="{DynamicResource SegmentBrush}" Padding="8,2" Margin="0,0,8,0"
+                                                Visibility="{Binding IsOff, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="Turned off" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </Border>
+                                        <Button Style="{StaticResource GhostButton}" Content="Add to Software" b:Ui.Icon="{x:Static core:Glyphs.Add}" Padding="10,0" MinHeight="30"
+                                                Command="{Binding DataContext.AddStartupToSoftwareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding IsInSoftware, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
+                                                ToolTip="An entry for it in Software, to say what it's for" />
+                                        <Button Style="{StaticResource GhostButton}" Content="Open" Padding="10,0" MinHeight="30"
+                                                Command="{Binding DataContext.OpenStartupItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                Visibility="{Binding IsInSoftware, Converter={StaticResource BoolToVis}}" ToolTip="Its Software entry" />
+                                    </StackPanel>
+                                    <Grid DockPanel.Dock="Left" Width="32" Height="32" VerticalAlignment="Top" Margin="0,2,14,0">
+                                        <ContentControl Content="{Binding Item}" ContentTemplate="{StaticResource SoftwareIcon}" Focusable="False" IsTabStop="False"
+                                                        Visibility="{Binding IsInSoftware, Converter={StaticResource BoolToVis}}" />
+                                        <Border CornerRadius="8" Background="{DynamicResource SegmentBrush}" Visibility="{Binding IsInSoftware, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                            <TextBlock Text="{x:Static core:Glyphs.Power}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource TextMutedBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </Grid>
+                                    <StackPanel x:Name="text">
+                                        <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="purpose" Text="{Binding Purpose}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                        <TextBlock Text="{Binding Command}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding Command}" />
+                                        <TextBlock Text="{Binding Where}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextFaintBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="row" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsInSoftware}" Value="False">
+                                    <Setter TargetName="purpose" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                    <Setter TargetName="purpose" Property="FontStyle" Value="Italic" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsOff}" Value="True">
+                                    <Setter TargetName="text" Property="Opacity" Value="0.6" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+
         <!-- ===== The entry ===== -->
         <Border Grid.Column="2" Width="{Binding (core:LayoutState.Of).DetailPanelWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource Multiply}, ConverterParameter=1.25}"
                 Style="{StaticResource DetailPanel}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
