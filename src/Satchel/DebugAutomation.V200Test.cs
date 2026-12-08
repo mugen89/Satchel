@@ -62,6 +62,7 @@ namespace Satchel;
 /// Files where they make sense (DebugAutomation.V200FileBoxes.cs): FileBoxAdd, FileBoxUse, FileBoxPanels, FileBoxLook.
 /// Satchel's own picture gallery (DebugAutomation.V200Gallery.cs): GalleryStore, GalleryPick, GalleryManage, GalleryLook.
 /// More widgets (DebugAutomation.V200Widgets.cs): WidgetTrack, WidgetHome, WidgetMore, WidgetLook.
+/// A gallery to add widgets (DebugAutomation.V200AddWidgets.cs): AddWidgetsGallery, AddWidgetsLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -299,6 +300,8 @@ internal static partial class DebugAutomation
                          ("WidgetHome", () => WidgetHome200Async(vm, dir, log)),
                          ("WidgetMore", () => WidgetMore200Async(vm, dir, log)),
                          ("WidgetLook", () => WidgetLook200Async(window, vm, dir, log)),
+                         ("AddWidgetsGallery", () => AddWidgetsGallery200Async(window, vm, dir, log)),
+                         ("AddWidgetsLook", () => AddWidgetsLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

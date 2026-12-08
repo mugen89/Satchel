@@ -88,7 +88,9 @@ and **continue listening** (the audiobooks on the go, ▶ where you stopped). A 
 on the dashboard, and steps aside while its tab is private and hidden.
 * **Customize** (`Esc` when done): drag a widget to move it — it lands in the spot closest to where you hold it — and
   drag its corner to resize: the width snaps to columns, the height to 10 px (a widget given a fixed height shows more
-  rows and scrolls; double-click the corner to fit the content again). Hide widgets or add them back from the bar.
+  rows and scrolls; double-click the corner to fit the content again). Hide widgets or add them back from the bar —
+  (2.0.0) a gallery: each widget as a small preview with a line on what it shows, grouped like your sidebar (General,
+  Organize, Keep… — a tab moved to another group takes its widgets along), one group at a time.
 * **Profiles** — different setups of widgets (say *Work* and *Evening*), each with its own widgets, order and sizes.
   Pick an icon for a profile and it gets a one-click shortcut in the top bar; `Alt+1 … 9` switches between all of them.
 

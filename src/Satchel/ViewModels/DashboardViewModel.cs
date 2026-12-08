@@ -129,6 +129,10 @@ public abstract partial class WidgetViewModel : ObservableObject
         "audiobooks" => "Music",
         _ => null
     };
+    /// <summary>2.0.0: the gallery's line on what the widget shows, and the shape of its small preview.</summary>
+    public string Blurb => WidgetGallery.Blurb(Key);
+    public WidgetSketch Sketch => WidgetGallery.Sketch(Key);
+
     public virtual int DefaultSpan => 1;
     public virtual string? ActionText => null;
     public virtual string? ActionPage => null;
@@ -715,7 +719,55 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
     partial void OnIsCustomizingChanged(bool value)
     {
         foreach (var w in _all) w.NotifyCustomizing();
+        // the sidebar's groups may have changed since
+        if (value) RebuildGallery();
     }
+
+    // ----- 2.0.0: the gallery to add widgets -----
+
+    /// <summary>The widgets not on the dashboard, grouped like the sidebar: the top of it first ("General"), then its groups in order.</summary>
+    public ObservableCollection<WidgetGroup> GalleryGroups { get; } = [];
+
+    /// <summary>Every widget there is (for the checks).</summary>
+    internal IReadOnlyList<WidgetViewModel> AllWidgets => _all;
+
+    /// <summary>The group whose widgets the gallery shows.</summary>
+    [ObservableProperty] private WidgetGroup? _galleryGroup;
+
+    /// <summary>The group last picked (by name), shown again while it has widgets.</summary>
+    private string? _galleryPick;
+    private bool _buildingGallery;
+
+    private void RebuildGallery()
+    {
+        var layout = SidebarLayout.Parse(_settings.Current.SidebarGroups);
+        var groups = HiddenWidgets.GroupBy(GroupOf, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(g => layout.Rank(g.Key)).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => new WidgetGroup(g.Key, g.OrderBy(w => w.Title, StringComparer.CurrentCultureIgnoreCase), PickGroup))
+            .ToList();
+        _buildingGallery = true;
+        try
+        {
+            GalleryGroups.Clear();
+            foreach (var g in groups) GalleryGroups.Add(g);
+            var pick = groups.FirstOrDefault(g => _galleryPick != null && g.Name.Equals(_galleryPick, StringComparison.CurrentCultureIgnoreCase)) ?? groups.FirstOrDefault();
+            if (pick != null) pick.IsSelected = true;
+            GalleryGroup = pick;
+        }
+        finally { _buildingGallery = false; }
+    }
+
+    private void PickGroup(WidgetGroup group)
+    {
+        foreach (var g in GalleryGroups)
+            if (g != group) g.IsSelected = false;
+        GalleryGroup = group;
+        if (!_buildingGallery) _galleryPick = group.Name;
+    }
+
+    /// <summary>The sidebar group of the tab a widget goes with, as the sidebar has it now ("" = the top of the sidebar).</summary>
+    internal static string GroupOf(WidgetViewModel w) =>
+        WidgetGallery.TabOf(w) is { } tab && BinViewModel.TabItems.TryGetValue(tab, out var nav) ? nav.Section : "";
 
     public bool HasHidden => HiddenWidgets.Count > 0;
 
@@ -833,6 +885,7 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
             else HiddenWidgets.Add(w);
         }
         OnPropertyChanged(nameof(HasHidden));
+        RebuildGallery();
     }
 
     /// <summary>The widget's tab is private and hidden (or, for Gamble, turned off): it steps aside, keeping its place.</summary>
@@ -1067,6 +1120,7 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         Widgets.Remove(w);
         HiddenWidgets.Add(w);
         OnPropertyChanged(nameof(HasHidden));
+        RebuildGallery();
         SaveLayout();
     }
 
@@ -1078,6 +1132,7 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         HiddenWidgets.Remove(w);
         Widgets.Add(w);
         OnPropertyChanged(nameof(HasHidden));
+        RebuildGallery();
         SaveLayout();
         // Its own data was left unread while it was off the dashboard.
         if (w.HasOwnData) _ = RefreshWidgetAsync(w);

@@ -33,6 +33,8 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   or renews next), *Home & car* (the jobs late or due soon, Done with Undo), *Meals* (today's and tomorrow's, ticked as
   cooked), *A highlight*, *Recently changed* and *Continue listening* (audiobooks, ▶ where you stopped). Add them from
   the dashboard's Customize bar.
+- **A gallery to add widgets** — Customize → *Add widgets* shows each widget as a small preview with a line on what it
+  shows, grouped like your sidebar (one group at a time); a click adds it.
 
 ### Fixed
 
