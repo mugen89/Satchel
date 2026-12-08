@@ -73,7 +73,9 @@ live 2FA codes, password health, calendar, stats, birthdays, active projects, co
 countdowns, a daily quote and, if you add them, world clocks, *rediscover* (a random old note) and the music player.
 More to add from the bar (1.5.1): **upcoming bills** (1.5.2: bills, subscriptions and loan instalments due in the
 next week or month — a Week / Month switch it remembers — what they come to, a bar per day, ✓ to mark one paid with
-Undo), **subscriptions** (a month and a year, by kind, the next to renew), **net worth**,
+Undo; (2.0.0) *will the money be there?* — each account that pays something, what's in it now and after, and a ⚠ on a
+payment that would take it below zero, below the floor you set in the account (*Warn me below*) or a card past its
+limit; the bell says so a week ahead), **subscriptions** (a month and a year, by kind, the next to renew), **net worth**,
 **savings goals** (put money aside from the dashboard), **budgets**, **GitHub** (repositories with their newest
 release and the latest releases, each one opening on GitHub), **following on GitHub** (1.5.3: other people's projects
 you follow, the ones with a new release first), **up next to watch** (✓ for watched, with Undo),
@@ -262,7 +264,8 @@ it cost; a name day on each contact, and a reminder a week before a birthday or 
   month for how they went, and suggestions for categories without one.
 * **Accounts** — balances (opening balance + entries), net worth (minus loans, plus money lent), drag to reorder, move
   money between them (W; not spending unless you say so), *Check* to compare with reality and correct the books,
-  archive, a link to the Vault entry with the IBAN or card.
+  archive, a link to the Vault entry with the IBAN or card; (2.0.0) *Warn me below* — what to keep in it, for
+  Upcoming bills' warnings.
 * **Goals** — savings targets with progress, what to save each month for the date, *Bought it* (optionally into the
   ledger).
 * **Loans** — borrowed or lent, payments split into interest and principal, the full schedule, the payout recorded so

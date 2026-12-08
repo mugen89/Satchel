@@ -20,15 +20,17 @@ public sealed class ReminderService
     private readonly HealthService _health;
     private readonly EpisodeService _episodes;
     private readonly HabitService _habits;
+    private readonly Ledger _ledger;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly HashSet<string> _fired = [];
     private bool _checking;
     private DateTime _slowCheckAt = DateTime.MinValue;
 
     public ReminderService(DataStore store, SettingsService settings, ToastService toasts, NotificationService notifications, HealthService health, EpisodeService episodes,
-        HabitService habits)
+        HabitService habits, Ledger ledger)
     {
         _habits = habits;
+        _ledger = ledger;
         _store = store;
         _settings = settings;
         _toasts = toasts;
@@ -147,6 +149,7 @@ public sealed class ReminderService
                 await CheckMetersAsync(now);
                 await CheckLicensesAsync(now);
                 await CheckTripsAsync(now);
+                await CheckMoneyAheadAsync(now);
             }
         }
         catch (Exception ex)
@@ -157,6 +160,29 @@ public sealed class ReminderService
         finally
         {
             _checking = false;
+        }
+    }
+
+    /// <summary>
+    /// 2.0.0 (43): will the money be there? A week ahead, once per account and day: a payment that would take the account it's
+    /// paid from below zero — below the floor you chose for it, a card past its limit — counting what's due before it and
+    /// what's already in the ledger dated ahead. Not while Money is private and hidden (it's said after).
+    /// </summary>
+    private async Task CheckMoneyAheadAsync(DateTime now)
+    {
+        if (PrivacyState.IsTabHidden("Money")) return;
+        var d = await _ledger.LoadAsync();
+        var today = now.Date;
+        var to = today.AddDays(ViewModels.MoneyAhead.BellDays - 1);
+        var ahead = ViewModels.MoneyAhead.Work(d, ViewModels.UpcomingBillsWidget.RowsFor(d, today, to), today, to);
+        foreach (var a in ahead.Accounts.Where(a => a.IsShort))
+        {
+            var row = a.FirstShort!;
+            var day = row.Date.Date < today ? today : row.Date.Date;
+            if (!FirstTime($"short{a.Account.Id}:{Day(day)}")) continue;
+            Raise(new ReminderInfo($"{a.Name} may run short",
+                $"{row.Name} ({row.AmountText}) {ViewModels.MoneyAhead.When(row)} would take it to {ViewModels.MoneyAhead.Money(a.ShortAt, a.Currency)} — {a.Below}",
+                "Money", row.Bill?.Id ?? (object)"Loans"));
         }
     }
 

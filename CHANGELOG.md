@@ -38,6 +38,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Bills paid automatically** — a bill or subscription set to *Paid automatically* pays itself on its due date: the
   payment is logged on that date (into the ledger too), with a toast and Undo. Due dates that came while Satchel was
   closed are caught up when it opens.
+- **Will the money be there?** — Upcoming bills shows each account that pays something in the week or month: what's
+  in it now and what's left after. A payment that would take an account below zero, below the floor you set for it
+  (*Warn me below*, in the account) or a card past its limit gets a ⚠, and the bell says so a week ahead.
 
 ### Fixed
 

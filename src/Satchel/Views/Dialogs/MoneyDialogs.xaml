@@ -477,6 +477,9 @@
                         <TextBlock Text="Credit limit" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding CreditLimitText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Optional" MinHeight="34" />
                     </StackPanel>
+                    <TextBlock Text="Warn me below" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding FloorText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Optional" MinHeight="34" />
+                    <TextBlock Text="{Binding FloorHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
                     <TextBlock Text="Its details in the Vault (IBAN, card, login)" Style="{StaticResource FieldLabel}" />
                     <ComboBox ItemsSource="{Binding VaultChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding VaultProfileId}" MinHeight="34" />
                     <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />

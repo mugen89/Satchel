@@ -64,6 +64,7 @@ namespace Satchel;
 /// More widgets (DebugAutomation.V200Widgets.cs): WidgetTrack, WidgetHome, WidgetMore, WidgetLook.
 /// A gallery to add widgets (DebugAutomation.V200AddWidgets.cs): AddWidgetsGallery, AddWidgetsLook.
 /// Upcoming bills: paid automatically (DebugAutomation.V200AutoPay.cs): AutoPayDue, AutoPayPages.
+/// Upcoming bills: will the money be there? (DebugAutomation.V200MoneyAhead.cs): AheadWidget, AheadBell, AheadLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -305,6 +306,9 @@ internal static partial class DebugAutomation
                          ("AddWidgetsLook", () => AddWidgetsLook200Async(window, vm, dir, log)),
                          ("AutoPayDue", () => AutoPayDue200Async(vm, dir, log)),
                          ("AutoPayPages", () => AutoPayPages200Async(window, vm, dir, log)),
+                         ("AheadWidget", () => AheadWidget200Async(vm, log)),
+                         ("AheadBell", () => AheadBell200Async(vm, log)),
+                         ("AheadLook", () => AheadLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

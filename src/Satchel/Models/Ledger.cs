@@ -111,6 +111,8 @@ public partial class MoneyAccount : Entity
     [ObservableProperty][property: Encrypted] private string _name = "";
     [ObservableProperty][property: Encrypted] private string _openingText = "0";
     [ObservableProperty][property: Encrypted] private string _creditLimitText = "";
+    /// <summary>2.0.0 (43): Upcoming bills and the bell warn when a payment would take it below this ("" = below zero; a card: past its limit).</summary>
+    [ObservableProperty][property: Encrypted] private string _floorText = "";
     [ObservableProperty][property: Encrypted] private string _note = "";
     [ObservableProperty] private MoneyAccountType _type = MoneyAccountType.Checking;
     [ObservableProperty] private string _color = "teal";
@@ -128,6 +130,9 @@ public partial class MoneyAccount : Entity
 
     [NotMapped] public decimal Opening { get => Amounts.Read(OpeningText); set => OpeningText = Amounts.Write(value); }
     [NotMapped] public decimal? CreditLimit { get => Amounts.ReadOptional(CreditLimitText); set => CreditLimitText = Amounts.Write(value); }
+    [NotMapped] public decimal? Floor { get => Amounts.ReadOptional(FloorText); set => FloorText = Amounts.Write(value); }
+    /// <summary>2.0.0 (43): a payment that leaves it below this is short — the floor you chose, else zero; a card: its limit (without one, never).</summary>
+    [NotMapped] public decimal? WarnBelow => Floor ?? (Type != MoneyAccountType.CreditCard ? 0m : CreditLimit is > 0 ? -CreditLimit : null);
     [NotMapped] public string Glyph => Icon.Length > 0 ? Icon : TypeGlyph(Type);
 
     public static string TypeGlyph(MoneyAccountType type) => type switch

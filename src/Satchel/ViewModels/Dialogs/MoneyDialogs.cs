@@ -813,6 +813,7 @@ public sealed partial class AccountDialogViewModel : DialogViewModel
         _openingText = account != null ? Amounts.Edit(account.Opening) : "";
         _openingDate = account?.OpeningDate ?? DateTime.Today;
         _creditLimitText = Amounts.Edit(account?.CreditLimit);
+        _floorText = Amounts.Edit(account?.Floor);
         _isDefault = account?.IsDefault ?? data?.OpenAccounts.Any() != true;
         _excludeFromTotals = account?.ExcludeFromTotals ?? false;
         _note = account?.Note ?? "";
@@ -832,6 +833,9 @@ public sealed partial class AccountDialogViewModel : DialogViewModel
     public List<Choice<int>> VaultChoices { get; }
     public IReadOnlyList<ColorOption> Colors => Palettes.Tags;
     public bool IsCredit => Type == MoneyAccountType.CreditCard;
+    /// <summary>2.0.0 (43): under "Warn me below".</summary>
+    public string FloorHint => "Upcoming bills and the bell warn when a payment would take it below this — empty: "
+                               + (IsCredit ? "past its credit limit." : "below zero.");
 
     public static IReadOnlyList<Choice<MoneyAccountType>> Types { get; } =
         Enum.GetValues<MoneyAccountType>().Select(t => new Choice<MoneyAccountType>(t, MoneyAccount.TypeName(t), MoneyAccount.TypeGlyph(t))).ToList();
@@ -842,13 +846,18 @@ public sealed partial class AccountDialogViewModel : DialogViewModel
     [ObservableProperty] private string _openingText;
     [ObservableProperty] private DateTime _openingDate;
     [ObservableProperty] private string _creditLimitText;
+    [ObservableProperty] private string _floorText;
     [ObservableProperty] private bool _isDefault;
     [ObservableProperty] private bool _excludeFromTotals;
     [ObservableProperty] private string _note;
     [ObservableProperty] private int _vaultProfileId;
     [ObservableProperty] private bool _isPrivate;
 
-    partial void OnTypeChanged(MoneyAccountType value) => OnPropertyChanged(nameof(IsCredit));
+    partial void OnTypeChanged(MoneyAccountType value)
+    {
+        OnPropertyChanged(nameof(IsCredit));
+        OnPropertyChanged(nameof(FloorHint));
+    }
 
     [RelayCommand] private void SetType(MoneyAccountType t) => Type = t;
     [RelayCommand] private void SetColor(string? c) { if (c != null) Color = c; }
@@ -867,6 +876,7 @@ public sealed partial class AccountDialogViewModel : DialogViewModel
         a.Opening = Amounts.Parse(OpeningText) ?? 0;
         a.OpeningDate = OpeningDate.Date;
         a.CreditLimit = IsCredit ? Amounts.Parse(CreditLimitText) : null;
+        a.Floor = Amounts.Parse(FloorText);
         a.IsDefault = IsDefault;
         a.ExcludeFromTotals = ExcludeFromTotals;
         a.Note = Note.Trim();

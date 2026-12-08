@@ -32,6 +32,9 @@ public sealed record UpcomingRow(DateTime Date, string Name, decimal Amount, str
     };
 
     public string DetailText => KindText + (AutoPay ? " · auto-pay" : "");
+    /// <summary>2.0.0 (43): this payment leaves the account it's paid from short — what to say.</summary>
+    public string? ShortTip { get; init; }
+    public bool IsShort => ShortTip != null;
     public string PayTip => IsEstimate ? "Paid — say what it came to" : $"Paid ({AmountText})";
     public string OpenTip => Loan != null ? "Open it in Money → Loans" : "Open it in Money → Bills";
 }
@@ -55,6 +58,8 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
     public ObservableCollection<UpcomingRow> Items { get; } = [];
     /// <summary>Every day of the period, for the strip of bars.</summary>
     public ObservableCollection<DueDay> Days { get; } = [];
+    /// <summary>2.0.0 (43): the accounts that pay something in the period — what's in each now, what's left after.</summary>
+    public ObservableCollection<AccountAhead> Accounts { get; } = [];
 
     [ObservableProperty] private string _totalText = "";
     [ObservableProperty] private string _rangeText = "";
@@ -62,6 +67,7 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
     [ObservableProperty] private string _overdueText = "";
     [ObservableProperty] private string _moreText = "";
     [ObservableProperty] private string _nothingText = "";
+    [ObservableProperty] private string _shortText = "";
 
     /// <summary>The next month rather than the next 7 days.</summary>
     public bool IsMonth => Owner.Settings.Current.DashboardBillsPeriod == "month";
@@ -69,6 +75,8 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
     public bool HasOverdue => OverdueText.Length > 0;
     public bool HasMore => MoreText.Length > 0;
     public bool HasNothing => NothingText.Length > 0;
+    public bool HasShort => ShortText.Length > 0;
+    public bool HasAccounts => Accounts.Count > 0;
 
     private LedgerData? _ledger;
     private bool _paying;
@@ -76,33 +84,24 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
     /// <summary>The days covered: today and the next six, or up to the day before the same date next month.</summary>
     public static (DateTime From, DateTime To) Period(bool month, DateTime today) => (today.Date, month ? today.Date.AddMonths(1).AddDays(-1) : today.Date.AddDays(6));
 
-    public override void Update(DashboardData data)
+    /// <summary>
+    /// What's due up to <paramref name="to"/>: what's overdue once each (paying it catches it up), then every due date from
+    /// <paramref name="from"/> — "Paid" on the first one — and each loan's next instalment. A loan lent out is money coming in,
+    /// not a bill.
+    /// </summary>
+    public static List<UpcomingRow> RowsFor(LedgerData d, DateTime from, DateTime to, IReadOnlyDictionary<int, VaultProfile>? profiles = null)
     {
-        Items.Clear();
-        Days.Clear();
-        _ledger = data.Money;
-        var active = data.Money?.Subscriptions.Where(s => s.IsActive).ToList() ?? [];
-        // A loan lent out is money coming in, not a bill.
-        var loans = data.Money?.Loans.Where(l => l.Status == LoanStatus.Active && !l.IsLentOut).ToList() ?? [];
-        if (data.Money is not { } d || (active.Count == 0 && loans.Count == 0))
-        {
-            TotalText = RangeText = OtherText = OverdueText = MoreText = NothingText = "";
-            Raise();
-            IsEmpty = true;
-            return;
-        }
         var today = DateTime.Today;
-        var (from, to) = Period(IsMonth, today);
-        var profiles = data.Profiles.ToDictionary(p => p.Id);
+        var active = d.Subscriptions.Where(s => s.IsActive).ToList();
+        var loans = d.Loans.Where(l => l.Status == LoanStatus.Active && !l.IsLentOut).ToList();
         UpcomingRow Row(Subscription s, DateTime date, bool canPay)
         {
-            var p = s.VaultProfileId is int id && profiles.TryGetValue(id, out var profile) ? profile : null;
+            var p = s.VaultProfileId is int id && profiles?.TryGetValue(id, out var profile) == true ? profile : null;
             return new UpcomingRow(date, s.Name, s.Amount, s.Currency, s.Color, s.Kind == MoneyKind.Bill ? "Bill" : "Subscription", s, null,
                 p?.Image, p?.Icon is { Length: > 0 } icon ? icon : null, canPay);
         }
 
         var rows = new List<UpcomingRow>();
-        // What's overdue once each (paying it catches it up), then every due date in the period — "Paid" on the first one.
         foreach (var s in active.Where(s => s.NextDue.Date < today)) rows.Add(Row(s, s.NextDue.Date, true));
         foreach (var o in MoneyBillsViewModel.Occurrences(active, from, to)) rows.Add(Row(o.Item, o.Date, o.Date == o.Item.NextDue.Date));
         foreach (var loan in loans)
@@ -112,7 +111,33 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
             var amount = Math.Min(state.Instalment, state.Remaining + Math.Round(state.Remaining * loan.Rate / 1200m, 2));
             rows.Add(new UpcomingRow(instalment.Date, loan.Name, amount, d.Currency, loan.Color, "Loan", null, loan, null, Glyphs.Bank, false));
         }
-        rows = rows.OrderBy(r => r.Date).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return rows.OrderBy(r => r.Date).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    public override void Update(DashboardData data)
+    {
+        Items.Clear();
+        Days.Clear();
+        Accounts.Clear();
+        _ledger = data.Money;
+        if (data.Money is not { } d || (!d.Subscriptions.Any(s => s.IsActive) && !d.Loans.Any(l => l.Status == LoanStatus.Active && !l.IsLentOut)))
+        {
+            TotalText = RangeText = OtherText = OverdueText = MoreText = NothingText = ShortText = "";
+            Raise();
+            IsEmpty = true;
+            return;
+        }
+        var today = DateTime.Today;
+        var (from, to) = Period(IsMonth, today);
+        var active = d.Subscriptions.Where(s => s.IsActive).ToList();
+        var rows = RowsFor(d, from, to, data.Profiles.ToDictionary(p => p.Id));
+
+        // 2.0.0 (43): will the money be there — each account that pays something, now and after; a payment that leaves it short says so.
+        var ahead = MoneyAhead.Work(d, rows, today, to);
+        rows = [.. rows.Select(r => ahead.Tips.TryGetValue(r, out var tip) ? r with { ShortTip = tip } : r)];
+        var shown = ahead.Accounts.Take(Math.Max(3, ahead.Accounts.Count(a => a.IsShort))).ToList();
+        foreach (var a in shown) Accounts.Add(a);
+        ShortText = MoneyAhead.ShortText(ahead.Accounts);
 
         // What it comes to, per currency (yours first — no conversion, the same as Money → Bills); what's overdue apart.
         var main = d.Currency;
@@ -167,6 +192,8 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
         OnPropertyChanged(nameof(HasOverdue));
         OnPropertyChanged(nameof(HasMore));
         OnPropertyChanged(nameof(HasNothing));
+        OnPropertyChanged(nameof(HasShort));
+        OnPropertyChanged(nameof(HasAccounts));
     }
 
     /// <summary>"week" or "month" — kept in the settings, so the dashboard opens the way you left it.</summary>
