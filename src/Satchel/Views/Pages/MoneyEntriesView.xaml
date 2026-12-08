@@ -59,6 +59,10 @@
             <ComboBox Width="170" ItemsSource="{Binding AccountChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding AccountId}" Margin="0,0,8,8" MinHeight="32" />
             <TextBox Style="{StaticResource SearchBox}" Width="220" MinHeight="32" Margin="0,0,8,8" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=200}"
                      b:Ui.Placeholder="Search, or an amount" b:Ui.EscapeCommand="{Binding ClearFiltersCommand}" />
+            <!-- 2.0.0: only a project's entries (from its Budget): a click shows them all -->
+            <ToggleButton Style="{StaticResource Chip}" IsChecked="{Binding HasProjectFilter, Mode=OneWay}" Content="{Binding ProjectFilterText}" b:Ui.Icon="{x:Static core:Glyphs.Close}"
+                          Command="{Binding ClearProjectFilterCommand}" Margin="0,0,8,8" MinHeight="32" ToolTip="Only the entries for this project — a click shows them all"
+                          Visibility="{Binding HasProjectFilter, Converter={StaticResource BoolToVis}}" />
             <Button Style="{StaticResource LinkButton}" Content="Clear filters" Command="{Binding ClearFiltersCommand}" VerticalAlignment="Center" Margin="4,0,0,8"
                     Visibility="{Binding IsFiltered, Converter={StaticResource BoolToVis}}" />
         </WrapPanel>

@@ -234,6 +234,8 @@ public partial class MoneyEntry : Entity
     [ObservableProperty] private int? _spinMoveId;
     /// <summary>A document in the File vault (1.5.0): the invoice or receipt behind it.</summary>
     [ObservableProperty] private int? _vaultFileId;
+    /// <summary>2.0.0: the project it's for — the project's budget counts it.</summary>
+    [ObservableProperty] private int? _projectId;
 
     [NotMapped] public decimal Amount { get => Amounts.Read(AmountText); set => AmountText = Amounts.Write(Math.Abs(value)); }
     /// <summary>Negative for money out.</summary>

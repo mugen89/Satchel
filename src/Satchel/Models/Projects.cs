@@ -26,6 +26,10 @@ public partial class Project : Entity
     [ObservableProperty] private int? _taskListId;
     [ObservableProperty] private int? _notebookId;
     [ObservableProperty] private int? _boardId;
+    /// <summary>2.0.0: its budget ("" = none); what's spent is Money's entries set to it.</summary>
+    [ObservableProperty][property: Encrypted] private string _budgetText = "";
+
+    [NotMapped] public decimal? Budget { get => Amounts.ReadOptional(BudgetText); set => BudgetText = value is > 0 ? Amounts.Write(value) : ""; }
 
     // ----- computed by the view model -----
     [ObservableProperty][property: NotMapped] private int _taskTotal;

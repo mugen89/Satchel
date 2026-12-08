@@ -79,15 +79,39 @@ public sealed partial class EntryDialogViewModel : DialogViewModel
             _tags = entry.Tags;
             _excludeFromTotals = entry.ExcludeFromTotals;
             _isPrivate = entry.IsPrivate;
-            _showMore = entry.ItemName.Length > 0 || entry.Tags.Length > 0 || entry.ExcludeFromTotals;
+            _showMore = entry.ItemName.Length > 0 || entry.Tags.Length > 0 || entry.ExcludeFromTotals || entry.ProjectId != null;
             _accountTouched = true;
             _vaultFileId = entry.VaultFileId;
+            _projectId = entry.ProjectId ?? 0;
         }
+        // 2.0.0: the project it's for (the ones not done, and its own)
+        ProjectChoices = [new Choice<int>(0, "No project"), .. data.Projects.Where(p => p.IsOpen || p.Id == entry?.ProjectId).Select(p => new Choice<int>(p.Id, p.Name))];
         DayChips = MoneyChips.Days(_date);
         _quiet = false;
         FillCategories(entry?.CategoryId);
         Suggest();
         if (_vaultFileId != null) _ = LoadDocumentAsync();
+    }
+
+    // ----- 2.0.0: the project it's for (its budget counts it) -----
+
+    /// <summary>0: none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProjectText), nameof(HasProject))]
+    private int _projectId;
+    /// <summary>"For Kitchen shelves", under the heading.</summary>
+    public string ProjectText => ProjectChoices.FirstOrDefault(c => c.Value == ProjectId && ProjectId != 0) is { } c ? "For " + c.Label : "";
+    public bool HasProject => ProjectText.Length > 0;
+    public IReadOnlyList<Choice<int>> ProjectChoices { get; }
+    public bool HasProjects => ProjectChoices.Count > 1;
+    public string MoreText => HasProjects ? "Item, count, tags, project…" : "Item, count, tags…";
+
+    /// <summary>For a project (from its page): it's picked, and shown.</summary>
+    public void SelectProject(int id)
+    {
+        if (ProjectChoices.All(c => c.Value != id)) return;
+        ProjectId = id;
+        ShowMore = true;
     }
 
     // ----- a document from the File vault (1.5.0): the invoice or receipt behind it -----
@@ -348,7 +372,7 @@ public sealed partial class EntryDialogViewModel : DialogViewModel
             Date = Date, Amount = amount, Direction = Direction, Kind = _entry is { Kind: not EntryKind.Transfer } en ? en.Kind : EntryKind.Regular,
             CategoryId = (Category?.Value as MoneyCategory)?.Id, AccountId = Account.Id, PayeeName = Payee.Trim(), ItemName = Item.Trim(),
             Quantity = Count == 1 ? null : (double)Count, Note = Note, Tags = Tags, ExcludeFromTotals = ExcludeFromTotals, IsPrivate = IsPrivate,
-            BatchId = _entry?.BatchId ?? "", VaultFileId = VaultFileId
+            BatchId = _entry?.BatchId ?? "", VaultFileId = VaultFileId, ProjectId = ProjectId
         };
     }
 

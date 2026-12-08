@@ -66,7 +66,11 @@
                                      Command="{Binding SetDirectionCommand}" CommandParameter="in" />
                     </StackPanel>
                 </Border>
-                <TextBlock Text="{Binding Heading}" Style="{StaticResource MoneyDialogTitle}" VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource MoneyDialogTitle}" />
+                    <!-- 2.0.0: the project it's for -->
+                    <TextBlock Text="{Binding ProjectText}" Style="{StaticResource Caption}" Margin="0,2,0,0" Visibility="{Binding HasProject, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
             </DockPanel>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,22,0,0">
                 <StackPanel Orientation="Horizontal" Visibility="{Binding IsEdit, Converter={StaticResource BoolToVis}}">
@@ -148,7 +152,7 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-                    <ToggleButton Style="{StaticResource Chip}" IsChecked="{Binding ShowMore}" Content="Item, count, tags…" b:Ui.Icon="{x:Static core:Glyphs.More}" HorizontalAlignment="Left"
+                    <ToggleButton Style="{StaticResource Chip}" IsChecked="{Binding ShowMore}" Content="{Binding MoreText}" b:Ui.Icon="{x:Static core:Glyphs.More}" HorizontalAlignment="Left"
                                   Margin="0,12,0,0" MinHeight="28" />
                     <StackPanel Visibility="{Binding ShowMore, Converter={StaticResource BoolToVis}}">
                         <Grid>
@@ -174,6 +178,12 @@
                                       Margin="0,8,0,0" Visibility="{Binding HasItemChips, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="trip, work — separated by commas" MinHeight="34" />
+                        <!-- 2.0.0: the project it's for: its budget counts it -->
+                        <StackPanel Visibility="{Binding HasProjects, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="For a project" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding ProjectChoices}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding ProjectId}"
+                                      ToolTip="The project's budget counts it (Projects → the project → Budget)" />
+                        </StackPanel>
                         <DockPanel Margin="0,12,0,0">
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding ExcludeFromTotals}" />
                             <StackPanel>

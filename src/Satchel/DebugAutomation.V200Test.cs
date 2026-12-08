@@ -47,6 +47,7 @@ namespace Satchel;
 /// Notes: an outline beside long notes (DebugAutomation.V200Outline.cs): OutlineRead, OutlineShow, OutlineJump, OutlineLook.
 /// Notes: text from a picture (DebugAutomation.V200Ocr.cs): OcrRead, OcrNotes, OcrMenus, OcrLook.
 /// Tasks: streaks on repeating tasks (DebugAutomation.V200Streaks.cs): StreakCount, StreakHistory, StreakPages, StreakLook.
+/// Projects: a budget (DebugAutomation.V200Budget.cs): BudgetMoney, BudgetPage, BudgetLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -212,6 +213,9 @@ internal static partial class DebugAutomation
                          ("StreakHistory", () => StreakHistory200Async(log)),
                          ("StreakPages", () => StreakPages200Async(window, vm, log)),
                          ("StreakLook", () => StreakLook200Async(window, vm, dir, log)),
+                         ("BudgetMoney", () => BudgetMoney200Async(log)),
+                         ("BudgetPage", () => BudgetPage200Async(window, vm, log)),
+                         ("BudgetLook", () => BudgetLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

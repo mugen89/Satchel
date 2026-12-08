@@ -133,6 +133,8 @@ Up next show the same dates.
 (To do / In progress / Done, drag between columns), notes, resources (links with fetched titles), a log of
 updates, wins, blockers and decisions — and its own corkboard. A project's task list, notebook and board also
 appear in Tasks, Notes and Board.
+**A budget** (2.0.0): pick the project in a Money entry (*Item, count, tags, project…*) — the project's overview shows
+what's spent against its budget, the newest entries and *Add an expense*.
 
 **Mail** — your Gmail accounts, several at once: one inbox across all of them or one account at a time, conversations
 with the older messages folded, labels, stars, archive, delete, spam, and search (typing filters the copy on this PC;
@@ -984,9 +986,10 @@ or tag for all, done and deleted, each undone) and the outline beside long notes
 the text or under a button, jumping, where you are) and text from a picture (Windows reads pictures drawn for
 it — see-through, too wide, blank, not a picture — into a new note, a text note at the caret, a checklist, a code
 note) and streaks on repeating tasks (on time, late, the best; counted once from the ones done before; the flame on
-Tasks, the board and Today, the task's pane, the toasts; a drop on Done and a project's tasks repeat), with screenshots
-in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
-`Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr` or `Streak`).
+Tasks, the board and Today, the task's pane, the toasts; a drop on Done and a project's tasks repeat) and a project's
+budget (an entry for a project, what counts, the card, Add an expense, Money's entries for it), with screenshots in
+light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
+`Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`, `Streak` or `Budget`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

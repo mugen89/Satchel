@@ -240,7 +240,23 @@ public sealed partial class MoneyEntriesViewModel(MoneyViewModel owner) : MoneyS
     public bool IsLedgerEmpty => Data?.Entries.Count == 0;
     public bool IsCustom => Period == "custom";
     public bool CanStep => Period is "month";
-    public bool IsFiltered => CategoryId != 0 || AccountId != 0 || Direction != "all" || Query.Trim().Length > 0;
+    public bool IsFiltered => CategoryId != 0 || AccountId != 0 || Direction != "all" || Query.Trim().Length > 0 || ProjectFilterId != 0;
+
+    // ----- 2.0.0: one project's entries (from the project's Budget) -----
+
+    [ObservableProperty] private int _projectFilterId;
+    [ObservableProperty] private string _projectFilterName = "";
+    public bool HasProjectFilter => ProjectFilterId != 0;
+    public string ProjectFilterText => "For " + ProjectFilterName;
+
+    partial void OnProjectFilterIdChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasProjectFilter));
+        OnPropertyChanged(nameof(ProjectFilterText));
+        Apply();
+    }
+
+    [RelayCommand] private void ClearProjectFilter() => ProjectFilterId = 0;
 
     public static IReadOnlyList<Choice<string>> Periods { get; } =
         [new("month", "Month"), new("30", "Last 30 days"), new("year", "This year"), new("all", "Everything"), new("custom", "From … to …")];
@@ -315,6 +331,7 @@ public sealed partial class MoneyEntriesViewModel(MoneyViewModel owner) : MoneyS
         if (CategoryId == -1) list = list.Where(e => e.CategoryId == null && !e.IsTransfer);
         else if (CategoryId != 0) list = list.Where(e => e.CategoryId == CategoryId);
         if (AccountId != 0) list = list.Where(e => e.AccountId == AccountId || e.TransferAccountId == AccountId);
+        if (ProjectFilterId != 0) list = list.Where(e => e.ProjectId == ProjectFilterId);
         if (q.Length > 0)
         {
             var amount = Amounts.Parse(q);
@@ -384,6 +401,7 @@ public sealed partial class MoneyEntriesViewModel(MoneyViewModel owner) : MoneyS
         CategoryId = 0;
         AccountId = 0;
         Query = "";
+        ProjectFilterId = 0;
         _quiet = false;
         Apply();
     }
@@ -446,7 +464,23 @@ public sealed partial class MoneyEntriesViewModel(MoneyViewModel owner) : MoneyS
             Direction = "all";
             Query = "";
             CategoryId = category > 0 && Data?.CategoryById.ContainsKey(category) == true ? category : 0;
+            ProjectFilterId = 0;
             _quiet = false;
+            Apply();
+        }
+        // 2.0.0: from a project's Budget — every entry for it
+        else if (item is MoneyProjectEntries project)
+        {
+            _quiet = true;
+            Period = "all";
+            AccountId = 0;
+            Direction = "all";
+            Query = "";
+            CategoryId = 0;
+            ProjectFilterName = project.Name;
+            ProjectFilterId = project.ProjectId;
+            _quiet = false;
+            OnPropertyChanged(nameof(ProjectFilterText));
             Apply();
         }
     }

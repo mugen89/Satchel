@@ -145,7 +145,8 @@ internal static partial class DebugAutomation
                 $"with their buttons: {string.Join(", ", buttons.Where(b => b != null).Distinct())}");
             news.RunCommand.Execute(null);
             await Until(() => shell.SelectedItem?.Key == "Calendar", 30);
-            await Task.Delay(500);
+            // the day is shown once the Calendar has read its days: slower when the virus scanner is slow to close files
+            await Until(() => shell.GetPage<CalendarViewModel>("Calendar")?.Anchor == day, 100);
             var cal = shell.GetPage<CalendarViewModel>("Calendar");
             Check(log, !n.IsBellOpen && panel is { IsOpen: false } && shell.SelectedItem?.Key == "Calendar" && cal?.Anchor == day,
                 $"Open in the bell goes where the news is about (the Calendar at {cal?.Anchor:d}) and closes the bell");

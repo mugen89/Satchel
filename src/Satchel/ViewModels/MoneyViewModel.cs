@@ -14,6 +14,8 @@ namespace Satchel.ViewModels;
 
 /// <summary>Opens Money at a section (and maybe an item in it): from search, the palette, reminders and the dashboard.</summary>
 public sealed record MoneyTarget(string Section, object? Item = null);
+/// <summary>2.0.0: Entries, only a project's (from its Budget).</summary>
+public sealed record MoneyProjectEntries(int ProjectId, string Name);
 
 /// <summary>A new entry for a document in the File vault (1.5.0: "Record the payment in Money" on an invoice), filled in from it.</summary>
 public sealed record MoneyDocumentEntry(int FileId, decimal? Amount, DateTime Date, string Payee, string Note);

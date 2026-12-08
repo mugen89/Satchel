@@ -100,6 +100,8 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         if (!_loaded) await LoadAsync();
+        // 2.0.0: one asked for by its id that's newer than the list (made in another window, or by a test): the list is read again
+        else if (parameter is int wanted && All.All(p => p.Id != wanted)) await LoadAsync();
         else await RefreshStatsAsync();
         if (parameter is int id && All.FirstOrDefault(p => p.Id == id) is { } project) await OpenProject(project);
         else if (parameter is "new") await NewProject();
@@ -283,6 +285,8 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
         foreach (var m in Milestones) m.PropertyChanged += OnChildChanged;
         foreach (var t in AllTasks()) t.PropertyChanged += OnTaskChanged;
         UpdateSelectedStats();
+        // 2.0.0: its budget, and what's spent
+        await LoadBudgetAsync(p);
     }
 
     private static void Reset<T>(ObservableCollection<T> target, IEnumerable<T> items)
@@ -311,7 +315,8 @@ public sealed partial class ProjectsViewModel : PageViewModel, IDisposable
     {
         if (sender is not Project p) return;
         if (e.PropertyName is nameof(Project.Name) or nameof(Project.Description) or nameof(Project.Status) or nameof(Project.Color) or nameof(Project.Icon)
-            or nameof(Project.StartDate) or nameof(Project.DueDate) or nameof(Project.Cover) or nameof(Project.IsPinned) or nameof(Project.Tags))
+            or nameof(Project.StartDate) or nameof(Project.DueDate) or nameof(Project.Cover) or nameof(Project.IsPinned) or nameof(Project.Tags)
+            or nameof(Project.BudgetText))
         {
             if (e.PropertyName == nameof(Project.Status)) p.CompletedAt = p.Status == ProjectStatus.Done ? DateTime.Now : null;
             MarkDirty(p);

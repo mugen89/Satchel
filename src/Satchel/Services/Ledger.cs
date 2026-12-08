@@ -77,6 +77,8 @@ public sealed class LedgerData
         ItemById = items.ToDictionary(i => i.Id);
     }
 
+    /// <summary>2.0.0: the projects an entry can be for.</summary>
+    public List<ProjectChoice> Projects { get; init; } = [];
     public List<MoneyAccount> Accounts { get; }
     public List<MoneyCategory> Categories { get; }
     public List<MoneyPayee> Payees { get; }
@@ -507,7 +509,12 @@ public sealed class EntryDraft
     public bool IsPrivate { get; set; }
     /// <summary>A document in the File vault (1.5.0).</summary>
     public int? VaultFileId { get; set; }
+    /// <summary>2.0.0: the project it's for — 0 takes it off one; null leaves it as it was (what doesn't ask).</summary>
+    public int? ProjectId { get; set; }
 }
+
+/// <summary>2.0.0: a project an entry can be for (one that's done only when the entry is for it already).</summary>
+public sealed record ProjectChoice(int Id, string Name, bool IsOpen);
 
 public sealed record ImportReport(int Imported, int Skipped, List<string> Problems);
 
@@ -542,8 +549,26 @@ public sealed class Ledger
             db.MoneyAccounts.ToList(), db.MoneyCategories.ToList(), db.MoneyPayees.ToList(), db.MoneyItems.ToList(),
             db.MoneyEntries.OrderByDescending(e => e.Date).ThenByDescending(e => e.Id).ToList(),
             db.MoneyBudgets.ToList(), db.MoneyRules.ToList(), db.MoneyGoals.ToList(), db.MoneyLoans.ToList(), db.LoanPayments.ToList(),
-            db.Subscriptions.ToList(), currency, startDay, db.StockPortfolios.Where(p => !p.IsPractice && p.MoneyAccountId != null).ToList()));
+            db.Subscriptions.ToList(), currency, startDay, db.StockPortfolios.Where(p => !p.IsPractice && p.MoneyAccountId != null).ToList())
+        {
+            // 2.0.0: the projects an entry can be for (names are read here: they may be encrypted in the file)
+            Projects = db.Projects.ToList().Select(p => new ProjectChoice(p.Id, p.Name, p.Status != ProjectStatus.Done))
+                .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList()
+        });
     }
+
+    // ----- 2.0.0: a project's money -----
+
+    /// <summary>The entries set to a project (newest first; no transfers) and what they come to: out, less what came back in.</summary>
+    public async Task<(decimal Spent, List<LinkedMoneyEntry> Entries)> ForProjectAsync(int projectId)
+    {
+        var entries = await DescribeAsync(db => db.MoneyEntries.Where(e => e.ProjectId == projectId && e.Kind != EntryKind.Transfer)
+            .OrderByDescending(e => e.Date).ThenByDescending(e => e.Id).ToList());
+        var spent = await _store.RunAsync(db => db.MoneyEntries.Where(e => e.ProjectId == projectId && e.Kind != EntryKind.Transfer).ToList().Sum(e => -e.Signed));
+        return (spent, entries);
+    }
+
+    public Task<MoneyEntry?> EntryAsync(int id) => _store.RunAsync(db => db.MoneyEntries.FirstOrDefault(e => e.Id == id));
 
     // ----- first run -----
 
@@ -1154,6 +1179,7 @@ public sealed class Ledger
             if (d.BatchId.Length > 0) entry.BatchId = d.BatchId;
             entry.IsPrivate = d.IsPrivate;
             entry.VaultFileId = d.VaultFileId;
+            if (d.ProjectId is { } project) entry.ProjectId = project == 0 ? null : project;
 
             if (payee != null)
             {

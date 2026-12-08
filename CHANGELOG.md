@@ -131,11 +131,15 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   its due day) and your best: a flame and the count by it on Tasks and Today, a line in its pane, and the toast says
   it ("5 times in a row, your best yet"; done late, it starts again). The ones you have were counted from what you'd
   done before.
+- **Projects: a budget** — a Money entry can be for a project (Item, count, tags, project…); the project's overview
+  shows what's spent against its budget, with a bar that turns amber near it and red over it, the newest entries,
+  *Add an expense*, and *All of them in Money*.
 
 ### Fixed
 
 - Notes: a tag typed with its # ("#car") showed as "##car", and "#car" and "car" were listed as two tags.
 - Tasks: a repeating task dropped on Done on the board, or checked off in a project, didn't repeat.
+- Projects: a project opened from elsewhere that was made after the page loaded didn't open.
 
 ## 1.6.0 — 2026-12-04
 
