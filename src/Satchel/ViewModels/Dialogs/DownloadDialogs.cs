@@ -118,3 +118,37 @@ public sealed partial class DownloadVideoDialogViewModel : DialogViewModel
 
     protected override void OnClosing(object? result) => _cts?.Cancel();
 }
+
+/// <summary>
+/// 2.0.0 (46): a site wants you signed in — read it with your browser's sign-in? Asked once per site; gives the browser
+/// ("firefox"), or nothing: not now (asked again the next time).
+/// </summary>
+public sealed partial class SiteSignInDialogViewModel : DialogViewModel
+{
+    public SiteSignInDialogViewModel(string site, IReadOnlyList<SiteSignIns.Browser> browsers)
+    {
+        Site = site;
+        Browsers = browsers;
+        _browser = browsers.FirstOrDefault();
+    }
+
+    public string Site { get; }
+    public IReadOnlyList<SiteSignIns.Browser> Browsers { get; }
+    public bool HasChoice => Browsers.Count > 1;
+    public string Title => $"Read {Site} with your browser's sign-in?";
+    public string Message =>
+        $"{Site} wants you signed in for this video. yt-dlp, the free tool that reads the site, can use your {Site} sign-in from a browser on this PC "
+        + $"each time it reads one of {Site}'s videos (sign in there first). Satchel doesn't keep the sign-in: it stays in the browser.";
+    public string BrowserText => HasChoice ? "From:" : $"From {Browsers.FirstOrDefault()?.Name}";
+    public string Note => $"Asked once for {Site} — Videos → Downloads lists the sites, to forget one. Firefox works best: Chrome and Edge keep their sign-ins locked while they're open.";
+    public override double DialogWidth => 460;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AllowCommand))]
+    private SiteSignIns.Browser? _browser;
+
+    private bool CanAllow => Browser != null;
+
+    [RelayCommand(CanExecute = nameof(CanAllow))]
+    private void Allow() => Close(Browser!.Key);
+}

@@ -561,8 +561,11 @@ watching*, history, hide Shorts.
   refreshed, downloaded all at once.
 * **Other sites** — Dailymotion, the Internet Archive, Bilibili and the many other sites yt-dlp reads: saved here and
   played in the player straight from the site (yt-dlp finds the video's address when you click it: one file, or an HLS
-  stream), or downloaded for offline. A site that sends picture and sound only as separate pieces is offered as a
-  download instead; sites that want you signed in (Vimeo and Reddit at the moment) can't be read.
+  stream), or downloaded for offline. (2.0.0) Picture and sound sent as separate files (Bilibili, Instagram, some news
+  sites) play together, kept in step; a stream in many small pieces is offered as a download instead. (2.0.0) Sites
+  that want you signed in (Vimeo, Reddit, Instagram) are read with your browser's sign-in if you allow it — asked once
+  per site (Firefox works best: Chrome and Edge lock theirs while they're open); Videos → Downloads lists them, ✕
+  forgets one. Satchel keeps no sign-in: yt-dlp takes it from the browser each time it reads the site.
 * **Channel groups** — folders in the side panel (Study, Music…) with an icon and colour: drag channels onto them (or
   *Move to group…*), fold them, click one to see all its videos, mark it private, or switch its notifications.
 * **Browse** — search titles and channels, sort (newest, oldest, title, channel), group the grid by channel, channel

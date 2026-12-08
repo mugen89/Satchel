@@ -341,8 +341,12 @@ public sealed partial class VideosViewModel
                     if (await _dialogs.ConfirmAsync("Set up the download tools?", "Other sites' playlists are read with yt-dlp, the free tool behind the downloads.", "Set up")) await SetUpDownloads();
                     if (_downloads.Tools.YtDlp == null) return null;
                 }
-                var (list, error) = await OtherSites.ReadPlaylistAsync(_downloads.Tools, url);
-                if (list == null || list.Entries.Count == 0) { _toasts.Warning(list == null ? "Couldn't read that: " + error : "No videos in that playlist"); return null; }
+                var (list, error) = await OtherSites.SignedInAsync(_signIns, url, AskSignInAsync, browser => OtherSites.ReadPlaylistAsync(_downloads.Tools, url, default, browser));
+                if (list == null || list.Entries.Count == 0)
+                {
+                    _toasts.Warning(list == null ? "Couldn't read that: " + (error == OtherSites.SignIn ? "the site wants you signed in" : error) : "No videos in that playlist");
+                    return null;
+                }
                 title = list.Title;
                 author = list.Uploader;
                 site = list.Site;
@@ -543,8 +547,8 @@ public sealed partial class VideosViewModel
         ImportText = "Reading the link…";
         try
         {
-            var (info, error) = await OtherSites.ReadAsync(_downloads.Tools, url);
-            if (info == null) { _toasts.Warning("Couldn't read that link: " + error); return null; }
+            var (info, error) = await OtherSites.SignedInAsync(_signIns, url, AskSignInAsync, browser => OtherSites.ReadAsync(_downloads.Tools, url, default, browser));
+            if (info == null) { _toasts.Warning("Couldn't read that link: " + (error == OtherSites.SignIn ? "the site wants you signed in" : error)); return null; }
             var id = OtherSites.LocalId(info.Site, info.Id.Length > 0 ? info.Id : url);
             if (_everyVideo.FirstOrDefault(v => v.YoutubeId == id) is { } had) return had;
             var video = new Video

@@ -249,8 +249,11 @@ public sealed class YouTubePlayer : Grid
         {
             PrepareStream(stream);
             var js = JsonSerializer.Serialize(stream.Url);
-            if (_pageReady) await RunAsync($"setRate({rate}); loadStream({js}, {start}, {(p.Autoplay ? "true" : "false")})");
-            else _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?s={Uri.EscapeDataString(stream.Url)}&t={start}&a={(p.Autoplay ? 1 : 0)}&r={rate}");
+            // 2.0.0 (46): the sound apart (DASH) plays beside the picture, in step
+            var sound = stream.AudioUrl is { } audio ? JsonSerializer.Serialize(audio) : "null";
+            if (_pageReady) await RunAsync($"setRate({rate}); loadStream({js}, {start}, {(p.Autoplay ? "true" : "false")}, {sound})");
+            else _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?s={Uri.EscapeDataString(stream.Url)}&t={start}&a={(p.Autoplay ? 1 : 0)}&r={rate}"
+                                             + (stream.AudioUrl is { } a ? "&sa=" + Uri.EscapeDataString(a) : ""));
             return;
         }
         if (p.File is { } file)
@@ -508,7 +511,7 @@ public sealed class YouTubePlayer : Grid
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p,#v{position:absolute;inset:0;width:100%;height:100%}#v{display:none;background:#000;outline:none}</style></head>
-<body><div id="p"></div><video id="v" controls playsinline preload="auto"></video>
+<body><div id="p"></div><video id="v" controls playsinline preload="auto"></video><audio id="au" preload="auto"></audio>
 <script>
 const q = new URLSearchParams(location.search);
 let player = null, ready = false, pending = null, lastId = '', rate = parseFloat(q.get('r') || '1') || 1;
@@ -547,12 +550,32 @@ function show(which){
   mode = which;
   document.getElementById('p').style.visibility = which === 'yt' ? 'visible' : 'hidden';
   v.style.display = which === 'file' ? 'block' : 'none';
-  if (which === 'yt') { try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e){} }
+  if (which === 'yt') { unjoin(); try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e){} }
   else if (ready && player) { try { player.stopVideo(); } catch(e){} }
 }
+// 2.0.0 (46): a site's picture and sound as separate files (DASH): the sound plays in its own element, kept in step with
+// the picture — it starts, stops, jumps and changes speed with it, takes its volume and mute (the picture has no sound of
+// its own, so its controls work as ever), and the picture waits while the sound catches up.
+const au = document.getElementById('au');
+let joined = false, held = false;
+function unjoin(){ if (!joined) return; joined = false; held = false; try { au.pause(); au.removeAttribute('src'); au.load(); } catch(e){} }
+v.addEventListener('volumechange', () => { if (joined) { au.volume = v.volume; au.muted = v.muted; } });
+function inStep(force){ if (joined && (force || Math.abs(au.currentTime - v.currentTime) > 0.3)) { try { au.currentTime = v.currentTime; } catch(e){} } }
+function sound(){ if (!joined) return; inStep(false); if (au.paused) { const p = au.play(); if (p && p.catch) p.catch(() => {}); } }
+v.addEventListener('play', sound);
+v.addEventListener('playing', sound);
+v.addEventListener('pause', () => { if (joined && !held) au.pause(); });
+v.addEventListener('waiting', () => { if (joined) au.pause(); });
+v.addEventListener('ended', () => { if (joined) au.pause(); });
+v.addEventListener('seeking', () => inStep(true));
+v.addEventListener('ratechange', () => { if (joined) au.playbackRate = v.playbackRate; });
+v.addEventListener('timeupdate', () => { if (joined && !v.paused) inStep(false); });
+au.addEventListener('waiting', () => { if (joined && !v.paused) { held = true; v.pause(); } });
+au.addEventListener('canplay', () => { if (joined && held) { held = false; const p = v.play(); if (p && p.catch) p.catch(() => {}); } });
+au.addEventListener('error', () => { if (joined && au.getAttribute('src')) post({ type: 'error', code: errCode }); });
 // The file player reports in the YouTube player's terms: 1 playing, 2 paused, 3 buffering, 0 ended.
 v.addEventListener('playing', () => post({ type: 'state', state: 1, time: t(), duration: d() }));
-v.addEventListener('pause', () => { if (!v.ended) post({ type: 'state', state: 2, time: t(), duration: d() }); });
+v.addEventListener('pause', () => { if (!v.ended) post({ type: 'state', state: held ? 3 : 2, time: t(), duration: d() }); });
 v.addEventListener('waiting', () => post({ type: 'state', state: 3, time: t(), duration: d() }));
 v.addEventListener('ended', () => post({ type: 'state', state: 0, time: t(), duration: d() }));
 v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; post({ type: 'ready', time: t(), duration: d() }); });
@@ -591,10 +614,15 @@ function load(id, start, autoplay){
   const f = () => { if (autoplay === false) player.cueVideoById({ videoId: id, startSeconds: start || 0 }); else player.loadVideoById({ videoId: id, startSeconds: start || 0 }); };
   if (ready) f(); else pending = f;
 }
-function loadStream(url, start, autoplay){ errCode = 901; refPolicy('no-referrer'); media(url, start, autoplay); }
-function loadFile(url, start, autoplay){ errCode = 900; refPolicy('strict-origin-when-cross-origin'); media(url, start, autoplay); }
-function media(url, start, autoplay){
+function loadStream(url, start, autoplay, audio){ errCode = 901; refPolicy('no-referrer'); media(url, start, autoplay, audio || null); }
+function loadFile(url, start, autoplay){ errCode = 900; refPolicy('strict-origin-when-cross-origin'); media(url, start, autoplay, null); }
+function media(url, start, autoplay, audio){
   show('file');
+  if (audio) {
+    joined = true; held = false;
+    au.src = audio; au.volume = v.volume; au.muted = v.muted; au.playbackRate = rate;
+    try { au.currentTime = start || 0; } catch(e){}
+  } else unjoin();
   v.src = url;
   v.playbackRate = rate;
   try { v.currentTime = start || 0; } catch(e){}
@@ -602,12 +630,17 @@ function media(url, start, autoplay){
   v.focus();
 }
 function play(){ if (mode === 'file') { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else if (ready) player.playVideo(); }
-function pause(){ if (mode === 'file') v.pause(); else if (ready) player.pauseVideo(); }
+function pause(){
+  if (mode !== 'file') { if (ready) player.pauseVideo(); return; }
+  // (paused already, waiting for the sound: it stays paused now)
+  if (held) { held = false; post({ type: 'state', state: 2, time: t(), duration: d() }); }
+  v.pause();
+}
 function seek(s){ if (mode === 'file') { v.currentTime = s; play(); } else if (ready) { player.seekTo(s, true); player.playVideo(); } }
 function vol(x){ volume = x; mutedSeen = false; if (mode === 'file') { v.volume = Math.max(0, Math.min(1, x / 100)); if (x > 0) v.muted = false; } else applyVolume(); }
-function halt(){ if (mode === 'file') { v.pause(); } else if (ready) player.stopVideo(); }
+function halt(){ if (mode === 'file') { held = false; v.pause(); au.pause(); } else if (ready) player.stopVideo(); }
 function toggle(){
-  if (mode === 'file') { if (v.paused || v.ended) play(); else v.pause(); return; }
+  if (mode === 'file') { if (held) pause(); else if (v.paused || v.ended) play(); else v.pause(); return; }
   if (!ready) return; const s = player.getPlayerState(); if (s === 1 || s === 3) player.pauseVideo(); else player.playVideo();
 }
 function skip(s){
@@ -618,9 +651,10 @@ function setRate(r){ rate = r; if (mode === 'file') { v.playbackRate = r; return
 function mute(){ if (mode === 'file') { v.muted = !v.muted; return; } if (!ready) return; if (player.isMuted()) player.unMute(); else player.mute(); }
 function exitFs(){ try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) {} }
 // Test hook: what the file player has decoded so far (audio and video bytes).
-function decoded(){ return JSON.stringify({ mode: mode, stream: errCode === 901, t: t(), d: d(), a: v.webkitAudioDecodedByteCount || 0, vb: v.webkitVideoDecodedByteCount || 0, w: v.videoWidth, h: v.videoHeight, paused: v.paused, err: v.error ? v.error.code : 0, ref: (document.querySelector('meta[name=referrer]') || {}).content || '' }); }
+function decoded(){ return JSON.stringify({ mode: mode, stream: errCode === 901, t: t(), d: d(), a: v.webkitAudioDecodedByteCount || 0, vb: v.webkitVideoDecodedByteCount || 0, w: v.videoWidth, h: v.videoHeight, paused: v.paused, err: v.error ? v.error.code : 0, ref: (document.querySelector('meta[name=referrer]') || {}).content || '',
+  joined: joined, sa: au.webkitAudioDecodedByteCount || 0, st: au.currentTime || 0, sp: au.paused, sr: au.playbackRate, sv: au.volume, sm: au.muted, vm: v.muted, serr: au.error ? au.error.code : 0, rate: v.playbackRate }); }
 if (q.get('f')) { show('file'); loadFile(q.get('f'), parseFloat(q.get('t') || '0'), q.get('a') !== '0'); }
-else if (q.get('s')) { show('file'); loadStream(q.get('s'), parseFloat(q.get('t') || '0'), q.get('a') !== '0'); }
+else if (q.get('s')) { show('file'); loadStream(q.get('s'), parseFloat(q.get('t') || '0'), q.get('a') !== '0', q.get('sa')); }
 post({ type: 'page' });
 </script></body></html>
 """;

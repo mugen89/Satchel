@@ -51,7 +51,7 @@ public sealed partial class VideosViewModel
         StreamStatusChanged?.Invoke($"Getting the video from {video.Site}…");
         try
         {
-            var (stream, error) = await OtherSites.StreamAsync(_downloads.Tools, video.Url);
+            var (stream, error) = await OtherSites.SignedInAsync(_signIns, video.Url, AskSignInAsync, browser => OtherSites.StreamAsync(_downloads.Tools, video.Url, default, browser));
             if (stream != null) _streams[video.Id] = stream;
             return (stream, error);
         }
@@ -90,9 +90,12 @@ public sealed partial class VideosViewModel
         {
             "tools" => $"Videos from {video.Site} are read with yt-dlp, the free tool behind the downloads — it isn't set up yet.",
             "offline" => $"Satchel is offline, so it can't read the video from {video.Site}.",
+            OtherSites.SignIn => $"{video.Site} wants you signed in for this video, and it isn't read without your browser's sign-in.",
             _ => $"{video.Site} didn't give a video Satchel can play here ({error.TrimEnd('.')})."
         };
-        if (error != "offline" && await _dialogs.ConfirmAsync("Download it to watch here?", why + " A download plays here, offline too.", "Download", cancelText: $"Open on {video.Site}"))
+        // (a site that wants a sign-in you didn't allow: a download would want it too)
+        if (error == OtherSites.SignIn) _toasts.Warning(why);
+        else if (error != "offline" && await _dialogs.ConfirmAsync("Download it to watch here?", why + " A download plays here, offline too.", "Download", cancelText: $"Open on {video.Site}"))
             await Download(video);
         else if (error == "offline") _toasts.Warning(why);
         else UiCommands.OpenUrl.Execute(video.Url);

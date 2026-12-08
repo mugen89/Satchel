@@ -46,9 +46,15 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   now counts for it — the next one due is the one after.
 - **Upcoming bills until payday** — a third choice next to Week and Month: up to the day your money month starts
   (Money → Setup), so you see what still has to go out before the next salary.
+- **Videos from more sites without downloading** — videos whose picture and sound come as separate files (Bilibili,
+  Instagram, some news sites) play in the player, the two kept in step (pause, jumps, speed, volume). Sites that want
+  you signed in (Vimeo, Reddit, Instagram) are read with your browser's sign-in if you allow it — asked once per site;
+  Videos → Downloads lists them, to forget one. Satchel keeps no sign-in: yt-dlp takes it from the browser as it reads.
 
 ### Fixed
 
+- Tasks: a task made elsewhere and opened from Recently changed opened Tasks but not the task, when Tasks had been open
+  before.
 - Software: a change made a moment before the list was read again (opening a program made elsewhere) could be lost.
 - Software: a script's file typed while Software was still looking for the files (just after a place became a drive,
   say) could show "No file yet" until the next look.

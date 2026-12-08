@@ -269,6 +269,8 @@ internal static partial class DebugAutomation
         await Task.Delay(20);
         var note = new Note { Title = "Paint colours (made-up)" };
         await store.AddAsync(note);
+        // as quick capture tells the pages (Tasks may be loaded already, from an earlier test: it catches up as it opens)
+        shell.OutsideChange("Tasks", "Notes");
         var recent = await Widget200Async<RecentWidget>(vm, "recent");
         Check(log, recent.Items.Count == 2 && recent.Items[0].Title == "Paint colours (made-up)" && recent.Items[1].Title == "Fix the gate latch (made-up)"
                    && recent.Items[1].Detail == "task · Tasks · new" && recent.Items[0].When == Format.Time(recent.Items[0].Row.ChangedAt),

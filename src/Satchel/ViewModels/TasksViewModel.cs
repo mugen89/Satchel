@@ -139,6 +139,8 @@ public sealed partial class TasksViewModel : PageViewModel, IDisposable
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         if (!_loaded) await LoadAsync();
+        // 2.0.0: a task made elsewhere since the list was loaded (quick capture, a template, Recently changed) — as Notes does
+        else if (parameter is int newId && _all.All(t => t.Id != newId)) await LoadAsync();
         else ApplyFilter();
         if (parameter is string mode)
         {

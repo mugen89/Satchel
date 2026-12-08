@@ -114,9 +114,10 @@ internal static partial class DebugAutomation
         // DASH pieces only (separate picture and sound): can't be played this way
         var dash = Pick1411("""{"formats":[{"format_id":"v","protocol":"http_dash_segments","ext":"mp4","vcodec":"avc1","acodec":"none","height":720,"url":"https://d.example/v"},{"format_id":"a","protocol":"http_dash_segments","ext":"m4a","vcodec":"none","acodec":"mp4a","url":"https://d.example/a"}]}""");
         Check(log, dash == null, "DASH pieces only: none (it's offered as a download instead)");
-        // picture and sound as separate plain files (as Bilibili sends): not sound alone — none (the download joins them)
+        // picture and sound as separate plain files (as Bilibili sends): not sound alone — since 2.0.0 both, played together
         var split = Pick1411("""{"formats":[{"format_id":"30080","protocol":"https","ext":"mp4","vcodec":"avc1.640032","acodec":"none","height":1080,"url":"https://b.example/v.m4s"},{"format_id":"30280","protocol":"https","ext":"m4a","vcodec":"none","acodec":"mp4a.40.2","abr":192,"url":"https://b.example/a.m4s"}]}""");
-        Check(log, split == null, "picture and sound in separate files: not played as sound alone (the download joins them)");
+        Check(log, split is { IsJoined: true, Url: "https://b.example/v.m4s", AudioUrl: "https://b.example/a.m4s" },
+            $"picture and sound in separate files: not sound alone — both, played together (2.0.0; {split?.Url} + {split?.AudioUrl})");
         // sound only (a podcast): the best sound
         var sound = Pick1411("""{"formats":[{"format_id":"low","protocol":"https","ext":"mp3","vcodec":"none","acodec":"mp3","abr":64,"url":"https://s.example/low.mp3"},{"format_id":"high","protocol":"https","ext":"mp3","vcodec":"none","acodec":"mp3","abr":192,"url":"https://s.example/high.mp3"}]}""");
         Check(log, sound is { Url: "https://s.example/high.mp3", Label: "Sound only" }, $"sound only: the best ({sound?.Url})");

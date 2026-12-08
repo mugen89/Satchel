@@ -31,7 +31,19 @@ public static partial class OtherSites
     {
         public DateTime FetchedAt { get; init; } = DateTime.Now;
         public bool IsFresh => DateTime.Now - FetchedAt < TimeSpan.FromMinutes(20);
+        /// <summary>
+        /// 2.0.0 (46): the sound, when it comes apart from the picture (DASH: Bilibili, Instagram, some news sites) — the
+        /// player plays both, in step. Null: <see cref="Url"/> has the sound (or there's none).
+        /// </summary>
+        public string? AudioUrl { get; init; }
+        public bool IsJoined => AudioUrl != null;
     }
+
+    /// <summary>
+    /// 2.0.0 (46): the site wants you signed in, and its browser sign-in isn't allowed (yet): the error
+    /// <see cref="ReadAsync"/> and the others give then (see <see cref="SignedInAsync"/>).
+    /// </summary>
+    public const string SignIn = "signin";
 
     public sealed record Playlist(string Title, string Uploader, string Site, List<Info> Entries);
 
@@ -51,19 +63,68 @@ public static partial class OtherSites
     public static bool LooksLikeLink(string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp);
 
-    private static List<string> Args(DownloadTools tools)
+    private static List<string> Args(DownloadTools tools, string? browser = null)
     {
         var list = new List<string> { "--no-colors", "--encoding", "utf-8", "--no-cache-dir", "--no-warnings" };
         if (tools.Js is { } js) list.AddRange(["--js-runtimes", $"{js.Name}:{js.Path}"]);
+        // 2.0.0 (46): the site's sign-in, from the browser you allowed for it
+        if (browser is { Length: > 0 }) list.AddRange(["--cookies-from-browser", browser]);
         return list;
     }
 
+    /// <summary>The arguments a read gives yt-dlp (tests: the browser's sign-in only where allowed).</summary>
+    internal static IReadOnlyList<string> ArgsForTest(DownloadTools tools, string? browser) => Args(tools, browser);
+
+    /// <summary>
+    /// What yt-dlp's failure means: <see cref="SignIn"/> when the site wants a sign-in and none was given; with one, that it
+    /// wasn't enough or couldn't be taken from the browser; else its own words.
+    /// </summary>
+    private static string Failure(string error, string? browser)
+    {
+        if (browser == null && SiteSignIns.NeedsSignIn(error)) return SignIn;
+        if (browser != null && SiteSignIns.BrowserUnreadable(error))
+            return $"couldn't take the sign-in from {SiteSignIns.NameOf(browser)} — close {SiteSignIns.NameOf(browser)} and try again; Chrome and Edge lock it while they're open";
+        if (browser != null && SiteSignIns.NeedsSignIn(error))
+            return $"the site still wants you signed in — sign in to it in {SiteSignIns.NameOf(browser)}, then try again";
+        return VideoDownloadService.ErrorText(error);
+    }
+
+    /// <summary>Why a download from another site failed, as a sentence.</summary>
+    public static string DownloadFailure(string error, string? browser)
+    {
+        browser = browser is { Length: > 0 } ? browser : null;
+        if (browser == null && SiteSignIns.NeedsSignIn(error))
+            return "The site wants you signed in for that video. Play it in Videos once: Satchel asks whether to read the site with your browser's sign-in — then download it.";
+        // (the sign-in's own trouble, as a sentence; anything else in yt-dlp's words, as ever)
+        if (browser != null && (SiteSignIns.BrowserUnreadable(error) || SiteSignIns.NeedsSignIn(error)))
+            return Failure(error, browser) is var why && why.Length > 0 ? char.ToUpperInvariant(why[0]) + why[1..] + "." : why;
+        return VideoDownloadService.ErrorText(error);
+    }
+
+    /// <summary>
+    /// 2.0.0 (46): reads a link with the browser sign-in allowed for its site; a site that turns out to want one asks first
+    /// (<paramref name="ask"/>: which browser, or not now) and, allowed, is read again — the answer is kept for the site.
+    /// </summary>
+    public static async Task<(T? Result, string Error)> SignedInAsync<T>(SiteSignIns signIns, string url, SiteSignIns.Ask? ask, Func<string?, Task<(T? Result, string Error)>> read)
+        where T : class
+    {
+        var browser = signIns.BrowserFor(url);
+        var (result, error) = await read(browser);
+        if (result != null || error != SignIn || ask == null) return (result, error);
+        var browsers = SiteSignIns.Installed();
+        if (browsers.Count == 0) return (null, error);
+        var chosen = await ask(SiteSignIns.NameOfSite(SiteSignIns.SiteOf(url)), browsers);
+        if (chosen == null) return (null, error);
+        signIns.Allow(url, chosen);
+        return await read(chosen);
+    }
+
     /// <summary>One video's details (null: yt-dlp isn't set up, or the site said no — <paramref name="error"/> says why).</summary>
-    public static async Task<(Info? Info, string Error)> ReadAsync(DownloadTools tools, string url, CancellationToken ct = default)
+    public static async Task<(Info? Info, string Error)> ReadAsync(DownloadTools tools, string url, CancellationToken ct = default, string? browser = null)
     {
         if (tools.YtDlp is not { } ytdlp) return (null, "tools");
-        var (code, output, error) = await DownloadTools.RunAsync(ytdlp, [.. Args(tools), "-J", "--no-playlist", "--skip-download", "--", url.Trim()], TimeSpan.FromMinutes(2), ct);
-        if (code != 0 || output.Trim().Length == 0) return (null, VideoDownloadService.ErrorText(error));
+        var (code, output, error) = await DownloadTools.RunAsync(ytdlp, [.. Args(tools, browser), "-J", "--no-playlist", "--skip-download", "--", url.Trim()], TimeSpan.FromMinutes(2), ct);
+        if (code != 0 || output.Trim().Length == 0) return (null, Failure(error, browser));
         try
         {
             using var doc = JsonDocument.Parse(output);
@@ -76,9 +137,9 @@ public static partial class OtherSites
     /// Where a video is right now, to play it without downloading (null: yt-dlp isn't set up, the site said no, or it only
     /// sends a kind of stream the player can't read — <paramref name="error"/> says which).
     /// </summary>
-    public static async Task<(Stream? Stream, string Error)> StreamAsync(DownloadTools tools, string url, CancellationToken ct = default)
+    public static async Task<(Stream? Stream, string Error)> StreamAsync(DownloadTools tools, string url, CancellationToken ct = default, string? browser = null)
     {
-        var (info, error) = await ReadAsync(tools, url, ct);
+        var (info, error) = await ReadAsync(tools, url, ct, browser);
         if (info == null) return (null, error);
         return info.Stream is { } s ? (s, "") : (null, "it only sends its video in a form the player can't read here");
     }
@@ -90,8 +151,8 @@ public static partial class OtherSites
     /// <summary>
     /// The way to play a video from yt-dlp's answer: one file with picture and sound (the easiest to play and to seek; up to
     /// 1080p, H.264 before HEVC, which not every PC decodes), else the site's HLS list (the master one: the player picks
-    /// the size and finds the sound), else sound only (a podcast, a song). DASH pieces (separate picture and sound) can't
-    /// be played this way: null.
+    /// the size and finds the sound), else (2.0.0) picture and sound as separate files (DASH) — the player plays them
+    /// together — else sound only (a podcast, a song). A list in pieces only (DASH segments) can't be played this way: null.
     /// </summary>
     public static Stream? PickStream(JsonElement root)
     {
@@ -115,8 +176,27 @@ public static partial class OtherSites
         var hls = formats.Where(Hls).OrderByDescending(f => Height(f) <= 1080 ? Height(f) : -1).FirstOrDefault();
         if (hls.ValueKind == JsonValueKind.Object) return Make(hls, Str(hls, "manifest_url") is { Length: > 0 } master ? master : Str(hls, "url"), true);
 
-        // Sound only — but only where there's no picture at all (a podcast, a song): a video whose picture and sound come
-        // as separate files (Bilibili, say) isn't played as sound alone; the download joins them instead.
+        // 2.0.0 (46): picture and sound apart (DASH files: Bilibili, Instagram, some news sites) — the best picture up to
+        // 1080p (H.264 before VP9 and AV1, HEVC last) and the best sound (AAC or Opus before the rest), played together.
+        static int Codec(string c) => c.StartsWith("avc", StringComparison.OrdinalIgnoreCase) ? 0 : c.StartsWith("vp", StringComparison.OrdinalIgnoreCase) ? 1
+            : c.StartsWith("av01", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
+        var picture = formats.Where(f => Http(f) && Str(f, "vcodec") is { Length: > 0 } vc && !None(vc) && None(Str(f, "acodec")) && VideoExts.Contains(Str(f, "ext")) && Height(f) is > 0 and <= 1080)
+            .OrderBy(f => Hevc(f) ? 1 : 0).ThenByDescending(Height).ThenBy(f => Codec(Str(f, "vcodec"))).ThenByDescending(f => Num(f, "tbr"))
+            .FirstOrDefault();
+        if (picture.ValueKind == JsonValueKind.Object)
+        {
+            var track = formats.Where(f => Http(f) && None(Str(f, "vcodec")) && Str(f, "acodec") is { Length: > 0 } ac && !None(ac) && AudioExts.Contains(Str(f, "ext")))
+                .OrderBy(f => Str(f, "acodec") is var c && (c.StartsWith("mp4a", StringComparison.OrdinalIgnoreCase) || c.StartsWith("opus", StringComparison.OrdinalIgnoreCase)) ? 0 : 1)
+                .ThenByDescending(f => Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")).FirstOrDefault();
+            var joined = Make(picture, Str(picture, "url"), false);
+            // a video without sound at all (a clip of a screen, an animation) plays as it is
+            if (track.ValueKind != JsonValueKind.Object) return joined;
+            var more = ReadCookies(Str(track, "cookies")).Where(c => !joined.Cookies.Any(k => k.Name == c.Name && k.Domain == c.Domain)).ToList();
+            return joined with { AudioUrl = Str(track, "url"), Cookies = [.. joined.Cookies, .. more] };
+        }
+
+        // Sound only — but only where there's no picture at all (a podcast, a song): a video whose picture can't be played
+        // here (only above 1080p, or in pieces) isn't played as sound alone; the download joins them instead.
         if (formats.Any(f => Str(f, "vcodec") is { Length: > 0 } vc && !None(vc) && Height(f) > 0)) return null;
         var sound = formats.Where(f => Http(f) && None(Str(f, "vcodec")) && !None(Str(f, "acodec")) && AudioExts.Contains(Str(f, "ext")))
             .OrderByDescending(f => Num(f, "abr") > 0 ? Num(f, "abr") : Num(f, "tbr")).FirstOrDefault();
@@ -179,11 +259,11 @@ public static partial class OtherSites
     }
 
     /// <summary>A site's playlist (a Vimeo showcase, a Dailymotion playlist, a SoundCloud set…), each entry as listed.</summary>
-    public static async Task<(Playlist? List, string Error)> ReadPlaylistAsync(DownloadTools tools, string url, CancellationToken ct = default)
+    public static async Task<(Playlist? List, string Error)> ReadPlaylistAsync(DownloadTools tools, string url, CancellationToken ct = default, string? browser = null)
     {
         if (tools.YtDlp is not { } ytdlp) return (null, "tools");
-        var (code, output, error) = await DownloadTools.RunAsync(ytdlp, [.. Args(tools), "-J", "--flat-playlist", "--", url.Trim()], TimeSpan.FromMinutes(4), ct);
-        if (code != 0 || output.Trim().Length == 0) return (null, VideoDownloadService.ErrorText(error));
+        var (code, output, error) = await DownloadTools.RunAsync(ytdlp, [.. Args(tools, browser), "-J", "--flat-playlist", "--", url.Trim()], TimeSpan.FromMinutes(4), ct);
+        if (code != 0 || output.Trim().Length == 0) return (null, Failure(error, browser));
         try
         {
             using var doc = JsonDocument.Parse(output);

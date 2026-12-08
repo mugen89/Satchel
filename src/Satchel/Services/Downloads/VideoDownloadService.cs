@@ -530,8 +530,11 @@ public sealed class VideoDownloadService
             Report(job, DownloadState.Downloading, 0, "Looking at the video…");
             var infoPath = Path.Combine(partial, "info.json");
             var common = CommonArgs(js);
+            // 2.0.0 (46): another site you allowed your browser's sign-in for is read with it
+            var browser = job.External ? _settings.Current.SiteSignIns.GetValueOrDefault(SiteSignIns.SiteOf(job.Url)) : null;
+            if (browser is { Length: > 0 }) common.AddRange(["--cookies-from-browser", browser]);
             var (code, output, error) = await DownloadTools.RunAsync(ytdlp, [.. common, "-J", "--", job.External ? job.Url : YouTube.WatchUrl(job.YoutubeId)], TimeSpan.FromMinutes(3), job.Cancel.Token);
-            if (code != 0 || output.Trim().Length == 0) throw new DownloadException(ErrorText(error));
+            if (code != 0 || output.Trim().Length == 0) throw new DownloadException(job.External ? OtherSites.DownloadFailure(error, browser) : ErrorText(error));
             await File.WriteAllTextAsync(infoPath, output, job.Cancel.Token);
             var info = ParseInfo(output);
             var ffmpeg = Tools.Ffmpeg;

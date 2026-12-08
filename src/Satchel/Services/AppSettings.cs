@@ -378,6 +378,9 @@ public partial class AppSettings : ObservableObject
     public List<string> RemindedKeys { get; set; } = [];
     /// <summary>2.0.0: automatic payments you took back — "id:yyyy-MM-dd", the bill and its due date — not paid again by themselves.</summary>
     public List<string> AutoPayUndone { get; set; } = [];
+
+    /// <summary>2.0.0 (46): sites read with a browser's sign-in, as you allowed: "vimeo.com" → "firefox".</summary>
+    public Dictionary<string, string> SiteSignIns { get; set; } = [];
     public StopwatchState Stopwatch { get; set; } = new();
 
     // Reading

@@ -7,6 +7,7 @@ using Satchel.Core;
 using Satchel.Data;
 using Satchel.Models;
 using Satchel.Services;
+using Satchel.Services.Downloads;
 using Satchel.ViewModels.Dialogs;
 
 namespace Satchel.ViewModels;
@@ -90,9 +91,10 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private DateTime _lastProgressSave;
 
     public VideosViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, WebService web, VideoFeedService feed,
-        MiniPlayerService mini, SessionService session, VideoDownloadService downloads)
+        MiniPlayerService mini, SessionService session, VideoDownloadService downloads, SiteSignIns signIns)
     {
         InitDownloads(downloads);
+        InitSignIns(signIns);
         _nav = nav;
         _store = store;
         _dialogs = dialogs;
@@ -1682,6 +1684,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         _feed.Checked -= OnFeedChecked;
         _mini.PropertyChanged -= OnMiniChanged;
         DisposeDownloads();
+        DisposeSignIns();
         if (IsFullscreen) Immersive.Set(false);
     }
 }

@@ -106,6 +106,8 @@ public partial class App : Application
         services.AddSingleton<LedgerLinks>();
         services.AddSingleton<SteamStatsService>();
         services.AddSingleton<VideoDownloadService>();
+        // 2.0.0 (46): sites read with your browser's sign-in, as you allowed
+        services.AddSingleton<Services.Downloads.SiteSignIns>();
         services.AddSingleton<MailService>();
         services.AddSingleton<GitHubService>();
         // 1.5.19: holidays, for the calendars and the Today page

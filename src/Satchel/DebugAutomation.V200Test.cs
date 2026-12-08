@@ -67,6 +67,7 @@ namespace Satchel;
 /// Upcoming bills: will the money be there? (DebugAutomation.V200MoneyAhead.cs): AheadWidget, AheadBell, AheadLook.
 /// Upcoming bills: pay a loan instalment from the widget (DebugAutomation.V200LoanPay.cs): LoanPayWidget, LoanPayMoney.
 /// Upcoming bills: until payday (DebugAutomation.V200Payday.cs): PaydayWidget.
+/// Videos: more sites without downloading (DebugAutomation.V200Sites.cs): SitesPick, SitesSignIn, SitesJoin, SitesLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -314,6 +315,10 @@ internal static partial class DebugAutomation
                          ("LoanPayWidget", () => LoanPayWidget200Async(window, vm, dir, log)),
                          ("LoanPayMoney", () => LoanPayMoney200Async(vm, log)),
                          ("PaydayWidget", () => PaydayWidget200Async(window, vm, dir, log)),
+                         ("SitesPick", () => SitesPick200Async(log)),
+                         ("SitesSignIn", () => SitesSignIn200Async(vm, log)),
+                         ("SitesJoin", () => SitesJoin200Async(dir, log)),
+                         ("SitesLook", () => SitesLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;
