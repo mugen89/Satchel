@@ -158,6 +158,9 @@ public static class BinKinds
         K<SoftwarePlace>("Software", "place", "places");
         K<SoftwareList>("Software", "list", "lists", open: id => "list:" + id);
         K<SoftwareCategory>("Software", "category", "categories");
+        K<SettingsFile>("Software", "settings file", "settings files", f => f.DisplayName, open: id => "settings:" + id);
+        K<SettingsVersion>("Software", "copy of a settings file", "copies of settings files",
+            v => v.FileName.Length > 0 ? $"{v.FileName}, {Format.DateAndTime(v.TakenAt)}" : Format.DateAndTime(v.TakenAt), open: id => "settings-copy:" + id);
         // 2.0.0: a tag taken off everything (what it was on comes back with it)
         K<TagInfo>("Tags", "tag", "tags", t => "#" + t.Name, open: id => id);
         // 2.0.0: a template of your own, in the tab it makes things for (opening it shows the templates)

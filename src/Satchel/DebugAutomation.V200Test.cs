@@ -49,6 +49,7 @@ namespace Satchel;
 /// Tasks: streaks on repeating tasks (DebugAutomation.V200Streaks.cs): StreakCount, StreakHistory, StreakPages, StreakLook.
 /// Projects: a budget (DebugAutomation.V200Budget.cs): BudgetMoney, BudgetPage, BudgetLook.
 /// Contacts: gift ideas (DebugAutomation.V200Gifts.cs): GiftIdeas, GiftNameDay, GiftRemind, GiftLook.
+/// Software: settings files (DebugAutomation.V200Settings.cs): SettingsDiff, SettingsKeep, SettingsPut, SettingsNewPc, SettingsDelete, SettingsLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -221,6 +222,12 @@ internal static partial class DebugAutomation
                          ("GiftNameDay", () => GiftNameDay200Async(vm, log)),
                          ("GiftRemind", () => GiftRemind200Async(vm, log)),
                          ("GiftLook", () => GiftLook200Async(window, vm, dir, log)),
+                         ("SettingsDiff", () => SettingsDiff200Async(dir, log)),
+                         ("SettingsKeep", () => SettingsKeep200Async(vm, dir, log)),
+                         ("SettingsPut", () => SettingsPut200Async(vm, dir, log)),
+                         ("SettingsNewPc", () => SettingsNewPc200Async(vm, dir, log)),
+                         ("SettingsDelete", () => SettingsDelete200Async(vm, dir, log)),
+                         ("SettingsLook", () => SettingsLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

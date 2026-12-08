@@ -192,6 +192,10 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
   found by its serial number (or name) whatever letter it gets, so a script saved as `E:\Scripts\x.py` runs from
   `G:\Scripts\x.py` on another computer; its scripts run on any computer it's plugged into, and say "Dynamic flash isn't
   plugged in" when it isn't. *Its drive letter on this computer…* sets a letter yourself, per computer.
+* **Settings files** (2.0.0) — *Settings files* in the side panel keeps config files (a PowerShell profile, .gitconfig,
+  VS Code's or Windows Terminal's settings, any file) with copies from each place: how each stands here, *What changed*
+  line by line, a change kept by itself, *Put the newest copy here* (or any copy) with Undo, and all of them at once on
+  a new computer.
 
 **Contacts** — phones, emails, address, birthday, photo; vCard import/export.
 **Gift ideas** (2.0.0): on a contact's page — mark one given (and add it in Money), see what you gave before and what
@@ -991,9 +995,11 @@ note) and streaks on repeating tasks (on time, late, the best; counted once from
 Tasks, the board and Today, the task's pane, the toasts; a drop on Done and a project's tasks repeat) and a project's
 budget (an entry for a project, what counts, the card, Add an expense, Money's entries for it) and contacts' gift
 ideas (written, given and added in Money, what was given and what it cost, a name day in the calendar, Birthdays and
-the dashboard, the reminder a week before), with screenshots in light and dark (`--debug-v200-only <part,part>` runs
-some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`,
-`AsFile`, `Pick`, `Outline`, `Ocr`, `Streak`, `Budget` or `Gift`).
+the dashboard, the reminder a week before) and Software's settings files (the comparison, how a file stands, kept by
+itself and by hand, put here with a backup and Undo, a new computer, deleted and put back — only files in the test's
+folder), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`,
+`Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`,
+`Streak`, `Budget`, `Gift` or `Settings`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

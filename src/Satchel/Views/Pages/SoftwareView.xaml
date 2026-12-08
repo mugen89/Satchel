@@ -437,7 +437,8 @@
         </c:SidePane>
 
         <!-- ===== The list ===== -->
-        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}">
+        <DockPanel Grid.Column="1" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}"
+                   Visibility="{Binding IsListShown, Converter={StaticResource BoolToVis}}">
             <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="240">
                 <StackPanel>
                     <TextBlock Text="{Binding ListTitle}" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
@@ -586,6 +587,185 @@
                                 HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="{Binding IsListOpen, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                 </StackPanel>
+            </Grid>
+        </DockPanel>
+
+        <!-- ===== 2.0.0: settings files — the config files you care about, with copies from each place ===== -->
+        <DockPanel x:Name="SettingsView" Grid.Column="1" Grid.ColumnSpan="2" Margin="{Binding (core:LayoutState.Of).PageMargin, RelativeSource={RelativeSource Self}}"
+                   Visibility="{Binding IsSettingsOpen, Converter={StaticResource BoolToVis}}">
+            <c:HeaderBar DockPanel.Dock="Top" Margin="0,4,0,14" MinTitleWidth="240">
+                <StackPanel>
+                    <TextBlock Text="Settings files" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding SettingsCaption}" Style="{StaticResource Caption}" Margin="2,2,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Style="{StaticResource SubtleAccentButton}" b:Ui.Icon="{x:Static core:Glyphs.Download}" Content="{Binding PutAllSettingsText}" Command="{Binding PutAllSettingsHereCommand}"
+                            Margin="0,0,8,6" Visibility="{Binding CanPutAllSettings, Converter={StaticResource BoolToVis}}"
+                            ToolTip="Each settings file that isn't here, or is older here: its newest copy put in its place (what's there now is kept first)" />
+                    <Button Content="Look again" b:Ui.Icon="{x:Static core:Glyphs.Refresh}" Command="{Binding LookAtSettingsCommand}" Margin="0,0,8,6"
+                            ToolTip="Read each file here again — one that changed is kept as a copy" Visibility="{Binding HasSettingsFiles, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource AccentButton}" Content="Keep a settings file…" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddSettingsFileCommand}" Margin="0,0,0,6"
+                            Visibility="{Binding HasSettingsFiles, Converter={StaticResource BoolToVis}}" />
+                </WrapPanel>
+            </c:HeaderBar>
+
+            <!-- none yet -->
+            <StackPanel DockPanel.Dock="Top" MaxWidth="560" HorizontalAlignment="Left" Margin="2,20,0,0"
+                        Visibility="{Binding HasSettingsFiles, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <TextBlock Text="{x:Static core:Glyphs.Sliders}" FontFamily="{StaticResource IconFont}" FontSize="30" Foreground="{DynamicResource AccentTextBrush}" />
+                <TextBlock Text="The settings files you care about, kept" Style="{StaticResource Title}" FontSize="17" Margin="0,12,0,0" />
+                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="A PowerShell profile, .gitconfig, VS Code's or Windows Terminal's settings, a tool's config: a copy is kept from each computer, and again when it changes there. See what changed, put them on a new computer in one go, or go back to an older copy." />
+                <Button Style="{StaticResource AccentButton}" Content="Keep a settings file…" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding AddSettingsFileCommand}"
+                        HorizontalAlignment="Left" Margin="0,16,0,0" />
+            </StackPanel>
+
+            <Grid Visibility="{Binding HasSettingsFiles, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" MinWidth="260" MaxWidth="420" />
+                    <ColumnDefinition Width="3*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- the files -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,16,0" Padding="0,0,4,0">
+                    <ItemsControl x:Name="SettingsFileList" ItemsSource="{Binding SettingsList}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:SettingsFile}">
+                                <Button x:Name="tile" Style="{StaticResource RowButton}" Padding="10,9" Margin="0,0,0,2"
+                                        Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <DockPanel>
+                                        <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource SuccessBrush}"
+                                                   VerticalAlignment="Top" Margin="0,2,12,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding HereText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding CopiesText}" Style="{StaticResource Caption}" Foreground="{DynamicResource TextFaintBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding NeedsAttention}" Value="True">
+                                        <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Warning}" />
+                                        <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HereState}" Value="none">
+                                        <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Help}" />
+                                        <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HereState}" Value="absent">
+                                        <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Help}" />
+                                        <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HereState}" Value="unreadable">
+                                        <Setter TargetName="glyph" Property="Text" Value="{x:Static core:Glyphs.Warning}" />
+                                        <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                        <Setter TargetName="tile" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- the one open: how it stands here, what to do, its copies -->
+                <Border x:Name="SettingsPane" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top"
+                        Visibility="{Binding HasSettingsSelection, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Folder}" ToolTip="Show it in its folder" Command="{Binding ShowSettingsInFolderCommand}" />
+                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Edit}" ToolTip="Its name, where it is, notes…" Command="{Binding EditSettingsFileCommand}"
+                                            Margin="4,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding SelectedSettings.DisplayName}" Style="{StaticResource Title}" FontSize="19" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding SelectedSettings.HerePath}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <TextBlock Text="{Binding SelectedSettings.Notes}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Visibility="{Binding SelectedSettings.Notes, Converter={StaticResource HasValueToVis}}" />
+                            <Border x:Name="SettingsState" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource SuccessSubtleBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedSettings.NeedsAttention}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedSettings.HereState}" Value="none">
+                                                <Setter Property="Background" Value="{DynamicResource InfoSubtleBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedSettings.HereState}" Value="absent">
+                                                <Setter Property="Background" Value="{DynamicResource InfoSubtleBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedSettings.HereState}" Value="unreadable">
+                                                <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding SelectedSettings.HereText}" TextWrapping="Wrap" />
+                            </Border>
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Style="{StaticResource SubtleAccentButton}" Content="Put the newest copy here" b:Ui.Icon="{x:Static core:Glyphs.Download}" Command="{Binding PutSettingsHereCommand}"
+                                        Margin="0,0,8,6" Visibility="{Binding CanPutSettingsHere, Converter={StaticResource BoolToVis}}"
+                                        ToolTip="The newest copy, from whichever place, put in its place here (what's there now is kept first)" />
+                                <Button Content="What changed" b:Ui.Icon="{x:Static core:Glyphs.History}" Command="{Binding CompareSettingsCommand}" Margin="0,0,8,6"
+                                        Visibility="{Binding CanCompareSettings, Converter={StaticResource BoolToVis}}" ToolTip="The newest copy against the file here, line by line" />
+                                <Button Content="Keep a copy" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Command="{Binding KeepSettingsCopyCommand}" Margin="0,0,8,6"
+                                        Visibility="{Binding CanKeepSettingsCopy, Converter={StaticResource BoolToVis}}" ToolTip="Keep the file as it is here now" />
+                            </WrapPanel>
+                            <TextBlock Text="Copies" Style="{StaticResource Overline}" Margin="0,14,0,6" />
+                            <TextBlock Text="No copy kept yet." Style="{StaticResource Caption}"
+                                       Visibility="{Binding HasSettingsCopies, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="520">
+                            <ItemsControl x:Name="SettingsCopyList" ItemsSource="{Binding SettingsCopyRows}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type s:SettingsCopyRow}">
+                                        <Grid x:Name="row" Background="Transparent">
+                                            <DockPanel>
+                                                <StackPanel x:Name="actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0.6">
+                                                    <Button Style="{StaticResource GhostButton}" Content="Put here" Padding="10,0" MinHeight="30"
+                                                            Command="{Binding DataContext.PutSettingsHereCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                            Visibility="{Binding IsLikeHere, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" ToolTip="Put this copy in its place here" />
+                                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.History}" ToolTip="What's different from the file here"
+                                                            Command="{Binding DataContext.CompareSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                            Visibility="{Binding IsLikeHere, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" ToolTip="Delete this copy"
+                                                            Command="{Binding DataContext.DeleteSettingsCopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                </StackPanel>
+                                                <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0,6,0"
+                                                        Command="{Binding DataContext.OpenSettingsCopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                    <DockPanel>
+                                                        <TextBlock Text="{x:Static core:Glyphs.Document}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}"
+                                                                   VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding Title}" FontSize="14" />
+                                                                <Border Style="{StaticResource Pill}" Padding="7,1" Margin="8,0,0,0" Visibility="{Binding IsNewest, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="Newest" FontSize="11" Foreground="{DynamicResource AccentTextBrush}" />
+                                                                </Border>
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Button>
+                                            </DockPanel>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="actions" Property="Opacity" Value="1" />
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
             </Grid>
         </DockPanel>
 

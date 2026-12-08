@@ -96,6 +96,8 @@ public sealed partial class SoftwareViewModel
     {
         foreach (var n in new[] { nameof(SelectedList), nameof(IsListOpen), nameof(ListCaption), nameof(MissingHereCount), nameof(CanInstallMissing), nameof(InstallMissingText) })
             OnPropertyChanged(n);
+        // 2.0.0: the settings files' view, in or out
+        RaiseSettings();
     }
 
     private void OnListChanged(object? sender, PropertyChangedEventArgs e)

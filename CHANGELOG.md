@@ -137,6 +137,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Contacts: gift ideas** — write gift ideas on a contact's page whenever you think of one; mark one given (when, for
   what, and added in Money if you like) and see what you gave before and what it cost. Contacts have a name day too
   (calendar, Birthdays, the dashboard), and a reminder comes a week before a birthday or name day with the ideas.
+- **Software: settings files** — keep the config files you care about (a PowerShell profile, .gitconfig, VS Code's or
+  Windows Terminal's settings, any file) with copies from each computer: how each stands here, what changed line by
+  line, a change kept by itself, the newest (or any) copy put in place with Undo — and all of them at once on a new
+  computer.
 
 ### Fixed
 

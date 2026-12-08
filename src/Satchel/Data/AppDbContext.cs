@@ -131,6 +131,9 @@ public sealed class AppDbContext : DbContext
     public DbSet<SoftwarePlace> SoftwarePlaces => Set<SoftwarePlace>();
     // 1.5.11: Software's lists (what a task needs)
     public DbSet<SoftwareList> SoftwareLists => Set<SoftwareList>();
+    /// <summary>2.0.0: Software's settings files, and the copies kept of them (from each place).</summary>
+    public DbSet<SettingsFile> SettingsFiles => Set<SettingsFile>();
+    public DbSet<SettingsVersion> SettingsVersions => Set<SettingsVersion>();
     // 1.5.12: Software's own categories
     public DbSet<SoftwareCategory> SoftwareCategories => Set<SoftwareCategory>();
     // 2.0.0: Invoicing — issuers and clients, and the invoices you make
@@ -294,6 +297,8 @@ public sealed class AppDbContext : DbContext
         // 2.0.0: a contact's gift ideas go with the contact; a Money entry that paid for one leaves it (what it cost goes with the entry)
         b.Entity<GiftIdea>().HasOne<Contact>().WithMany().HasForeignKey(g => g.ContactId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<GiftIdea>().HasOne<MoneyEntry>().WithMany().HasForeignKey(g => g.MoneyEntryId).OnDelete(DeleteBehavior.SetNull);
+        // 2.0.0: a settings file's copies go with it
+        b.Entity<SettingsVersion>().HasOne<SettingsFile>().WithMany().HasForeignKey(v => v.FileId).OnDelete(DeleteBehavior.Cascade);
 
         b.Entity<DocAsset>().HasOne<LibraryDoc>().WithMany().HasForeignKey(a => a.DocId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<DocHighlight>().HasOne<LibraryDoc>().WithMany().HasForeignKey(h => h.DocId).OnDelete(DeleteBehavior.Cascade);
@@ -535,6 +540,8 @@ public sealed class AppDbContext : DbContext
         Filter<SoftwareItem>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<SoftwarePlace>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<SoftwareList>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<SettingsFile>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<SettingsVersion>(v => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || (!v.IsPrivate && SettingsFiles.Any(f => f.Id == v.FileId))));
         Filter<SoftwareCategory>(x => (HiddenTabs & TabBits.Software) == 0 && (ShowPrivate || !x.IsPrivate));
         // 2.0.0: Invoicing. A private client or issuer hides its invoices (a deleted one leaves them: their ids go to 0).
         Filter<InvoiceParty>(x => (HiddenTabs & TabBits.Invoices) == 0 && (ShowPrivate || !x.IsPrivate));

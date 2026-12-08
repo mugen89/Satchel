@@ -4,6 +4,7 @@
                     xmlns:c="clr-namespace:Satchel.Controls"
                     xmlns:core="clr-namespace:Satchel.Core"
                     xmlns:m="clr-namespace:Satchel.Models"
+                    xmlns:s="clr-namespace:Satchel.Services"
                     xmlns:dvm="clr-namespace:Satchel.ViewModels.Dialogs">
 
     <!-- ===== An entry's icon (1.5.11), drawn at 40 × 40 and scaled to the room it's given: your picture, else your icon on
@@ -223,6 +224,141 @@
                 <TextBlock Text="Nothing matches." Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
             </Grid>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== 2.0.0: a settings file to keep — one of the usual ones, or any file ===== -->
+    <DataTemplate DataType="{x:Type dvm:SettingsFileDialogViewModel}">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,20,0,0">
+                <Button DockPanel.Dock="Left" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}" Padding="10,0"
+                        Visibility="{Binding IsEdit, Converter={StaticResource BoolToVis}}" ToolTip="Its copies go too (the file itself stays where it is)" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" />
+                    <Button Style="{StaticResource AccentButton}" Content="{Binding IsEdit, Converter={StaticResource BoolToString}, ConverterParameter='Save|Keep it'}" Command="{Binding SaveCommand}"
+                            MinWidth="90" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+
+            <StackPanel Margin="0,8,0,0">
+                <StackPanel Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="One of the usual ones" Style="{StaticResource FieldLabel}" />
+                    <ItemsControl x:Name="SettingsPresets" ItemsSource="{Binding Presets}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type s:SettingsPreset}">
+                                <Button Style="{StaticResource RowButton}" Padding="8,5" Margin="-8,0,0,0"
+                                        Command="{Binding DataContext.UsePresetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <DockPanel>
+                                        <TextBlock x:Name="glyph" Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="12" Width="20"
+                                                   Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsHere}" Value="False">
+                                        <Setter TargetName="glyph" Property="Text" Value="" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Git, PowerShell profile… — its file's name if you leave it" MinHeight="34" />
+                <TextBlock Text="Where it is" Style="{StaticResource FieldLabel}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseCommand}" Margin="8,0,0,0" />
+                    <TextBox x:Name="SettingsPath" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" b:Ui.Placeholder="%USERPROFILE%\.gitconfig"
+                             MinHeight="34" VerticalContentAlignment="Center" />
+                </DockPanel>
+                <TextBlock Text="{Binding HereText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,4,0,0"
+                           Visibility="{Binding HereText, Converter={StaticResource HasValueToVis}}" />
+                <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
+                <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" b:Ui.Placeholder="Optional" />
+                <DockPanel Margin="0,14,0,0">
+                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding AutoKeep}" />
+                    <StackPanel>
+                        <TextBlock Text="Keep a copy when it changes" />
+                        <TextBlock Text="Looked at as Software opens: a change made on this computer is kept by itself" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== 2.0.0: what changed in a settings file, line by line ===== -->
+    <DataTemplate DataType="{x:Type dvm:SettingsCompareDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="{Binding From}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,10,0,0" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Style="{StaticResource AccentButton}" Content="Close" Command="{Binding CancelCommand}" MinWidth="90" />
+            </StackPanel>
+            <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" CornerRadius="8" Margin="0,12,0,0" Padding="0,4"
+                    Visibility="{Binding HasLines, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer x:Name="DiffScroll" MaxHeight="440" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="DiffLines" ItemsSource="{Binding Lines}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type s:DiffLine}">
+                                <Border x:Name="line" Padding="6,1,12,1">
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding Number}" Width="36" TextAlignment="Right" Foreground="{DynamicResource TextFaintBrush}" FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="12" Margin="0,0,8,0" />
+                                        <TextBlock x:Name="mark" Text="{Binding Mark}" Width="14" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="text" Text="{Binding Text}" FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                                        <Setter TargetName="line" Property="Background" Value="{DynamicResource SuccessSubtleBrush}" />
+                                        <Setter TargetName="mark" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                        <Setter TargetName="line" Property="Background" Value="{DynamicResource DangerSubtleBrush}" />
+                                        <Setter TargetName="mark" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsGap}" Value="True">
+                                        <Setter TargetName="text" Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
+                                        <Setter TargetName="text" Property="FontStyle" Value="Italic" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== 2.0.0: a copy of a settings file — its text; put it here, compare it, delete it ===== -->
+    <DataTemplate DataType="{x:Type dvm:SettingsCopyDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="{Binding When}" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <Button DockPanel.Dock="Left" Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}" Padding="10,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="What's different" b:Ui.Icon="{x:Static core:Glyphs.History}" Command="{Binding CompareCommand}" Margin="0,0,10,0"
+                            Visibility="{Binding CanCompare, Converter={StaticResource BoolToVis}}" ToolTip="This copy against the file here, line by line" />
+                    <Button Content="Put it here" b:Ui.Icon="{x:Static core:Glyphs.Download}" Command="{Binding PutCommand}" Margin="0,0,10,0"
+                            Visibility="{Binding CanPut, Converter={StaticResource BoolToVis}}" ToolTip="This copy in its place here (what's there now is kept first)" />
+                    <Button Style="{StaticResource AccentButton}" Content="Close" Command="{Binding CancelCommand}" MinWidth="90" />
+                </StackPanel>
+            </DockPanel>
+            <TextBox x:Name="CopyText" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12" Margin="0,12,0,0" Height="380"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" AcceptsReturn="True" VerticalContentAlignment="Top" />
         </DockPanel>
     </DataTemplate>
 </ResourceDictionary>
