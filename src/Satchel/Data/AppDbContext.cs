@@ -152,6 +152,8 @@ public sealed class AppDbContext : DbContext
     // 2.0.0: Meters — electricity, water, gas and heat meters, and what each showed when
     public DbSet<UtilityMeter> UtilityMeters => Set<UtilityMeter>();
     public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
+    // 2.0.0: Licences & keys — software and game keys, yours, to redeem and given away
+    public DbSet<LicenseKey> LicenseKeys => Set<LicenseKey>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -572,6 +574,8 @@ public sealed class AppDbContext : DbContext
         // 2.0.0: Meters
         Filter<UtilityMeter>(x => (HiddenTabs & TabBits.Meters) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<MeterReading>(x => (HiddenTabs & TabBits.Meters) == 0 && (ShowPrivate || (!x.IsPrivate && UtilityMeters.Any(m => m.Id == x.MeterId))));
+        // 2.0.0: Licences & keys
+        Filter<LicenseKey>(x => (HiddenTabs & TabBits.Licenses) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

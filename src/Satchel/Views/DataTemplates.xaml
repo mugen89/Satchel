@@ -30,6 +30,7 @@
         <ResourceDictionary Source="Dialogs/MealDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/HabitDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/MeterDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/LicenseDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/TemplateDialogs.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
@@ -129,6 +130,9 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:InvoicingViewModel}">
         <vp:InvoicingView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LicensesViewModel}">
+        <vp:LicensesView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:MetersViewModel}">
         <vp:MetersView />

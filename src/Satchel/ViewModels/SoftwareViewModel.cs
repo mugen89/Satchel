@@ -98,6 +98,11 @@ public sealed partial class SoftwareViewModel : PageViewModel, IDisposable
     public ObservableCollection<SideFilter> CategoryFilters { get; } = [];
     /// <summary>1.5.11: Free, Open source, Paid… — the ones in use.</summary>
     public ObservableCollection<SideFilter> LicenseFilters { get; } = [];
+    /// <summary>2.0.0: the open program's keys, in Licences &amp; keys.</summary>
+    public ObservableCollection<LicenseKey> SelectedKeys { get; } = [];
+    public bool HasSelectedKeys => SelectedKeys.Count > 0;
+    /// <summary>Licences &amp; keys can be opened (not a private tab, locked).</summary>
+    public bool CanKeepKeys => !PrivacyState.IsTabHidden("Licenses");
     public ObservableCollection<SoftwareGroup> Groups { get; } = [];
     public ObservableCollection<string> CategoryNames { get; } = [];
 

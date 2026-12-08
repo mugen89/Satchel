@@ -1,0 +1,340 @@
+<UserControl x:Class="Satchel.Views.Pages.LicensesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="CardHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+
+        <!-- a list on the side: yours, to redeem, given away — with how many -->
+        <Style x:Key="ListRow" TargetType="Button" BasedOn="{StaticResource RowButton}">
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Margin" Value="0,0,0,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Style.Triggers>
+                <DataTrigger Value="True">
+                    <DataTrigger.Binding>
+                        <MultiBinding Converter="{StaticResource AllEqual}">
+                            <Binding Path="CommandParameter" RelativeSource="{RelativeSource Self}" />
+                            <Binding Path="Show" />
+                        </MultiBinding>
+                    </DataTrigger.Binding>
+                    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- a key on the side: what it's for, its name, its line; near, or something wrong -->
+        <DataTemplate x:Key="KeyRow" DataType="{x:Type m:LicenseKey}">
+            <Button x:Name="row" Style="{StaticResource RowButton}" Padding="8,7" Margin="0,0,0,2"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Copy the key" Icon="{x:Static core:Glyphs.Copy}"
+                                  Command="{Binding PlacementTarget.Tag.CopyKeyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="Change…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" VerticalAlignment="Center"
+                            Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <TextBlock DockPanel.Dock="Right" Text="{x:Static core:Glyphs.Warning}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource WarningBrush}" Margin="6,0,0,0" ToolTip="Ended, past its day, or on more computers than it's for"
+                               Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}" />
+                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="7,1" Margin="6,0,0,0" VerticalAlignment="Center" Background="{DynamicResource AccentSubtleBrush}"
+                            Visibility="{Binding IsSoon, Converter={StaticResource BoolToVis}}" ToolTip="Its day is near">
+                        <TextBlock Text="Soon" FontSize="11" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding SideText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SideText}" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                    <Setter TargetName="row" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a computer it's on -->
+        <DataTemplate x:Key="ComputerRow" DataType="{x:Type vm:LicenseComputerRow}">
+            <DockPanel Margin="0,3">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Close}" FontSize="10" ToolTip="Not on this one any more"
+                        Command="{Binding DataContext.RemoveComputerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                <TextBlock Text="{x:Static core:Glyphs.Laptop}" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBlock x:Name="name" Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsThis}" Value="True">
+                    <Setter TargetName="name" Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel: the lists and the keys ===== -->
+        <c:SidePane Key="Licenses">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="6,4,0,2">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonAccent}" b:Ui.Icon="{x:Static core:Glyphs.Add}" ToolTip="A new key (Ctrl+N)"
+                            Command="{Binding NewCommand}" VerticalAlignment="Center" />
+                    <TextBlock Text="Licences" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="6,0,0,10" TextWrapping="Wrap" />
+
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}}">
+                    <Button Style="{StaticResource ListRow}" Command="{Binding SetShowCommand}" CommandParameter="{x:Static m:LicenseState.InUse}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding MineCount}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static core:Glyphs.Key}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Yours" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Button>
+                    <Button Style="{StaticResource ListRow}" Command="{Binding SetShowCommand}" CommandParameter="{x:Static m:LicenseState.ToRedeem}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding RedeemCount}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static core:Glyphs.Gift}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="To redeem" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Button>
+                    <Button Style="{StaticResource ListRow}" Command="{Binding SetShowCommand}" CommandParameter="{x:Static m:LicenseState.GivenAway}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding GivenCount}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static core:Glyphs.Send}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Given away" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Button>
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Find one — or paste a key" MinHeight="32" Margin="0,8,0,0" />
+                </StackPanel>
+
+                <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyListText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="6,6,6,0"
+                           Visibility="{Binding IsListEmpty, Converter={StaticResource BoolToVis}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <ItemsControl ItemsSource="{Binding Keys}" ItemTemplate="{StaticResource KeyRow}" Focusable="False" />
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== No keys yet ===== -->
+        <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" Margin="24"
+                    Visibility="{Binding HasAny, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <Border Width="64" Height="64" CornerRadius="20" Background="{DynamicResource AccentSubtleBrush}" HorizontalAlignment="Center">
+                <TextBlock Text="{x:Static core:Glyphs.Key}" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="Licences &amp; keys" Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,16,0,6" />
+            <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" TextAlignment="Center"
+                       Text="The software and game keys you own: the key, the account and the store, the computers it's on, what it cost and when it renews — and the keys still to redeem, from bundles and gifts, in a list of their own." />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                <Button Style="{StaticResource AccentButton}" Content="A new key" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}" />
+                <Button Style="{StaticResource GhostButton}" Content="A key to redeem" b:Ui.Icon="{x:Static core:Glyphs.Gift}" Command="{Binding NewToRedeemCommand}"
+                        Margin="8,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ===== A key ===== -->
+        <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <StackPanel Margin="28,22,28,28" MaxWidth="860" HorizontalAlignment="Left" MinWidth="520">
+                <!-- header -->
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="46" Height="46" CornerRadius="14" Margin="0,0,14,0" VerticalAlignment="Top"
+                            Background="{Binding Selected.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                        <TextBlock Text="{Binding Selected.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Selected.Color, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Style="{StaticResource GhostButton}" Content="Change" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditCommand}" Padding="10,0" />
+                        <Button Style="{StaticResource GhostButton}" Content="Given away…" b:Ui.Icon="{x:Static core:Glyphs.Send}" Command="{Binding GiveAwayCommand}" Padding="10,0"
+                                Margin="4,0,0,0" Visibility="{Binding IsToRedeem, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource AccentButton}" Content="Redeemed" b:Ui.Icon="{x:Static core:Glyphs.Check}" Command="{Binding RedeemedCommand}"
+                                Margin="8,0,0,0" Visibility="{Binding IsToRedeem, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource GhostButton}" Content="Not given after all" b:Ui.Icon="{x:Static core:Glyphs.Undo}" Command="{Binding NotGivenCommand}"
+                                Margin="4,0,0,0" Visibility="{Binding IsGiven, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource AccentButton}" Content="Copy the key" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyKeyCommand}"
+                                Margin="8,0,0,0" IsEnabled="{Binding Selected.HasKey}" Visibility="{Binding IsMine, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Selected.DisplayName}" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- its day: it renews or ends, the day to redeem by, given away — in the warning colour when it's near or past -->
+                <Border CornerRadius="{DynamicResource Radius}" Padding="14,10" Margin="0,18,0,0" Visibility="{Binding HasEnd, Converter={StaticResource BoolToVis}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EndIsWarning}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{x:Static core:Glyphs.Calendar}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding EndIsWarning}" Value="True">
+                                            <Setter Property="Text" Value="{x:Static core:Glyphs.Warning}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding EndText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <!-- the key -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}">
+                            <TextBlock Text="{x:Static core:Glyphs.Key}" Style="{StaticResource CardIcon}" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Selected.HasKey, Converter={StaticResource BoolToVis}}">
+                                <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.View}" Command="{Binding ToggleKeyCommand}" ToolTip="Show it"
+                                        Visibility="{Binding KeyShown, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Hide}" Command="{Binding ToggleKeyCommand}" ToolTip="Hide it"
+                                        Visibility="{Binding KeyShown, Converter={StaticResource BoolToVis}}" />
+                                <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyKeyCommand}" ToolTip="Copy it"
+                                        Margin="4,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="The key" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox Text="{Binding ShownKey, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="15" TextWrapping="Wrap"
+                                 BorderThickness="0" Background="Transparent" Padding="0" Visibility="{Binding KeyShown, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding ShownKey}" FontFamily="{StaticResource MonoFont}" FontSize="15" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding KeyShown}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Selected.HasKey}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="No key written down — Change adds it." Style="{StaticResource Muted}"
+                                   Visibility="{Binding Selected.HasKey, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        <DockPanel Margin="0,12,0,0" Visibility="{Binding Selected.Account, Converter={StaticResource HasValueToVis}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Copy}" Command="{Binding CopyAccountCommand}"
+                                    ToolTip="Copy it" VerticalAlignment="Center" />
+                            <TextBlock Text="On the account" Style="{StaticResource Caption}" VerticalAlignment="Center" Width="110" />
+                            <TextBlock Text="{Binding Selected.Account}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Text="Copied, a key stays out of Windows' clipboard history and is cleared from the clipboard after a while." Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding Selected.HasKey, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- the computers -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding ShowComputers, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}">
+                            <TextBlock Text="{x:Static core:Glyphs.Laptop}" Style="{StaticResource CardIcon}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding SeatsCaption}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="Computers" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Border CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource WarningSubtleBrush}" Padding="10,6" Margin="0,0,0,8"
+                                Visibility="{Binding IsOverSeats, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding OverSeatsText}" TextWrapping="Wrap" />
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Computers}" ItemTemplate="{StaticResource ComputerRow}" Focusable="False" />
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Left" Style="{StaticResource SubtleAccentButton}" Content="Add this computer" b:Ui.Icon="{x:Static core:Glyphs.Add}"
+                                    Command="{Binding AddThisComputerCommand}" ToolTip="{Binding ThisComputerTip}" Margin="0,0,8,0"
+                                    Visibility="{Binding CanAddThisComputer, Converter={StaticResource BoolToVis}}" />
+                            <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddComputerCommand}" Margin="8,0,0,0" />
+                            <TextBox Text="{Binding NewComputer, UpdateSourceTrigger=PropertyChanged}" MinHeight="32" b:Ui.Placeholder="Another computer"
+                                     b:Ui.EnterCommand="{Binding AddComputerCommand}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- bought -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding HasBought, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}">
+                            <TextBlock Text="{x:Static core:Glyphs.Cash}" Style="{StaticResource CardIcon}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Open in Money" Command="{Binding OpenMoneyCommand}" VerticalAlignment="Center"
+                                    Visibility="{Binding HasPaid, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="Bought" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding BoughtText}" Visibility="{Binding BoughtText, Converter={StaticResource HasValueToVis}}" />
+                        <TextBlock Text="{Binding PaidText}" Margin="0,4,0,0" Visibility="{Binding HasPaid, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- what it's for, elsewhere in Satchel -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding HasLinks, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}">
+                            <TextBlock Text="{x:Static core:Glyphs.Link}" Style="{StaticResource CardIcon}" />
+                            <TextBlock Text="For" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Button Style="{StaticResource SubtleAccentButton}" HorizontalAlignment="Left" b:Ui.Icon="{x:Static core:Glyphs.Package}" Command="{Binding OpenProgramCommand}"
+                                ToolTip="Open it in Software" Visibility="{Binding HasProgram, Converter={StaticResource BoolToVis}}">
+                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding ProgramName, Mode=OneWay}" /><Run Text=" — in Software" /></TextBlock>
+                        </Button>
+                        <Button Style="{StaticResource SubtleAccentButton}" HorizontalAlignment="Left" b:Ui.Icon="{x:Static core:Glyphs.Game}" Command="{Binding OpenGameCommand}"
+                                ToolTip="Open it in Games" Visibility="{Binding HasGame, Converter={StaticResource BoolToVis}}">
+                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding GameName, Mode=OneWay}" /><Run Text=" — in Games" /></TextBlock>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- notes -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding Selected.Notes, Converter={StaticResource HasValueToVis}}">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}">
+                            <TextBlock Text="{x:Static core:Glyphs.Notes}" Style="{StaticResource CardIcon}" />
+                            <TextBlock Text="Notes" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Selected.Notes}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <TextBlock Grid.Column="1" Text="Pick a key on the left." Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding ShowPickHint, Converter={StaticResource BoolToVis}}" />
+    </Grid>
+</UserControl>

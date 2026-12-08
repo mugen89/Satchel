@@ -395,6 +395,11 @@ public static class Shortcuts
             new("Ctrl+F", "Search the list"),
             new("Esc", "Close the entry that's open"),
         ]),
+        new("Licences & keys", Glyphs.Key,
+        [
+            new("Ctrl+N", "A new key (on the ones to redeem: one to redeem)"),
+            new("Esc", "Hide the key that's shown — or close the key that's open"),
+        ]),
         new("Stocks", Glyphs.Market,
         [
             new("Ctrl+N", "Buy (on the Watchlist: add a stock)"),

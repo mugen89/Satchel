@@ -111,6 +111,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Cheats", "Cheat sheets", Glyphs.CheatSheet, typeof(CheatSheetsViewModel), "Tools"),
             new NavItem("GitHub", "GitHub", Glyphs.Code, typeof(GitHubViewModel), "Tools"),
             new NavItem("Software", "Software", Glyphs.Package, typeof(SoftwareViewModel), "Tools"),
+            // 2.0.0: Licences & keys — software and game keys, seats, renewals, the ones to redeem
+            new NavItem("Licenses", "Licences & keys", Glyphs.Key, typeof(LicensesViewModel), "Tools"),
             new NavItem("Clock", "Clock", Glyphs.Timer, typeof(ClockViewModel), "Tools"),
             new NavItem("Insights", "Insights", Glyphs.Pulse, typeof(InsightsViewModel), "Tools"),
             // 2.0.0: what was deleted in any tab, for 30 days

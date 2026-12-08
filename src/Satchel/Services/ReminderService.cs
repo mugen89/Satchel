@@ -145,6 +145,7 @@ public sealed class ReminderService
                 await CheckHomeAsync();
                 await CheckGiftsAsync();
                 await CheckMetersAsync(now);
+                await CheckLicensesAsync(now);
             }
         }
         catch (Exception ex)
@@ -474,6 +475,23 @@ public sealed class ReminderService
             var on = new DateTime(today.Year, today.Month, Math.Min(m.RemindDay!.Value, DateTime.DaysInMonth(today.Year, today.Month)));
             if (!FirstTime($"meter{m.Id}:{Day(on)}")) continue;
             Raise(new ReminderInfo(m.DisplayName, "Time to read it · " + MeterMath.ReadAgo(lastRead, today), "Meters", "read:" + m.Id));
+        }
+    }
+
+    /// <summary>
+    /// 2.0.0 Licences &amp; keys: a key's renewal, end or day to redeem by is its reminder's days away or less (from eight in
+    /// the morning; not for one given away, or one without a reminder). Once for each such day; Open goes to the key.
+    /// </summary>
+    private async Task CheckLicensesAsync(DateTime now)
+    {
+        if (now.Hour < 8) return;
+        var today = now.Date;
+        var keys = await _store.RunAsync(db => db.LicenseKeys.Where(k => k.EndsOn != null && k.RemindDays >= 0 && k.State != LicenseState.GivenAway).ToList());
+        foreach (var k in keys)
+        {
+            if (!LicenseMath.IsDueToRemind(k, today) || LicenseMath.NextEnd(k, today) is not { } end) continue;
+            if (!FirstTime($"license{k.Id}:{Day(end)}")) continue;
+            Raise(new ReminderInfo(k.DisplayName, LicenseMath.EndText(k, today), "Licenses", k.Id));
         }
     }
 

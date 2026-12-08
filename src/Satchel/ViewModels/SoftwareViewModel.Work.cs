@@ -174,14 +174,26 @@ public sealed partial class SoftwareViewModel
     /// <summary>The Vault login and the File vault file the entry points at, by name.</summary>
     private async Task DescribeLinksAsync(SoftwareItem? s)
     {
-        if (s == null) { VaultText = VaultFileText = ""; return; }
+        if (s == null)
+        {
+            VaultText = VaultFileText = "";
+            SelectedKeys.Clear();
+            OnPropertyChanged(nameof(HasSelectedKeys));
+            return;
+        }
         string vault = "", file = "";
         if (s.VaultProfileId is int pid)
             vault = (await _store.ListAsync<VaultProfile>(q => q.Where(p => p.Id == pid))).FirstOrDefault()?.Name ?? "A login in the Vault (private and hidden, or deleted)";
         if (s.VaultFileId is int fid) file = (await VaultDocuments.DescribeAsync(_vault, fid, "EUR")).Name;
+        // 2.0.0: its keys, in Licences & keys
+        var keys = await _store.RunAsync(db => db.LicenseKeys.Where(k => k.SoftwareItemId == s.Id).ToList());
         if (!ReferenceEquals(s, Selected)) return;
         VaultText = vault;
         VaultFileText = file;
+        SelectedKeys.Clear();
+        foreach (var k in keys.OrderBy(k => k.DisplayName, StringComparer.CurrentCultureIgnoreCase)) SelectedKeys.Add(k);
+        OnPropertyChanged(nameof(HasSelectedKeys));
+        OnPropertyChanged(nameof(CanKeepKeys));
     }
 
     /// <summary>The command line a script runs with here ("" = the file opens with its program).</summary>
@@ -710,6 +722,20 @@ public sealed partial class SoftwareViewModel
             return;
         s.VaultProfileId = profile.Id;
         if (string.IsNullOrWhiteSpace(s.Website) && !string.IsNullOrWhiteSpace(profile.Website)) s.Website = profile.Website;
+    }
+
+    /// <summary>2.0.0: one of the program's keys, in Licences &amp; keys.</summary>
+    [RelayCommand]
+    private void OpenKey(LicenseKey? key)
+    {
+        if (key != null) _nav.NavigateTo("Licenses", key.Id);
+    }
+
+    /// <summary>2.0.0: a new key for the program, in Licences &amp; keys (its name and version filled in, it linked).</summary>
+    [RelayCommand]
+    private void AddKey()
+    {
+        if (Selected is { Id: > 0 } s) _nav.NavigateTo("Licenses", "new-key:" + s.Id);
     }
 
     [RelayCommand]

@@ -155,6 +155,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   and a day, this month at the pace of late, this year against last, month by month beside last year, the cost from
   the price and a monthly amount, the bill in Money beside it, a jump that might be a leak, a reminder on the day it's
   read; a new meter starts again.
+- **Licences & keys** (a new tab) — software and game keys: the key (hidden until shown; copied, it clears by itself),
+  the account and the store, the computers it may be and is on, what it cost (into Money in a click), when it ends or
+  renews, with a reminder; keys still to redeem (bundles, gifts) and those given away in lists of their own; a
+  program's keys in Software.
 
 ### Fixed
 

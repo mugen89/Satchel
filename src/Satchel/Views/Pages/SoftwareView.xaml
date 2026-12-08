@@ -1391,6 +1391,29 @@
                             </Button>
                         </DockPanel>
 
+                        <!-- 2.0.0: its keys, in Licences & keys -->
+                        <StackPanel Visibility="{Binding CanKeepKeys, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Visibility="{Binding Selected.IsProgram, Converter={StaticResource BoolToVis}}">
+                            <DockPanel Margin="0,14,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Add a key…" Command="{Binding AddKeyCommand}" VerticalAlignment="Bottom" />
+                                <TextBlock Text="Keys (Licences &amp; keys)" Style="{StaticResource FieldLabel}" Margin="0" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding SelectedKeys}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type m:LicenseKey}">
+                                        <Button Style="{StaticResource SubtleAccentButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" b:Ui.Icon="{x:Static core:Glyphs.Key}"
+                                                Margin="0,0,0,4" ToolTip="Open it in Licences &amp; keys"
+                                                Command="{Binding DataContext.OpenKeyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding DisplayName, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding SeatsText, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="None kept — Add a key… keeps one: the key, the computers it's on, what it cost, when it renews." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Visibility="{Binding HasSelectedKeys, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                        </StackPanel>
+                        </StackPanel>
+
                         <TextBlock Text="Notes" Style="{StaticResource FieldLabel}" />
                         <TextBox Text="{Binding Selected.Notes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MultilineTextBox}" MinHeight="90"
                                  b:Ui.Placeholder="How it's set up, what it touches, what to watch out for…" />

@@ -203,6 +203,12 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
   said), *Which one runs?* for a command, the variables (secret-looking values hidden until asked), and *Variables it
   needs* on a script — typed, or found in its file — each set here or not. Only read.
 
+**Licences & keys** (2.0.0) — the software and game keys you own: the key itself (hidden but for its end until shown;
+copied, it stays out of Windows' clipboard history and is cleared after a while), the account it's on and the store,
+the computers it may be on and which ones it is on, when it was bought and for how much (into Money in a click), and
+when it ends or renews, with a reminder days before. Keys still to redeem — a bundle's extras, a gift's — have a list
+of their own, the day to redeem by first, and so do the ones given away; a program in Software shows its keys.
+
 **Contacts** — phones, emails, address, birthday, photo; vCard import/export.
 **Gift ideas** (2.0.0): on a contact's page — mark one given (and add it in Money), see what you gave before and what
 it cost; a name day on each contact, and a reminder a week before a birthday or name day.
@@ -1023,10 +1029,12 @@ one runs, secret-looking values, a script's variables typed and found in its fil
 read) and habits (streaks with days off and today not over, counted and weekly ones, the best, lately, the year and a
 day put right, ticked in the tab and on Today — each catching up — paused, changed, deleted with Undo, the reminder
 with Done) and meters (the use between readings and a day, a new meter, two rates, months shared out by days, this year
-against last, a jump — not winter's heating — the bill beside it, the reminder on its day), with screenshots in light and
-dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
+against last, a jump — not winter's heating — the bill beside it, the reminder on its day) and licences and keys (the next
+renewal, near and past, the seats, a key hidden and copied — caught, never on the clipboard — added in Money, redeemed,
+given away, the same key twice, a pasted key found, a program's keys in Software, the reminder), with screenshots in
+light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
 `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`,
-`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env`, `Habit` or `Meter`).
+`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env`, `Habit`, `Meter` or `License`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited
