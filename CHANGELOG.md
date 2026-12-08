@@ -41,6 +41,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Will the money be there?** — Upcoming bills shows each account that pays something in the week or month: what's
   in it now and what's left after. A payment that would take an account below zero, below the floor you set for it
   (*Warn me below*, in the account) or a card past its limit gets a ⚠, and the bell says so a week ahead.
+- **Pay a loan instalment from Upcoming bills** — the ✓ is on a loan's row too: the interest on what's still owed, the
+  rest off the loan, an entry in the ledger, with Undo. An instalment paid a few days early (here or in Money → Loans)
+  now counts for it — the next one due is the one after.
 
 ### Fixed
 

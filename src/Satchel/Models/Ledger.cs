@@ -354,6 +354,11 @@ public partial class LoanPayment : Entity
     /// <summary>Above the instalment: all of it goes to the principal.</summary>
     [ObservableProperty] private bool _isExtra;
     [ObservableProperty] private int? _entryId;
+    /// <summary>
+    /// 2.0.0 (44): the instalment it paid (its due date) — paid a few days early, the next one due is the one after. Payments
+    /// from before 2.0.0 have none: their date counts.
+    /// </summary>
+    [ObservableProperty] private DateTime? _forDate;
 
     [NotMapped] public decimal Amount { get => Amounts.Read(AmountText); set => AmountText = Amounts.Write(value); }
     [NotMapped] public decimal Principal { get => Amounts.Read(PrincipalText); set => PrincipalText = Amounts.Write(value); }

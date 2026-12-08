@@ -35,7 +35,8 @@ public sealed record UpcomingRow(DateTime Date, string Name, decimal Amount, str
     /// <summary>2.0.0 (43): this payment leaves the account it's paid from short — what to say.</summary>
     public string? ShortTip { get; init; }
     public bool IsShort => ShortTip != null;
-    public string PayTip => IsEstimate ? "Paid — say what it came to" : $"Paid ({AmountText})";
+    public string PayTip => Loan != null ? $"Paid ({AmountText}) — the interest and what comes off the loan worked out"
+        : IsEstimate ? "Paid — say what it came to" : $"Paid ({AmountText})";
     public string OpenTip => Loan != null ? "Open it in Money → Loans" : "Open it in Money → Bills";
 }
 
@@ -109,7 +110,8 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
             var state = d.LoanStateOf(loan);
             if (state.NextDue is not { } instalment || state.Remaining <= 0 || instalment.Date > to) continue;
             var amount = Math.Min(state.Instalment, state.Remaining + Math.Round(state.Remaining * loan.Rate / 1200m, 2));
-            rows.Add(new UpcomingRow(instalment.Date, loan.Name, amount, d.Currency, loan.Color, "Loan", null, loan, null, Glyphs.Bank, false));
+            // 2.0.0 (44): ✓ pays it, as Money → Loans does
+            rows.Add(new UpcomingRow(instalment.Date, loan.Name, amount, d.Currency, loan.Color, "Loan", null, loan, null, Glyphs.Bank, true));
         }
         return rows.OrderBy(r => r.Date).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -222,6 +224,11 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
     [RelayCommand]
     private async Task Pay(UpcomingRow? row)
     {
+        if (row is { CanPay: true, Loan: { } loan } && _ledger is { } data && !_paying)
+        {
+            await PayLoanAsync(row, loan, data);
+            return;
+        }
         if (row is not { CanPay: true, Bill: { } s } || _ledger is not { } d || _paying) return;
         _paying = true;
         try
@@ -245,6 +252,45 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
         catch (Exception ex)
         {
             App.Log("Upcoming bills: paid", ex);
+            Owner.Toasts.Warning("Couldn't save the payment");
+        }
+        finally
+        {
+            _paying = false;
+        }
+    }
+
+    /// <summary>
+    /// 2.0.0 (44): a loan's instalment, from here — as Money → Loans pays it: the interest on what's still owed, the rest off the
+    /// loan, an entry in the ledger (from its account); dated its due date if that's gone by, else today. A toast has Undo.
+    /// </summary>
+    private async Task PayLoanAsync(UpcomingRow row, MoneyLoan loan, LedgerData d)
+    {
+        _paying = true;
+        try
+        {
+            var state = d.LoanStateOf(loan);
+            if (state.NextDue is not { } due || state.Remaining <= 0) return;
+            var date = due.Date <= DateTime.Today ? due.Date : DateTime.Today;
+            var paid = await Owner.Ledger.PayLoanAsync(loan, d, row.Amount, date, false, null);
+            bool done = state.Remaining - paid.Principal <= 0.005m;
+            // read again before anything else is clicked: the row goes, the next instalment comes
+            await Owner.RefreshWidgetAsync(this);
+            Owner.Toasts.Show($"Paid {d.Money(paid.Amount)} for {loan.Name} — {d.Money(paid.Principal)} off the loan, {d.Money(paid.Interest)} interest"
+                              + (done ? " · paid off" : ""), ToastKind.Success, "Undo", async () =>
+            {
+                try
+                {
+                    await Owner.Ledger.DeleteLoanPaymentAsync(paid, bin: false);
+                    await Owner.RefreshAsync();
+                }
+                catch (Exception ex) { App.Log("Upcoming bills: undo a loan payment", ex); }
+            });
+            _ = Owner.RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            App.Log("Upcoming bills: a loan paid", ex);
             Owner.Toasts.Warning("Couldn't save the payment");
         }
         finally

@@ -424,8 +424,9 @@ public sealed class LedgerData
         DateTime? next = null;
         if (loan.Status == LoanStatus.Active && remaining > 0)
         {
-            // The first instalment date after the last regular payment (or the first one of the loan).
-            var last = payments.Where(p => !p.IsExtra).Select(p => (DateTime?)p.Date).Max();
+            // The first instalment date after the last one paid — the one a regular payment was for (2.0.0), else its date —
+            // or the first one of the loan.
+            var last = payments.Where(p => !p.IsExtra).Select(p => (DateTime?)(p.ForDate ?? p.Date)).Max();
             var due = FirstDue(loan);
             if (last is { } l) while (due <= l.Date) due = NextMonthDay(due, loan.PaymentDay);
             next = due;
@@ -867,13 +868,20 @@ public sealed class Ledger
         Changed?.Invoke();
     }
 
-    /// <summary>A repayment: interest on what's still owed (none on an extra payment), the rest off the principal, and an entry in the ledger.</summary>
+    /// <summary>
+    /// A repayment: interest on what's still owed (none on an extra payment), the rest off the principal, and an entry in the
+    /// ledger. A regular one pays the instalment due next (2.0.0: kept with it, so one paid early isn't asked for again).
+    /// </summary>
     public async Task<LoanPayment> PayLoanAsync(MoneyLoan loan, LedgerData data, decimal amount, DateTime date, bool extra, string? note)
     {
         var state = data.LoanStateOf(loan);
         var interest = extra ? 0m : Math.Min(amount, Math.Round(state.Remaining * loan.Rate / 1200m, 2));
         var principal = Math.Min(amount - interest, state.Remaining);
-        var payment = new LoanPayment { LoanId = loan.Id, Date = date.Date, Amount = amount, Interest = interest, Principal = principal, IsExtra = extra, Note = note ?? "" };
+        var payment = new LoanPayment
+        {
+            LoanId = loan.Id, Date = date.Date, Amount = amount, Interest = interest, Principal = principal, IsExtra = extra, Note = note ?? "",
+            ForDate = extra ? null : state.NextDue?.Date
+        };
         await _store.RunAsync(db =>
         {
             var ctx = new LearnContext(db);
@@ -899,16 +907,19 @@ public sealed class Ledger
         return payment;
     }
 
-    public async Task DeleteLoanPaymentAsync(LoanPayment payment)
+    /// <summary>A payment and its entry go (to the bin — or, <paramref name="bin"/> false, for good: an Undo right after).</summary>
+    public async Task DeleteLoanPaymentAsync(LoanPayment payment, bool bin = true)
     {
-        await _store.BinAsync(payment, db =>
+        void Delete(AppDbContext db)
         {
             if (payment.EntryId is int id) db.MoneyEntries.IgnoreQueryFilters().Where(e => e.Id == id).ExecuteDelete();
             db.LoanPayments.IgnoreQueryFilters().Where(p => p.Id == payment.Id).ExecuteDelete();
             var loan = db.MoneyLoans.IgnoreQueryFilters().AsTracking().FirstOrDefault(l => l.Id == payment.LoanId);
             if (loan is { Status: LoanStatus.PaidOff }) loan.Status = LoanStatus.Active;
             db.SaveChanges();
-        });
+        }
+        if (bin) await _store.BinAsync(payment, Delete);
+        else await _store.RunAsync(Delete);
         Changed?.Invoke();
     }
 

@@ -73,7 +73,7 @@ live 2FA codes, password health, calendar, stats, birthdays, active projects, co
 countdowns, a daily quote and, if you add them, world clocks, *rediscover* (a random old note) and the music player.
 More to add from the bar (1.5.1): **upcoming bills** (1.5.2: bills, subscriptions and loan instalments due in the
 next week or month — a Week / Month switch it remembers — what they come to, a bar per day, ✓ to mark one paid with
-Undo; (2.0.0) *will the money be there?* — each account that pays something, what's in it now and after, and a ⚠ on a
+Undo — (2.0.0) a loan's instalment too, the interest worked out as in Money → Loans; (2.0.0) *will the money be there?* — each account that pays something, what's in it now and after, and a ⚠ on a
 payment that would take it below zero, below the floor you set in the account (*Warn me below*) or a card past its
 limit; the bell says so a week ahead), **subscriptions** (a month and a year, by kind, the next to renew), **net worth**,
 **savings goals** (put money aside from the dashboard), **budgets**, **GitHub** (repositories with their newest
@@ -269,7 +269,7 @@ it cost; a name day on each contact, and a reminder a week before a birthday or 
 * **Goals** — savings targets with progress, what to save each month for the date, *Bought it* (optionally into the
   ledger).
 * **Loans** — borrowed or lent, payments split into interest and principal, the full schedule, the payout recorded so
-  net worth doesn't drop.
+  net worth doesn't drop; (2.0.0) an instalment paid a few days early counts for it (the next one due is the one after).
 * **Reports** — any range against the one before: in and out over time, categories both ways with the change, top
   payees and items.
 * **Setup** — currency, the day the month starts, categories (drag to order; archive), payees (rename / merge), items
