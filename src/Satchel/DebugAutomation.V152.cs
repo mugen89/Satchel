@@ -153,7 +153,8 @@ internal static partial class DebugAutomation
         var power = bills.Items.First(r => r.Name == "Power company");
         Check(log, power is { IsEstimate: true, CanPay: true, KindText: "Bill" } && power.AmountText == "≈ " + Eur152(70), $"a bill shows its guess: {power.AmountText}");
         var car = bills.Items.First(r => r.Name == "Car loan");
-        Check(log, car is { CanPay: false, Loan: not null, Amount: 500, DetailText: "Loan" }, $"the loan's instalment: {car.AmountText}, no tick (Money → Loans pays it)");
+        // 2.0.0 (44): a loan's instalment has the tick too
+        Check(log, car is { CanPay: true, Loan: not null, Amount: 500, DetailText: "Loan" }, $"the loan's instalment: {car.AmountText}, with a tick (2.0.0)");
         var stream = bills.Items.First(r => r.Name == "StreamBox");
         Check(log, stream is { AutoPay: true, DetailText: "Subscription · auto-pay", CanPay: true }, $"auto-pay said: {stream.DetailText}");
         Check(log, bills.Items.First(r => r.Name == "Veg Box").IsSoon && bills.Items.First(r => r.Name == "Veg Box").WhenText == "Tomorrow", "tomorrow: marked as soon");
@@ -169,7 +170,7 @@ internal static partial class DebugAutomation
         var (week, month) = Switch152(window);
         Check(log, week?.IsChecked == true && month?.IsChecked == false, "the switch shows Week");
         var ticks = FindVisuals<Button>(window).Count(b => b.DataContext is UpcomingRow && b.Command == bills.PayCommand && b.IsVisible);
-        Check(log, ticks == 5, $"a tick on each bill and subscription that can be paid ({ticks}; not the loan)");
+        Check(log, ticks == 6, $"a tick on each bill and subscription that can be paid, and (2.0.0) the loan ({ticks})");
     }
 
     // ===== the next month =====
