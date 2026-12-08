@@ -6,6 +6,109 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-12-07 to 12-08 — 2.0.0, items 13 to 35 on my own, then 1.6.1
+
+### Asked
+
+"i have posted 1.6 release. not sure about the commit go on ahead in the list ` by 1 and implement as much as possible.
+do not ask me anything. i am leaving you to work and i will check in tommorow": the items of `2.0.0 plan.md` from 13,
+one at a time, without questions. On 2026-12-08, during item 35: "lets make the current feature last for today" — so
+the run ends with **35. Travel**. Then: "prepare a release and commit".
+
+### Result
+
+23 items, each built, tested on the hidden desktop, written up and committed on `satchel-2.0` (not pushed). What each
+one does, and the calls I made where the plan didn't say (*My calls*), are in its Done entry in `2.0.0 plan.md`, with
+*To try*; the short version is in the CHANGELOG.
+
+- 13 A clean-up pass `f2f2a79` · 14 Templates `f04282f` · 15 Follow one issue or pull request `574030d`
+- 16 Is it alive? `e5723cb` · 17 Follow many at once `3dfd27a` · 18 Snooze a project `386de13`
+- 19 Everything since your version `6df7f8d` · 20 Who visits your repositories `2fe5f6f` · 21 The list as a file
+  `34e99b4`
+- 22 Tasks: many at once `1a919b2` · 23 Notes: an outline beside long notes `973724a` · 24 Notes: text from a picture
+  `677fdae` · 25 Tasks: streaks on repeating tasks `7a66c3c`
+- 26 Projects: a budget `2046470` · 27 Contacts: gift ideas `fb8231e` · 28 Software: settings files `7a46fd1`
+- 29 Software: what starts with Windows `8d3bc7f` · 30 Software: PATH and environment variables `593d215`
+- 31 Habits `2d0750d` · 32 Meters `5612a06` · 33 Licences & keys `a1f78ca` · 34 Highlights `1aa30c8` · 35 Travel
+  `e18dee3`
+- Two commits of test fixes: `a458262` (two checks that failed for the clock or a locked screen) and `cbfd4c0` (the
+  whole 2.0.0 run no longer stops at Meters).
+
+New tabs: Habits, Meters, Licences & keys, Highlights, Travel. New tables, each made when Satchel opens: CleanupMarks,
+TemplateItems, GiftIdeas, SettingsFiles and SettingsVersions, Habits and HabitChecks, UtilityMeters and MeterReadings,
+LicenseKeys, HighlightMarks, Trips, TripItems and TripPacks — and a few new columns (a repeating task's streaks, an
+entry's project, a project's budget, a contact's name day, a program's variables).
+
+**1.6.1** (`21e5072`): items 12–35 as a release. A patch number, as you set on 2026-11-11 ("lets make smaller
+increments") — 1.6.0 was a minor step only because you asked for one. The CHANGELOG's 2.0.0 section became 1.6.1's (=
+the release notes; item 36 starts a new 2.0.0 section), the README's "(2.0.0)" labels became "(1.6.1)", the plan notes
+it as the second release before 2.0.0, and brainstorm.md (a *Done in 1.6.1* section) and the two idea lists tick what
+was built.
+
+- `release\Satchel-1.6.1-win-x64.zip` — 87,105,419 bytes, SHA-256
+  `ac816dc1a307f150b9cbc3fdf5986c3a26b3746e62e2f6a4ab8de4a306147a8a` (in the `.sha256` beside it); Satchel.exe says
+  1.6.1+21e5072; no Data folder inside.
+- `release\release-notes-1.6.1.md` — the CHANGELOG's 1.6.1 section (169 lines).
+- To post (you): Releases → Draft a new release — tag `v1.6.1`, title "Satchel 1.6.1", the notes as the description,
+  the zip and its `.sha256` attached.
+
+### Found and fixed while testing
+
+| Problem | Cause → fix |
+|---|---|
+| Tasks: a repeating task dropped on Done on the board, or checked off in a project, didn't repeat | Those two ways skipped the repeat → they repeat like the others (25). |
+| Projects, Contacts, Cheat sheets, Software, Money: opened from elsewhere for something made a moment ago, they stayed on what they showed | The page kept what it had read → it reads again when asked for something it doesn't have (26, 27, 34, 35). |
+| Notes' outline: a jump ran late and undid a later scroll | It waited for the editor to be drawn → it jumps at once (23). |
+| Settings files: two looks at once could keep one change twice; a put made the file look older | → one look at a time; the "before" copies aren't counted (28). |
+| What starts with Windows: a slow first read could overwrite the rows mid-add | → only the newest read is kept (29). |
+| Travel: "9 am Breakfast" lost its time; an arrival or a check-out could be moved off its booking | → read as a time; only plans and bookings themselves move (35, before its tests). |
+| Travel's look: plans without a time out of line, the tabs and the days not under the header, the reminder's words cut off | → fixed after the first pictures (35). |
+| The whole 2.0.0 run stopped at Meters (since 32) | A test picked a dialog that was still closing → it picks the newest open one; a part that hangs is left after 6 minutes and said (cbfd4c0). |
+
+### Checked
+
+On the hidden desktop, with throwaway data and made-up names; nothing went online for real (GitHub was a fake one in
+the tests of 15–21), no link was opened, nothing was copied to the real clipboard, and this PC's startup entries and
+variables were only read (29, 30).
+
+- **Each item**: its own parts (`--debug-v200-only <Part>`) with pictures in light and dark, then the older suites
+  that touch what it changed, then older data opened by the new build (its tables made, the integrity check passed).
+- **Travel**: 7 parts, 93 checks, all passed, 0 binding errors; the pictures looked at (a trip's days, bookings,
+  packing, budget, the dark theme, both dialogs, Today's card).
+- **After Travel**: the whole 2.0.0 suite (16 minutes, 0 binding errors) and 20 older suites passed — the 4 checks the
+  whole run had failed since 34 pass now. 1.5.17's suite failed 4 drawing checks because Windows was locked at the time
+  (every picture blank, the known cause) — to run again at an unlocked screen; it stayed locked to the end.
+- **The other 20 suites** (on a frozen copy of the build, 10 minutes): all passed. 1.4.7 and 1.4.8 log their old
+  binding errors (112 and 40, as before 2.0.0 — for item 38); the drag test skips itself (it would move the real mouse).
+- **Older data** opened by this build: 1.6.0's (as you have it) and 1.5.19's — a backup first, the new tables and
+  columns made (115 → 130 and 106 → 130 tables), integrity ok, nothing gone, no binding errors.
+- **The package**: unpacked from the zip into an empty folder and started on a hidden desktop — still running after 25
+  seconds (stopped there), its new database made beside it (130 tables, integrity ok).
+- During the run: every suite after items 14, 18 and 25 (the few failures were the clock, a locked screen and one fixed
+  wait — all fixed in the test commits above); 1.5.18's known flake ("and closed") passes on a re-run.
+
+### Not checked
+
+- Your own data; real typing, clicks and copying (the tests type made-up keys and catch copies).
+- The real GitHub (15–21): the tests ran against a fake one that answers the way GitHub's documentation describes.
+  Traffic (20) needs a fine-grained token with the repository permission "Administration" (read) —
+  https://docs.github.com/en/rest/metrics/traffic and
+  https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens.
+- Text from a picture (24) on real photos — the tests draw their text; Windows' own reader does the work.
+- The update from 1.6.0 to 1.6.1 through Settings → Updates: it needs the release posted.
+
+### Open items
+
+1. Post 1.6.1 (above), then update your copy from Settings → Updates.
+2. Try the features — each Done entry in `2.0.0 plan.md` has *To try* — and say what to change.
+3. Push the code? Asked three times, not answered: nothing is pushed (GitHub still has 1.3.0's code).
+4. 19's *Is my copy up to date?* is partly done: the version you have is typed or read from an .exe.
+5. From before: Tags tried? Should the Notes trash empty itself after 30 days? 1.5.19: Bulgarian holidays right,
+   dragging from other tabs as meant?
+6. Next: **36. Audiobooks**; then 37 (.NET 10, on the other PC) and 38 (the 2.0.0 release).
+
+---
+
 ## 2026-12-07 — 2.0.0, item 12: Tags across tabs
 
 ### Asked
