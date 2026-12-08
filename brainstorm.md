@@ -215,6 +215,16 @@ The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.
   follow Windows' light and dark setting.
 - [ ] **Keyboard all the way** (S–M). Every list works with the arrow keys and Enter, keyboard focus is clearly
   visible, and icon-only buttons have names that screen readers can read.
+- [ ] **An API, and a browser app to reach Satchel from elsewhere** (M, then L; your idea, 2026-12-08). In steps:
+  - **A local API** (M). Satchel answers other programs on this PC only, while it runs and is unlocked (your data is
+    encrypted with your password, so a locked Satchel has nothing to give). Each program gets its own key and its own
+    rights, tab by tab, read-only unless you allow changes; private tabs and the Vault stay out unless you say so; a
+    log shows every call.
+  - **What would use it**: the *Tips tab*'s analyst agents ↺ PFA, the video catalog app (it could talk to Satchel
+    instead of being merged into it), your own scripts.
+  - **From elsewhere** (L). A browser app on a phone or another PC that reaches Satchel through a private network of
+    your own (Tailscale, WireGuard) — never a port open to the internet. Off until you turn it on, with the same care
+    as *Home PC (remote desktop)*, parked below. It would also cover most of what *A phone app* (parked) was for.
 - [ ] **Export everything** ↺ PFA, **Keep two copies in sync** ↺ PFA (L), **Theme studio** ↺ PFA, **Ask Satchel** ↺
   PFA, **Achievements** ↺ PFA, **Lent and borrowed** ↺ PTE.
 
