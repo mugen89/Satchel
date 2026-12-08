@@ -60,6 +60,11 @@ public sealed class FileVault
 
     public static string TempRoot => Path.Combine(AppPaths.DataDirectory, "Temp");
 
+#if DEBUG
+    /// <summary>Tests: the copy that would open in its app (nothing is opened).</summary>
+    public static Action<string>? OpenCatcher { get; set; }
+#endif
+
     // ----- reading -----
 
     /// <summary>Every file (the bytes stay in the database), with how many versions each has.</summary>
@@ -327,6 +332,8 @@ public sealed class FileVault
         {
             db.VaultFileVersions.IgnoreQueryFilters().Where(v => ids.Contains(v.FileId)).ExecuteDelete();
             db.VaultFiles.IgnoreQueryFilters().Where(f => ids.Contains(f.Id)).ExecuteDelete();
+            // 2.0.0: kept with a contact, a project… — not any more
+            db.FileLinks.IgnoreQueryFilters().Where(l => ids.Contains(l.FileId)).ExecuteDelete();
         });
         Changed?.Invoke();
     }
@@ -342,6 +349,7 @@ public sealed class FileVault
         {
             db.VaultFileVersions.IgnoreQueryFilters().Where(v => old.Contains(v.FileId)).ExecuteDelete();
             db.VaultFiles.IgnoreQueryFilters().Where(f => old.Contains(f.Id)).ExecuteDelete();
+            db.FileLinks.IgnoreQueryFilters().Where(l => old.Contains(l.FileId)).ExecuteDelete();
         });
         return old.Count;
     }
@@ -375,6 +383,10 @@ public sealed class FileVault
         var path = await TempCopyAsync(file);
         try
         {
+#if DEBUG
+            if (OpenCatcher != null) OpenCatcher(path);
+            else
+#endif
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
         catch (Exception ex)

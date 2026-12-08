@@ -321,6 +321,10 @@
                     </StackPanel>
                 </Border>
 
+                <!-- 2.0.0: files kept with the key (in the File vault) -->
+                <c:FileBox x:Name="LicenseFiles" Owner="license" OwnerId="{Binding Selected.Id}" OwnerName="{Binding Selected.DisplayName}" IsOwnerPrivate="{Binding Selected.IsPrivate}"
+                           Margin="0,14,0,0" />
+
                 <!-- notes -->
                 <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding Selected.Notes, Converter={StaticResource HasValueToVis}}">
                     <StackPanel>

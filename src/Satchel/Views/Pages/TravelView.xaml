@@ -424,6 +424,9 @@
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,4,0,0" Visibility="{Binding HasBookings, Converter={StaticResource BoolToVis}, ConverterParameter=invert}"
                                    Text="No bookings yet. A flight, a train, a stay: when it leaves and arrives, the booking code, and the tickets — kept in the File vault, to open when they're asked for." />
                         <ItemsControl ItemsSource="{Binding Bookings}" ItemTemplate="{StaticResource BookingCard}" Focusable="False" />
+                        <!-- 2.0.0: files for the whole trip (a booking's tickets are kept with the booking) -->
+                        <c:FileBox x:Name="TripFiles" Owner="trip" OwnerId="{Binding Selected.Id}" OwnerName="{Binding Selected.DisplayName}" IsOwnerPrivate="{Binding Selected.IsPrivate}"
+                                   TitleText="Other files for the trip" Margin="0,14,0,0" />
                     </StackPanel>
 
                     <!-- packing -->

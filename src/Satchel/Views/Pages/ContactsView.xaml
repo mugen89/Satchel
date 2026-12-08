@@ -258,6 +258,9 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                    <!-- 2.0.0: files kept with this person (in the File vault) -->
+                    <c:FileBox x:Name="ContactFiles" Owner="contact" OwnerId="{Binding Selected.Id}" OwnerName="{Binding Selected.FullName}" IsOwnerPrivate="{Binding Selected.IsPrivate}"
+                               Margin="0,16,0,0" />
                     <!-- 1.5.9: the notes that link to this person -->
                     <c:Backlinks Kind="contact" ItemId="{Binding Selected.Id}" ShowEmpty="False" Margin="2,16,0,0" />
                 </StackPanel>

@@ -20,6 +20,10 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   (who signed it, or that it changed since). *Install* runs the newest from the drive, on any computer and without the
   internet, and so does *Install what's missing*; each installer can also be installed on its own, given switches for a
   quiet install, and compared with the version installed here. A deleted one waits in Recently deleted with its file.
+- **Files where they make sense** — contacts, projects, tasks, Home & car things, meters, licences and trips have a
+  *Files* box: add a file (or drop it there) and it's kept in the File vault — encrypted, in Satchel's data on your drive
+  — and with that thing, opened from there in its app. Pick one that's in the File vault already, or take one off (it
+  stays in the File vault). The same file is never stored twice; a private thing's files are private too.
 
 ### Fixed
 

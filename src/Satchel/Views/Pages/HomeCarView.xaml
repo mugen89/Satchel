@@ -487,6 +487,9 @@
                                             ToolTip="A PDF or a photo: it goes into the File vault (folder Receipts), encrypted" />
                                     <Button Style="{StaticResource GhostButton}" Content="From the File vault" b:Ui.Icon="{x:Static core:Glyphs.ProtectedDocument}" Command="{Binding PickReceiptCommand}" MinHeight="30" Margin="0,0,8,6" />
                                 </WrapPanel>
+                                <!-- 2.0.0: other files kept with it — a manual, the warranty card, a photo of the label -->
+                                <c:FileBox x:Name="HomeFiles" Owner="home" OwnerId="{Binding Current.Item.Id}" OwnerName="{Binding Current.Item.DisplayName}" IsOwnerPrivate="{Binding Current.Item.IsPrivate}"
+                                           Framed="False" TitleText="Other files" TitleStyle="{StaticResource SectionLabel}" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
                         <!-- its jobs -->

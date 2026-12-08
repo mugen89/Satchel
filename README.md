@@ -173,6 +173,11 @@ above the real file name, only inside Satchel), a note, tags, a section, a favou
   temporary copy in `Data\Temp` that's wiped when Satchel locks or closes; if that app changes the copy, Satchel offers to
   keep the changes as a new version. A file can also be dragged out to a folder.
 * **Versions**: replacing a file keeps the earlier ones (up to ten); restore or save any of them.
+* **Files kept with things** (2.0.0) — a contact, a project, a task, a Home & car thing, a meter, a licence and a trip
+  have *Files*: *Add a file…* (or drop one there) keeps it in the File vault, in a section named after the tab, and with
+  that thing; *From the File vault…* keeps one that's there already. Each opens from Satchel's data like any vault file;
+  *Take it off* leaves it in the File vault (Undo). The same file isn't stored twice, and a private thing's files are
+  private too.
 * **Recently deleted** keeps deleted files for 30 days. Text-like files are compressed before they're encrypted.
 * **Documents** (1.5.4) — a file can be a document of a kind (ID card, passport, driving licence, residence permit,
   insurance, contract, warranty, receipt, medical, certificate, car or home papers, tax letter…) with the details that kind

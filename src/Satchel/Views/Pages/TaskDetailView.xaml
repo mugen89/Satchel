@@ -134,6 +134,9 @@
                 <TextBlock Text="Tags" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding Task.Tags, UpdateSourceTrigger=LostFocus}" b:TagSuggest.IsEnabled="True" b:Ui.Placeholder="Comma separated" />
                 <!-- 1.5.9: the notes that link to this task -->
+                <!-- 2.0.0: files kept with the task (in the File vault) -->
+                <c:FileBox x:Name="TaskFiles" Owner="task" OwnerId="{Binding Task.Id}" OwnerName="{Binding Task.Title}" IsOwnerPrivate="{Binding Task.IsPrivate}" Framed="False"
+                           Margin="0,18,0,0" />
                 <c:Backlinks Kind="task" ItemId="{Binding Task.Id}" ShowEmpty="False" Margin="0,16,0,0" />
             </StackPanel>
         </ScrollViewer>

@@ -1,0 +1,60 @@
+<UserControl x:Class="Satchel.Controls.FileBox"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             Focusable="False" Visibility="Collapsed">
+    <UserControl.Resources>
+        <Style x:Key="FileBoxHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="FileBoxIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+    </UserControl.Resources>
+    <!-- 2.0.0: files kept with this thing — in the File vault, opened from Satchel's data on the drive -->
+    <Border x:Name="Frame" Style="{StaticResource Card}" AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
+        <StackPanel>
+            <DockPanel x:Name="Head" Style="{StaticResource FileBoxHeader}">
+                <TextBlock x:Name="HeadIcon" Text="{x:Static core:Glyphs.Attach}" Style="{StaticResource FileBoxIcon}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="FromVaultButton" Style="{StaticResource LinkButton}" Content="From the File vault…" Click="OnFromVault" Margin="0,0,14,0" FontSize="12"
+                            ToolTip="One that's in the File vault already" />
+                    <Button x:Name="AddButton" Style="{StaticResource LinkButton}" Content="Add a file…" Click="OnAdd" FontSize="12"
+                            ToolTip="A file from this computer: it goes into the File vault, encrypted, in Satchel's data on this drive" />
+                </StackPanel>
+                <TextBlock x:Name="Title" Style="{StaticResource Subtitle}" VerticalAlignment="Center"><Run x:Name="TitleRun" Text="Files" /><Run x:Name="CountRun" Foreground="{DynamicResource TextFaintBrush}" /></TextBlock>
+            </DockPanel>
+            <ItemsControl x:Name="List" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type m:VaultFile}">
+                        <DockPanel Margin="0,0,0,2">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.More}" ToolTip="More" Click="OnMore" Tag="{Binding}"
+                                    VerticalAlignment="Center" Margin="4,0,0,0" />
+                            <Button Style="{StaticResource GhostButton}" HorizontalContentAlignment="Stretch" Padding="8,5" MinHeight="0" Click="OnOpen" Tag="{Binding}"
+                                    ToolTip="Open it (a copy from Satchel's data, in the app Windows uses for it)">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"
+                                               Foreground="{DynamicResource AccentTextBrush}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="Empty" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+            <Border x:Name="DropHint" BorderThickness="1.5" CornerRadius="8" Padding="10,8" Margin="0,6,0,0" Visibility="Collapsed"
+                    BorderBrush="{DynamicResource AccentBrush}" Background="{DynamicResource AccentSubtleBrush}">
+                <TextBlock Text="Drop it here to keep it with this — in the File vault" Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" />
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

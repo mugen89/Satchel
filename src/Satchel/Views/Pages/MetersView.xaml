@@ -287,6 +287,10 @@
                                    Visibility="{Binding HasReadings, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
                     </StackPanel>
                 </Border>
+
+                <!-- 2.0.0: files kept with the meter (in the File vault) -->
+                <c:FileBox x:Name="MeterFiles" Owner="meter" OwnerId="{Binding Selected.Id}" OwnerName="{Binding Selected.DisplayName}" IsOwnerPrivate="{Binding Selected.IsPrivate}"
+                           Margin="0,14,0,0" />
             </StackPanel>
         </ScrollViewer>
 
