@@ -31,6 +31,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         GitHubService github, LinkService linkService, ScriptRunner scripts, MusicWindowService musicWindow, NotificationService notifications,
         TrayService tray, CaptureService capture, TagService tags)
     {
+        // 2.0.0: bills that paid themselves (or were taken back): the pages that show them read them again
+        var autoPay = services.GetRequiredService<AutoPayService>();
+        autoPay.Changed += () => Shell?.OutsideChange("Subscriptions", "Payments", "MoneyEntries");
+        autoPay.SaveFirst = () => Shell?.FlushAsync() ?? Task.CompletedTask;
         // 2.0.0: Open on news, a reminder or a timer — in its toast or later in the bell
         _notifications = notifications;
         notifications.OpenRequested += OpenPage;
@@ -188,6 +192,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _links.Start();
         // 2.0.0: once a month, what went stale (a note in the bell)
         _services.GetRequiredService<CleanupService>().Start();
+        // 2.0.0: bills and subscriptions on auto-pay pay themselves on their due date
+        _services.GetRequiredService<AutoPayService>().Start();
         BadgeGitHub();
         _ = _backups.AutoBackupIfDueAsync();
         _ = AfterUnlockUpdatesAsync();
@@ -268,6 +274,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _stocks.Stop();
         _links.Stop();
         _services.GetRequiredService<CleanupService>().Stop();
+        _services.GetRequiredService<AutoPayService>().Stop();
         Palette = null;
         // Cancel every open dialog (removal is animated/async, so iterate over a snapshot).
         foreach (var dialog in _dialogs.Dialogs.ToList()) dialog.Cancel();

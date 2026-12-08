@@ -376,6 +376,8 @@ public partial class AppSettings : ObservableObject
     /// "what:yyyy-MM-dd" — the date after the last colon is when it's about, so old ones can be dropped.
     /// </summary>
     public List<string> RemindedKeys { get; set; } = [];
+    /// <summary>2.0.0: automatic payments you took back — "id:yyyy-MM-dd", the bill and its due date — not paid again by themselves.</summary>
+    public List<string> AutoPayUndone { get; set; } = [];
     public StopwatchState Stopwatch { get; set; } = new();
 
     // Reading

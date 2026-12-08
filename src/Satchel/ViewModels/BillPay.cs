@@ -65,6 +65,24 @@ public static class BillPay
     }
 
     /// <summary>
+    /// 2.0.0: auto-pay — the payment of the current due date, logged on that date for the amount as it stands (a bill: what it's
+    /// expected to come to), into the ledger when it has an account to pay from and is in your currency (in another one it'd
+    /// need what it cost in yours); the due date moves on by one. The caller saves the item.
+    /// </summary>
+    public static async Task<BillPayment> AutoPayAsync(Subscription s, DataStore store, Ledger ledger, string mainCurrency)
+    {
+        var payment = new Payment { SubscriptionId = s.Id, Date = s.NextDue.Date, Amount = s.Amount, Currency = s.Currency, Note = "Paid by itself (auto-pay)" };
+        await store.AddAsync(payment);
+        bool foreign = !string.Equals(s.Currency, mainCurrency, StringComparison.OrdinalIgnoreCase);
+        var entry = s.AccountId != null && !foreign ? await ledger.PostPaymentAsync(s, payment, s.Amount) : null;
+        var previous = s.NextDue;
+        bool wasActive = s.IsActive;
+        if (s.Cycle == BillingCycle.Once) s.IsActive = false;
+        else s.NextDue = s.Advance(s.NextDue);
+        return new BillPayment(s, payment, entry, previous, s.AccountId, wasActive);
+    }
+
+    /// <summary>
     /// Takes a payment back: the payment and its ledger entry go, and <paramref name="item"/> (the paid one, or a fresh copy of
     /// it) gets its due date back. The caller saves the item.
     /// </summary>

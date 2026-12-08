@@ -252,7 +252,10 @@ it cost; a name day on each contact, and a reminder a week before a birthday or 
 * **Bills & subscriptions** — weekly to yearly, every *n* days, or once; what's due next, *mark paid* with a payment
   history (paid from an account, it's written into the ledger; a bill asks for its real amount), totals per currency,
   spending by category, the matching vault profile, a document from the File vault, and a reminder a few days before
-  each payment.
+  each payment. One *paid automatically* (card / direct debit) pays itself on its due date (2.0.0): the payment is
+  logged on that date (into the ledger too, from an account in your currency), a toast says so with Undo; due dates
+  that came while Satchel was closed are caught up when it opens (those of the last 45 days), and one you undid waits
+  for you.
 * **Documents** — an entry, a bill or a loan can point at a file in the File vault (the invoice, the receipt, the
   contract); an entry with one shows a 📎 that opens it.
 * **Budgets** — monthly caps per category or for all spending, net of money coming back, optional carry-over, a dot per

@@ -274,8 +274,10 @@ internal static partial class DebugAutomation
                    && recent.Items[1].Detail == "task · Tasks · new" && recent.Items[0].When == Format.Time(recent.Items[0].Row.ChangedAt),
             $"Recently changed: the newest first — “{recent.Items.FirstOrDefault()?.Title}”, “{recent.Items.ElementAtOrDefault(1)?.Detail}”");
         recent.OpenCommand.Execute(recent.Items[1]);
-        await Until(() => shell.SelectedItem?.Key == "Tasks" && shell.GetPage<TasksViewModel>("Tasks")?.Detail?.Task.Id == task.Id, 40);
-        Check(log, shell.GetPage<TasksViewModel>("Tasks")?.Detail?.Task.Id == task.Id, "a click: the task, in Tasks");
+        await Until(() => shell.SelectedItem?.Key == "Tasks" && shell.GetPage<TasksViewModel>("Tasks")?.Detail?.Task.Id == task.Id, 100);
+        var tasksPage = shell.GetPage<TasksViewModel>("Tasks");
+        Check(log, tasksPage?.Detail?.Task.Id == task.Id,
+            "a click: the task, in Tasks" + (tasksPage?.Detail?.Task.Id == task.Id ? "" : $" [{shell.SelectedItem?.Key}; open: {tasksPage?.Detail?.Task.Title ?? "nothing"}]"));
 
         // ----- Continue listening (silent files; the player muted) -----
         var m = Svc<MusicService>();

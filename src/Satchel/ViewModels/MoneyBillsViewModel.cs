@@ -159,6 +159,8 @@ public sealed partial class MoneyBillsViewModel : MoneySection, IDisposable
         Owner.Ledger.NotifyChanged();
     }
 
+    public override object? OpenItem => Selected?.Id;
+
     public override async Task OpenAsync(object? item)
     {
         if (!_loaded) await LoadAsync();

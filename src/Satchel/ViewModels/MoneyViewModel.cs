@@ -43,6 +43,9 @@ public abstract partial class MoneySection : ObservableObject
     /// <summary>Opened from elsewhere with something to show.</summary>
     public virtual Task OpenAsync(object? item) => Task.CompletedTask;
 
+    /// <summary>2.0.0: what's open in the section (for <see cref="OpenAsync"/>), so a page loaded again opens it again.</summary>
+    public virtual object? OpenItem => null;
+
     /// <summary>Ctrl+N while this section is open.</summary>
     public virtual void OnNew() => _ = Owner.AddEntryCommand.ExecuteAsync(null);
 
@@ -248,7 +251,7 @@ public sealed partial class MoneyViewModel : PageViewModel, IDisposable
         if (Data != null) newValue.Refresh(Data);
     }
 
-    public override object? ReloadParameter => Current == null ? null : new MoneyTarget(Current.Key);
+    public override object? ReloadParameter => Current == null ? null : new MoneyTarget(Current.Key, Current.OpenItem);
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {

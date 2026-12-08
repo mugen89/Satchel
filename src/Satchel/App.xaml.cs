@@ -76,6 +76,7 @@ public partial class App : Application
         services.AddSingleton<TagService>();
         // 2.0.0: what went stale, once a month
         services.AddSingleton<CleanupService>();
+        services.AddSingleton<AutoPayService>();
         // 2.0.0: notes, projects and boards from a template
         services.AddSingleton<TemplateService>();
         services.AddSingleton<WebService>();

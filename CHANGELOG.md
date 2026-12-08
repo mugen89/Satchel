@@ -35,6 +35,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   the dashboard's Customize bar.
 - **A gallery to add widgets** — Customize → *Add widgets* shows each widget as a small preview with a line on what it
   shows, grouped like your sidebar (one group at a time); a click adds it.
+- **Bills paid automatically** — a bill or subscription set to *Paid automatically* pays itself on its due date: the
+  payment is logged on that date (into the ledger too), with a toast and Undo. Due dates that came while Satchel was
+  closed are caught up when it opens.
 
 ### Fixed
 
