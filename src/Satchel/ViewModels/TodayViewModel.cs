@@ -23,10 +23,13 @@ public sealed partial class TodayViewModel : PageViewModel
     private readonly WeatherService _weather;
     private readonly SettingsService _settings;
     private readonly HolidayService _holidays;
+    private readonly HabitService _habits;
     private int _version;
 
-    public TodayViewModel(INavigator nav, DataStore store, ToastService toasts, WeatherService weather, SettingsService settings, HolidayService holidays)
+    public TodayViewModel(INavigator nav, DataStore store, ToastService toasts, WeatherService weather, SettingsService settings, HolidayService holidays, HabitService habits)
     {
+        _habits = habits;
+        _habits.Changed += OnHabitChanged;
         _nav = nav;
         _store = store;
         _toasts = toasts;
@@ -190,6 +193,9 @@ public sealed partial class TodayViewModel : PageViewModel
             data.diary.Count > 0 ? $"{data.diary.Count} things in the diary" : ""
         }.Where(s => s.Length > 0));
         foreach (var n in new[] { nameof(HasAgenda), nameof(HasTasks), nameof(HasDone), nameof(HasEntries), nameof(HasMemories), nameof(HasCelebrations), nameof(HasUpcoming) }) OnPropertyChanged(n);
+
+        await LoadHabitsAsync(version, date);
+        if (version != _version) return;
 
         WeatherNow = today ? _weather.Cached : null;
         OnPropertyChanged(nameof(HasWeather));

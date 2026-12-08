@@ -116,6 +116,8 @@ public partial class App : Application
         services.AddSingleton<HomeService>();
         // 2.0.0: Meals (the week's meals from the Recipe book, its shopping list, what the basket cost)
         services.AddSingleton<MealService>();
+        // 2.0.0: Habits (the days each habit was done: from the tab, Today or a reminder)
+        services.AddSingleton<HabitService>();
         // 2.0.0: Satchel in the tray, and quick capture (a note or a task from any app)
         services.AddSingleton<TrayService>();
         services.AddSingleton<CaptureService>();

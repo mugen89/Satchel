@@ -99,6 +99,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator, IDisp
             new NavItem("Collections", "Collections", Glyphs.Grid9, typeof(CollectionsViewModel), "Track"),
             new NavItem("Bucket", "Bucket list", Glyphs.FlagFilled, typeof(BucketViewModel), "Track"),
             new NavItem("Health", "Health", Glyphs.Health, typeof(HealthViewModel), "Track"),
+            // 2.0.0: Habits — daily or weekly, with streaks and a year
+            new NavItem("Habits", "Habits", Glyphs.Habit, typeof(HabitsViewModel), "Track"),
             new NavItem("Videos", "Videos", Glyphs.Video, typeof(VideosViewModel), "Media"),
             new NavItem("Music", "Music", Glyphs.Music, typeof(MusicViewModel), "Media"),
             new NavItem("Feeds", "Feeds", Glyphs.Feed, typeof(FeedsViewModel), "Media"),

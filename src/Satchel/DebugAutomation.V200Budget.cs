@@ -120,11 +120,15 @@ internal static partial class DebugAutomation
         Check(log, page is { BudgetSpent: 1100, BudgetState: "near", HasBudget: true, BudgetCount: 4 } && page.BudgetOfText == "of " + Cash200(1200)
                    && page.BudgetLeftText == $"{Cash200(100)} left · 92% spent" && Math.Abs(page.BudgetFraction - 1100 / 1200.0) < 0.001,
             $"spent {page.BudgetSpentText} {page.BudgetOfText} — “{page.BudgetLeftText}”, near it (amber)");
-        await Task.Delay(400);
-        var view = FindVisuals<ProjectsView>(window).FirstOrDefault(v => v.IsVisible);
-        var texts = view == null ? [] : FindVisuals<TextBlock>(view).Where(t => t.IsVisible).Select(t => t.Text).ToList();
-        Check(log, texts.Contains("Budget") && texts.Contains(page.BudgetSpentText) && texts.Any(t => t.Contains("Roof & Felt", StringComparison.Ordinal)),
-            "the card on the project's overview: the sum and the entries, newest first");
+        // (waits for the card to be drawn: a fixed wait was too short once, with the whole run going)
+        bool CardShown()
+        {
+            var view = FindVisuals<ProjectsView>(window).FirstOrDefault(v => v.IsVisible);
+            var texts = view == null ? [] : FindVisuals<TextBlock>(view).Where(t => t.IsVisible).Select(t => t.Text).ToList();
+            return texts.Contains("Budget") && texts.Contains(page.BudgetSpentText) && texts.Any(t => t.Contains("Roof & Felt", StringComparison.Ordinal));
+        }
+        await Until(CardShown, 40);
+        Check(log, CardShown(), "the card on the project's overview: the sum and the entries, newest first");
         Check(log, page.BudgetEntries.FirstOrDefault()?.Title.Contains("Corner Hardware", StringComparison.Ordinal) == true && page.BudgetMoreText == "All of them in Money",
             $"newest first: “{page.BudgetEntries.FirstOrDefault()?.Title}”");
 

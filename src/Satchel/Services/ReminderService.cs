@@ -19,13 +19,16 @@ public sealed class ReminderService
     private readonly NotificationService _notifications;
     private readonly HealthService _health;
     private readonly EpisodeService _episodes;
+    private readonly HabitService _habits;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly HashSet<string> _fired = [];
     private bool _checking;
     private DateTime _slowCheckAt = DateTime.MinValue;
 
-    public ReminderService(DataStore store, SettingsService settings, ToastService toasts, NotificationService notifications, HealthService health, EpisodeService episodes)
+    public ReminderService(DataStore store, SettingsService settings, ToastService toasts, NotificationService notifications, HealthService health, EpisodeService episodes,
+        HabitService habits)
     {
+        _habits = habits;
         _store = store;
         _settings = settings;
         _toasts = toasts;
@@ -129,6 +132,7 @@ public sealed class ReminderService
             }
 
             await CheckMedicineAsync(now);
+            await CheckHabitsAsync(now);
             await CheckVisitsAsync(now);
             CheckStudy(now);
             // The rest changes once a day at most: every few minutes is plenty.
@@ -407,6 +411,47 @@ public sealed class ReminderService
             if (_settings.Current.RemindedKeys.Any(k => k.StartsWith(prefix, StringComparison.Ordinal) && string.CompareOrdinal(k[prefix.Length..], recent) >= 0)) continue;
             if (FirstTime(prefix + Day(today)))
                 Raise(new ReminderInfo(m.DisplayName, m.Stock <= 0 ? "None left — time to get more" : $"Only {m.Stock} left — time to get more", "Health", new HealthTarget("Medication", m.Id)));
+        }
+    }
+
+    /// <summary>
+    /// 2.0.0 Habits: at a habit's time, on a day it's due and not done yet; a weekly one only once the days left in the week are
+    /// just enough (or too few) for what's still to do. Said once a day, not hours late (Satchel wasn't running); Done ticks it.
+    /// </summary>
+    private async Task CheckHabitsAsync(DateTime now)
+    {
+        var today = now.Date;
+        var weekStart = HabitMath.WeekStart(today);
+        int minutes = (int)now.TimeOfDay.TotalMinutes;
+        var (habits, checks) = await _store.RunAsync(db => (
+            db.Habits.Where(h => !h.IsPaused && h.RemindAt != null && h.RemindAt <= minutes).ToList(),
+            db.HabitChecks.Where(c => c.Day >= weekStart).Select(c => new { c.HabitId, c.Day, c.Count }).ToList()));
+        foreach (var h in habits)
+        {
+            if (minutes - h.RemindAt!.Value > 180 || !HabitMath.IsDue(h, today)) continue;
+            var counts = checks.Where(c => c.HabitId == h.Id).GroupBy(c => c.Day.Date).ToDictionary(g => g.Key, g => g.Sum(c => c.Count));
+            int target = Math.Max(1, h.Target);
+            string text;
+            if (h.IsWeekly)
+            {
+                int left = target - HabitMath.CountInWeek(counts, today), daysLeft = 8 - HabitMath.DayNumber(today);
+                if (left <= 0 || daysLeft > left || HabitMath.CountOn(counts, today) > 0) continue;
+                text = (left == 1 ? "Once more this week" : $"{left} more times this week") + (daysLeft == 1 ? " — today's the last day" : $" — {daysLeft} days left");
+            }
+            else
+            {
+                int done = HabitMath.CountOn(counts, today);
+                if (done >= target) continue;
+                text = h.IsCounted ? $"{done} of {target} today" : "Not done yet today";
+            }
+            if (!FirstTime($"habit{h.Id}:{Day(today)}")) continue;
+            var why = h.Notes.Split('\n', 2)[0].Trim();
+            var habit = h;
+            Raise(new ReminderInfo(h.DisplayName, text + (why.Length > 0 ? " · " + why : ""), "Habits", h.Id), h.IsCounted && !h.IsWeekly ? "One more" : "Done", async () =>
+            {
+                int count = await _habits.DoneAsync(habit, today);
+                _toasts.Success(habit.IsCounted && !habit.IsWeekly && count < habit.Target ? $"{habit.DisplayName} — {count} of {habit.Target} today" : $"{habit.DisplayName} — done");
+            });
         }
     }
 

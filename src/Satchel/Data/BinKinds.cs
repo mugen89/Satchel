@@ -107,6 +107,8 @@ public static class BinKinds
         K<Recipe>("Recipes", "recipe", "recipes", open: id => id);
         K<RecipeCook>("Recipes", "time cooked", "times cooked", c => $"Cooked {Format.Date(c.Date)}");
         K<MealEntry>("Meals", "meal", "meals", m => $"{m.DisplayTitle}, {Format.Date(m.Date)}");
+        // 2.0.0: Habits (a habit's days go and come back with it)
+        K<Habit>("Habits", "habit", "habits", h => h.DisplayName, open: id => id);
         K<Board>("Board", "board", "boards", open: id => id);
         K<StickyNote>("Board", "sticky note", "sticky notes");
         K<World>("Worlds", "world", "worlds", open: id => $"world:{id}");

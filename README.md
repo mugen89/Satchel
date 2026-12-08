@@ -466,6 +466,13 @@ reminder at each time with *Taken* on it, doses left and a refill reminder, or t
 tests, check-ups and vaccinations with a reminder before, what to bring, the results after and a results file in the
 File vault. All of it encrypted.
 
+**Habits** (2.0.0) — something you mean to do every day (or on some days, or so many times a day: each tap counts
+one) or so many times a week; ticked in the tab or on Today's *Habits* card. Each has its streak (today doesn't break
+it until it's over), its best run, how often it was done lately, the last seven days and its year — a square a day,
+darker the more of it was done, a click on one putting a forgotten day right. A reminder at its time on a day it's due
+and not done yet, with *Done* on it (a weekly one only when the days left are just enough). Pause one for a while (off
+Today and its reminder), or delete it — with its days, and Undo.
+
 **Games** — a status board (Playing, Backlog, Wishlist, Completed, Dropped — drag between columns) and a cover
 library, hours and completion, ratings, notes, a **session timer**, play log, and Steam search for cover art and genres.
 **Categories of your own** (*+ Category*): extra board columns such as *On hold*, *Co-op* or *Replay*, with a name, icon
@@ -1006,9 +1013,11 @@ itself and by hand, put here with a backup and Undo, a new computer, deleted and
 folder) and what starts with Windows (commands split, shortcuts, Task Manager's on and off, the entry each one is, one
 added to Software — a made-up list; this PC's only read) and PATH and variables (what's wrong with a folder, which
 one runs, secret-looking values, a script's variables typed and found in its file — a made-up PATH; this PC's only
-read), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
+read) and habits (streaks with days off and today not over, counted and weekly ones, the best, lately, the year and a
+day put right, ticked in the tab and on Today — each catching up — paused, changed, deleted with Undo, the reminder
+with Done), with screenshots in light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`,
 `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`,
-`Streak`, `Budget`, `Gift`, `Settings`, `Startup` or `Env`).
+`Streak`, `Budget`, `Gift`, `Settings`, `Startup`, `Env` or `Habit`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

@@ -28,6 +28,7 @@
         <ResourceDictionary Source="Dialogs/InvoiceDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/HomeDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/MealDialogs.xaml" />
+        <ResourceDictionary Source="Dialogs/HabitDialogs.xaml" />
         <ResourceDictionary Source="Dialogs/TemplateDialogs.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
@@ -130,6 +131,9 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:HomeCarViewModel}">
         <vp:HomeCarView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:HabitsViewModel}">
+        <vp:HabitsView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:MealsViewModel}">
         <vp:MealsView />

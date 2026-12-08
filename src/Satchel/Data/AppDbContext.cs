@@ -146,6 +146,9 @@ public sealed class AppDbContext : DbContext
     // 2.0.0: Meals — the week's meals from the Recipe book, and what each week's shopping cost
     public DbSet<MealEntry> MealEntries => Set<MealEntry>();
     public DbSet<MealWeek> MealWeeks => Set<MealWeek>();
+    // 2.0.0: Habits — what you mean to do every day or so many times a week, and the days each was done
+    public DbSet<Habit> Habits => Set<Habit>();
+    public DbSet<HabitCheck> HabitChecks => Set<HabitCheck>();
     // 1.4.6: Stocks
     public DbSet<StockPortfolio> StockPortfolios => Set<StockPortfolio>();
     public DbSet<Stock> Stocks => Set<Stock>();
@@ -299,6 +302,9 @@ public sealed class AppDbContext : DbContext
         b.Entity<GiftIdea>().HasOne<MoneyEntry>().WithMany().HasForeignKey(g => g.MoneyEntryId).OnDelete(DeleteBehavior.SetNull);
         // 2.0.0: a settings file's copies go with it
         b.Entity<SettingsVersion>().HasOne<SettingsFile>().WithMany().HasForeignKey(v => v.FileId).OnDelete(DeleteBehavior.Cascade);
+        // 2.0.0: a habit's days go with it
+        b.Entity<HabitCheck>().HasOne<Habit>().WithMany().HasForeignKey(c => c.HabitId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<HabitCheck>().HasIndex(c => new { c.HabitId, c.Day });
 
         b.Entity<DocAsset>().HasOne<LibraryDoc>().WithMany().HasForeignKey(a => a.DocId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<DocHighlight>().HasOne<LibraryDoc>().WithMany().HasForeignKey(h => h.DocId).OnDelete(DeleteBehavior.Cascade);
@@ -554,6 +560,9 @@ public sealed class AppDbContext : DbContext
         // 2.0.0: Meals. A meal from a recipe goes when the recipe can't be seen (private, or the Recipe book hidden): its name is the recipe's.
         Filter<MealEntry>(x => (HiddenTabs & TabBits.Meals) == 0 && (ShowPrivate || (!x.IsPrivate && (x.RecipeId == null || Recipes.Any(r => r.Id == x.RecipeId)))));
         Filter<MealWeek>(x => (HiddenTabs & TabBits.Meals) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: Habits
+        Filter<Habit>(x => (HiddenTabs & TabBits.Habits) == 0 && (ShowPrivate || !x.IsPrivate));
+        Filter<HabitCheck>(x => (HiddenTabs & TabBits.Habits) == 0 && (ShowPrivate || (!x.IsPrivate && Habits.Any(h => h.Id == x.HabitId))));
         Filter<WorldPage>(p => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!p.IsPrivate && Worlds.Any(w => w.Id == p.WorldId))));
         Filter<WorldRelation>(r => (HiddenTabs & TabBits.Worlds) == 0 && (ShowPrivate || (!r.IsPrivate && WorldPages.Any(p => p.Id == r.FromId)
                                                                                          && WorldPages.Any(p => p.Id == r.ToId))));

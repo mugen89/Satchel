@@ -260,4 +260,6 @@ public static class Glyphs
     public const string Gauge = "\uEC4A";
     /// <summary>A grocery bag (2.0.0): the Meals tab.</summary>
     public const string Groceries = "\uEC09";
+    /// <summary>A ticked circle (2.0.0): the Habits tab.</summary>
+    public const string Habit = "\uE930";
 }

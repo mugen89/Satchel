@@ -233,6 +233,9 @@ public sealed class SearchService
         foreach (var k in db.Skills.Select(k => new { k.Id, k.Name, k.Description, k.NextStep, k.Emoji, k.Color }).ToList())
             list.Add(new SearchResult("Skill", (k.Emoji + " " + (string.IsNullOrWhiteSpace(k.Name) ? "New skill" : k.Name)).Trim(), Snip(string.IsNullOrWhiteSpace(k.NextStep) ? k.Description : "Next: " + k.NextStep),
                 Glyphs.Target, "Skills", k.Id, $"{k.Name} {k.Description} {k.NextStep}", k.Color));
+        // 2.0.0: Habits
+        foreach (var h in db.Habits.ToList())
+            list.Add(new SearchResult("Habit", h.DisplayName, h.IsPaused ? "Paused" : h.ScheduleText, Glyphs.Habit, "Habits", h.Id, $"{h.Name} {h.Notes}", h.Color));
 
         // 1.5.6: Worlds and their pages (the text, not its formatting).
         var worldNames = new Dictionary<int, string>();

@@ -148,6 +148,9 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   listed twice or empty said; which file a command runs; your variables and every account's (values that look like
   keys hidden until asked); and the variables a script needs — typed, or found in its file — each set here or not.
   Only read.
+- **Habits** (a new tab) — daily habits (every day or some days, once or so many times a day) and weekly ones (so many
+  times a week), ticked in the tab or on Today: the streak, the best run, how often lately, the last seven days and
+  the year as squares (a click puts a forgotten day right), a reminder with Done on it, pause, delete with Undo.
 
 ### Fixed
 

@@ -353,6 +353,12 @@ public static class Shortcuts
         [
             new("Ctrl+N", "Log something for the part you're in (weight, a night, a workout, blood pressure, a medicine, a visit)"),
         ]),
+        new("Habits", Glyphs.Habit,
+        [
+            new("Ctrl+N", "A new habit"),
+            new("Click a square", "Tick or untick that day of the habit's year (a day you missed ticking)"),
+            new("Esc", "Close the habit that's open"),
+        ]),
         new("Skills", Glyphs.Target,
         [
             new("Ctrl+N", "A new skill — or, with a skill open, log practice"),

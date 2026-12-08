@@ -1,0 +1,381 @@
+<UserControl x:Class="Satchel.Views.Pages.HabitsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Satchel.Controls"
+             xmlns:b="clr-namespace:Satchel.Behaviors"
+             xmlns:core="clr-namespace:Satchel.Core"
+             xmlns:m="clr-namespace:Satchel.Models"
+             xmlns:s="clr-namespace:Satchel.Services"
+             xmlns:vm="clr-namespace:Satchel.ViewModels">
+    <UserControl.Resources>
+        <Style x:Key="CardHeader" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+        </Style>
+        <Style x:Key="HabitFigure" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Margin" Value="0,2,0,1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <!-- a square of the year: nothing but what's in it -->
+        <Style x:Key="CellButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- a habit on the side: its tick for today (or this week), its name, how often, the streak -->
+        <DataTemplate x:Key="HabitRow" DataType="{x:Type m:Habit}">
+            <Button x:Name="row" Style="{StaticResource RowButton}" Padding="8,7" Margin="0,0,0,2"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Change…" Icon="{x:Static core:Glyphs.Edit}"
+                                  Command="{Binding PlacementTarget.Tag.EditCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding PauseText}" Icon="{x:Static core:Glyphs.Pause}"
+                                  Command="{Binding PlacementTarget.Tag.TogglePauseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="Delete" Icon="{x:Static core:Glyphs.Delete}" Style="{StaticResource DangerMenuItem}"
+                                  Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <DockPanel>
+                    <CheckBox x:Name="tick" DockPanel.Dock="Left" Style="{StaticResource RoundCheck}" IsChecked="{Binding IsDoneNow, Mode=OneWay}" VerticalAlignment="Center"
+                              BorderBrush="{Binding Color, Converter={StaticResource PaletteBrush}}" ToolTip="{Binding TapText}"
+                              Command="{Binding DataContext.TapCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="{Binding StreakText}"
+                                Visibility="{Binding HasStreak, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{x:Static core:Glyphs.Flame}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WarningBrush}" />
+                        <TextBlock Text="{Binding Streak}" Style="{StaticResource Caption}" Margin="2,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="name" Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="sub" Text="{Binding ScheduleText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                    <Setter TargetName="row" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCounted}" Value="True">
+                    <Setter TargetName="sub" Property="Text" Value="{Binding CountText}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsWeekly}" Value="True">
+                    <Setter TargetName="sub" Property="Text" Value="{Binding CountText}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                    <Setter TargetName="tick" Property="Visibility" Value="Hidden" />
+                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                    <Setter TargetName="sub" Property="Text" Value="Paused" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a square of the year -->
+        <DataTemplate x:Key="YearCell" DataType="{x:Type vm:HabitCell}">
+            <Button x:Name="cell" Style="{StaticResource CellButton}" Width="14" Height="14" ToolTip="{Binding Tip}"
+                    Command="{Binding DataContext.TapCellCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                <Grid x:Name="square" Width="11" Height="11" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
+                    <Border x:Name="back" CornerRadius="2" Background="{DynamicResource StrokeBrush}" BorderBrush="{DynamicResource StrokeBrush}" />
+                    <Border CornerRadius="2" Opacity="{Binding Strength}"
+                            Background="{Binding DataContext.Selected.Color, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource PaletteBrush}}" />
+                    <Border x:Name="ring" CornerRadius="2" BorderThickness="1.5" BorderBrush="{DynamicResource TextBrush}" Margin="-2" Visibility="Collapsed" />
+                </Grid>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOff}" Value="True">
+                    <Setter TargetName="back" Property="Background" Value="Transparent" />
+                    <Setter TargetName="back" Property="BorderThickness" Value="1" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsFuture}" Value="True">
+                    <Setter TargetName="square" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsToday}" Value="True">
+                    <Setter TargetName="ring" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CanTap}" Value="True">
+                    <Setter TargetName="cell" Property="Cursor" Value="Hand" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a day of the last week: a circle, its letter under it -->
+        <DataTemplate x:Key="WeekDot" DataType="{x:Type s:HabitDot}">
+            <StackPanel Margin="0,0,10,0" ToolTip="{Binding Tip}">
+                <Grid Width="26" Height="26">
+                    <Ellipse x:Name="back" Fill="{DynamicResource StrokeBrush}" />
+                    <Ellipse x:Name="fill" Opacity="0"
+                             Fill="{Binding DataContext.Selected.Color, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource PaletteBrush}}" />
+                    <TextBlock x:Name="mark" Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                    <Ellipse x:Name="ring" Stroke="{DynamicResource TextBrush}" StrokeThickness="1.5" Margin="-3" Visibility="Collapsed" />
+                </Grid>
+                <TextBlock Text="{Binding Letter}" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsDue}" Value="False">
+                    <Setter TargetName="back" Property="Fill" Value="Transparent" />
+                    <Setter TargetName="back" Property="Stroke" Value="{DynamicResource StrokeBrush}" />
+                    <Setter TargetName="back" Property="StrokeDashArray" Value="2 2" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPart}" Value="True">
+                    <Setter TargetName="fill" Property="Opacity" Value="0.45" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                    <Setter TargetName="fill" Property="Opacity" Value="1" />
+                    <Setter TargetName="mark" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsToday}" Value="True">
+                    <Setter TargetName="ring" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- a figure: a label, the number, a word about it -->
+        <Style x:Key="FigureCard" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Side panel: the habits, ticked for today; the paused ones under them ===== -->
+        <c:SidePane Key="Habits">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="6,4,0,2">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonAccent}" b:Ui.Icon="{x:Static core:Glyphs.Add}" ToolTip="A new habit (Ctrl+N)"
+                            Command="{Binding NewCommand}" VerticalAlignment="Center" />
+                    <TextBlock Text="Habits" Style="{StaticResource PageTitle}" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="6,0,0,12" TextWrapping="Wrap" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-8,0" Padding="0,0,8,0">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Active}" ItemTemplate="{StaticResource HabitRow}" Focusable="False" />
+                        <StackPanel Visibility="{Binding HasPaused, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Paused" Style="{StaticResource SectionLabel}" />
+                            <ItemsControl ItemsSource="{Binding Paused}" ItemTemplate="{StaticResource HabitRow}" Focusable="False" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </c:SidePane>
+
+        <!-- ===== No habits yet ===== -->
+        <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24"
+                    Visibility="{Binding HasHabits, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+            <Border Width="64" Height="64" CornerRadius="20" Background="{DynamicResource AccentSubtleBrush}" HorizontalAlignment="Center">
+                <TextBlock Text="{x:Static core:Glyphs.Habit}" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{DynamicResource AccentTextBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="Habits" Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,16,0,6" />
+            <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" TextAlignment="Center"
+                       Text="Something you mean to do every day — or on some days, or so many times a week. Tick it here or on Today: it keeps the streak, the best one, and the year." />
+            <Button Style="{StaticResource AccentButton}" Content="A new habit" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}" HorizontalAlignment="Center"
+                    Margin="0,18,0,0" />
+        </StackPanel>
+
+        <!-- ===== A habit: today, its figures, the last week, the year ===== -->
+        <ScrollViewer x:Name="Scroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <StackPanel Margin="28,22,28,28" MaxWidth="980" HorizontalAlignment="Left">
+                <!-- header -->
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="46" Height="46" CornerRadius="14" Margin="0,0,14,0" VerticalAlignment="Top"
+                            Background="{Binding Selected.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                        <TextBlock Text="{x:Static core:Glyphs.Habit}" FontFamily="{StaticResource IconFont}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding Selected.Color, Converter={StaticResource PaletteBrush}}" />
+                    </Border>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Style="{StaticResource GhostButton}" Content="Change" b:Ui.Icon="{x:Static core:Glyphs.Edit}" Command="{Binding EditCommand}" Padding="10,0" />
+                        <Button Style="{StaticResource GhostButton}" Content="{Binding Selected.PauseText}" b:Ui.Icon="{x:Static core:Glyphs.Pause}" Command="{Binding TogglePauseCommand}"
+                                Padding="10,0" Margin="4,0,0,0" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Selected.DisplayName}" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding SelectedSince}" Style="{StaticResource Caption}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- today (this week) -->
+                <Border Style="{StaticResource Card}" Margin="0,20,0,0" Visibility="{Binding Selected.IsPaused, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource IconButton}" Content="−" FontFamily="Segoe UI" FontSize="16" ToolTip="Once fewer today" Margin="0,0,8,0"
+                                    Command="{Binding LessCommand}" CommandParameter="{Binding Selected}"
+                                    Visibility="{Binding Selected.CanLessToday, Converter={StaticResource BoolToVis}}" />
+                            <Button x:Name="TapButton" Style="{StaticResource AccentButton}" Content="{Binding Selected.TapText}" b:Ui.Icon="{x:Static core:Glyphs.Check}" MinWidth="132"
+                                    Command="{Binding TapCommand}" CommandParameter="{Binding Selected}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Selected.NowText}" Style="{StaticResource Subtitle}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Selected.Notes}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" MaxHeight="60"
+                                       Visibility="{Binding Selected.Notes, Converter={StaticResource HasValueToVis}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,20,0,0" Visibility="{Binding Selected.IsPaused, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="Go on with it" Command="{Binding TogglePauseCommand}" VerticalAlignment="Center" />
+                        <TextBlock Text="Paused — it's off Today and its reminder is quiet; its days and its year are kept." TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </DockPanel>
+                </Border>
+
+                <!-- figures -->
+                <Grid Margin="0,14,-12,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource FigureCard}">
+                        <StackPanel>
+                            <TextBlock Text="Streak" Style="{StaticResource Caption}" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{x:Static core:Glyphs.Flame}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource WarningBrush}"
+                                           VerticalAlignment="Center" Margin="0,2,6,0" Visibility="{Binding Selected.HasStreak, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock x:Name="StreakFigure" Text="{Binding Selected.Streak}" Style="{StaticResource HabitFigure}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding StreakCaption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource FigureCard}">
+                        <StackPanel>
+                            <TextBlock Text="Best" Style="{StaticResource Caption}" />
+                            <TextBlock Text="{Binding Selected.Best}" Style="{StaticResource HabitFigure}" />
+                            <TextBlock Text="{Binding BestCaption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource FigureCard}">
+                        <StackPanel>
+                            <TextBlock Text="Lately" Style="{StaticResource Caption}" />
+                            <TextBlock Text="{Binding RateFigure}" Style="{StaticResource HabitFigure}" />
+                            <TextBlock Text="{Binding RateCaption}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RateCaption}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- the last week -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}">
+                            <TextBlock Text="{x:Static core:Glyphs.CalendarWeek}" Style="{StaticResource CardIcon}" />
+                            <TextBlock Text="The last seven days" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Selected.Week}" ItemTemplate="{StaticResource WeekDot}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- the year -->
+                <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                    <StackPanel>
+                        <DockPanel Style="{StaticResource CardHeader}">
+                            <TextBlock Text="{x:Static core:Glyphs.Calendar}" Style="{StaticResource CardIcon}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding YearCaption}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="The year" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="18" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Months}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <Canvas />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemContainerStyle>
+                                        <Style TargetType="ContentPresenter">
+                                            <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                        </Style>
+                                    </ItemsControl.ItemContainerStyle>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:HabitMonth}">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Caption}" FontSize="11" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Grid.Row="1">
+                                    <TextBlock Text="Mon" Style="{StaticResource Caption}" FontSize="10" Height="14" />
+                                    <TextBlock Text="" Height="14" />
+                                    <TextBlock Text="Wed" Style="{StaticResource Caption}" FontSize="10" Height="14" />
+                                    <TextBlock Text="" Height="14" />
+                                    <TextBlock Text="Fri" Style="{StaticResource Caption}" FontSize="10" Height="14" />
+                                    <TextBlock Text="" Height="14" />
+                                    <TextBlock Text="Sun" Style="{StaticResource Caption}" FontSize="10" Height="14" />
+                                </StackPanel>
+                                <ItemsControl x:Name="YearGrid" Grid.Row="1" Grid.Column="1" ItemsSource="{Binding YearCells}" ItemTemplate="{StaticResource YearCell}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Vertical" Height="98" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Grid>
+                        </ScrollViewer>
+                        <DockPanel Margin="34,4,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Less" Style="{StaticResource Caption}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <ItemsControl ItemsSource="{Binding Legend}" Focusable="False" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Width="11" Height="11" Margin="0,0,3,0">
+                                                <Border CornerRadius="2" Background="{DynamicResource StrokeBrush}" />
+                                                <Border CornerRadius="2" Opacity="{Binding}"
+                                                        Background="{Binding DataContext.Selected.Color, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource PaletteBrush}}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="More" Style="{StaticResource Caption}" FontSize="11" VerticalAlignment="Center" Margin="3,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="A square ticks or unticks that day — a day you forgot to tick." Style="{StaticResource Caption}" FontSize="11" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- habits, none open -->
+        <TextBlock Grid.Column="1" Text="Pick a habit on the left." Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding ShowPickHint, Converter={StaticResource BoolToVis}}" />
+    </Grid>
+</UserControl>

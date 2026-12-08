@@ -193,6 +193,49 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 2.0.0: the habits due that day -->
+                    <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding HasHabits, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <DockPanel Style="{StaticResource CardHeader}">
+                                <TextBlock Text="{x:Static core:Glyphs.Habit}" Style="{StaticResource CardIcon}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All habits" Command="{Binding OpenPageCommand}" CommandParameter="Habits"
+                                        VerticalAlignment="Center" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding HabitsCaption}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <TextBlock Text="Habits" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Habits}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:HabitTodayRow}">
+                                        <Button Style="{StaticResource RowButton}" Padding="6,6" Margin="-6,0" ToolTip="Open it in Habits"
+                                                Command="{Binding DataContext.OpenHabitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <DockPanel>
+                                                <CheckBox DockPanel.Dock="Left" Style="{StaticResource RoundCheck}" IsChecked="{Binding IsDone, Mode=OneWay}" VerticalAlignment="Center"
+                                                          BorderBrush="{Binding Color, Converter={StaticResource PaletteBrush}}" ToolTip="Done (a counted one: once more)"
+                                                          Command="{Binding DataContext.TapHabitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="−" FontFamily="Segoe UI" FontSize="13" Width="24" Height="24"
+                                                        Margin="6,0,0,0" ToolTip="Once fewer" Visibility="{Binding CanLess, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.LessHabitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Caption}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="{Binding StreakTip}"
+                                                            Visibility="{Binding HasStreak, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="{x:Static core:Glyphs.Flame}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource WarningBrush}" />
+                                                    <TextBlock Text="{Binding Streak}" Style="{StaticResource Caption}" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock x:Name="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                <Setter TargetName="name" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                     <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding HasMemories, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
                             <DockPanel Style="{StaticResource CardHeader}">
