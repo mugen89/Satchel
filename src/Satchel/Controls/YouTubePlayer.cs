@@ -183,6 +183,14 @@ public sealed class YouTubePlayer : Grid
     /// 2.0.0: which file it is (its whole path, size and time), in its address: the address is otherwise only its name, and
     /// the browser kept what it had read under it — another folder's "01.mp3" (another audiobook) played the first one.
     /// </summary>
+    /// <summary>
+    /// 2.0.0: the folders' addresses given to the browser so far, and the ones the page open now can reach: those given
+    /// before it opened. One given after can't be reached from it (a second audiobook's files failed to load), so a file
+    /// from a new folder opens the page again, with the file.
+    /// </summary>
+    private readonly HashSet<string> _mappedHosts = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _pageHosts = new(StringComparer.OrdinalIgnoreCase);
+
     private static string FolderHost(string folder) =>
         "f" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder.TrimEnd('\\', '/').ToUpperInvariant())))[..14].ToLowerInvariant()
         + "." + MediaHost;
@@ -248,6 +256,7 @@ public sealed class YouTubePlayer : Grid
         if (p.File is { } file)
         {
             string url;
+            bool reachable;
             try
             {
                 var folder = System.IO.Path.GetDirectoryName(file)!;
@@ -255,8 +264,13 @@ public sealed class YouTubePlayer : Grid
                 // 2.0.0: each folder has an address of its own (moving one address to another folder didn't take: another
                 // audiobook's "01.mp3" played the first book's), and the file's own tag (a file replaced isn't the old one)
                 var host = FolderHost(folder);
-                try { _view.CoreWebView2.ClearVirtualHostNameToFolderMapping(host); } catch { /* nothing mapped yet */ }
-                _view.CoreWebView2.SetVirtualHostNameToFolderMapping(host, folder, CoreWebView2HostResourceAccessKind.Allow);
+                if (!_mappedHosts.Contains(host))
+                {
+                    try { _view.CoreWebView2.ClearVirtualHostNameToFolderMapping(host); } catch { /* nothing mapped yet */ }
+                    _view.CoreWebView2.SetVirtualHostNameToFolderMapping(host, folder, CoreWebView2HostResourceAccessKind.Allow);
+                    _mappedHosts.Add(host);
+                }
+                reachable = _pageHosts.Contains(host);
                 url = $"https://{host}/" + Uri.EscapeDataString(System.IO.Path.GetFileName(file)) + "?v=" + FileTag(file);
             }
             catch (Exception ex)
@@ -269,8 +283,12 @@ public sealed class YouTubePlayer : Grid
             var js = JsonSerializer.Serialize(url);
             // 2.0.0: a file starts where it's asked to, to the tenth of a second (an audiobook's chapter or your place)
             var at = Math.Max(0, p.Start).ToString("0.###", CultureInfo.InvariantCulture);
-            if (_pageReady) await RunAsync($"setRate({rate}); loadFile({js}, {at}, {(p.Autoplay ? "true" : "false")})");
-            else _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?f={Uri.EscapeDataString(url)}&t={at}&a={(p.Autoplay ? 1 : 0)}&r={rate}");
+            if (_pageReady && reachable) await RunAsync($"setRate({rate}); loadFile({js}, {at}, {(p.Autoplay ? "true" : "false")})");
+            else
+            {
+                _pageReady = false;
+                _view.CoreWebView2.Navigate($"https://{WebViewEnv.Host}/{PageName}?f={Uri.EscapeDataString(url)}&t={at}&a={(p.Autoplay ? 1 : 0)}&r={rate}");
+            }
             return;
         }
         if (_pageReady)
@@ -388,7 +406,12 @@ public sealed class YouTubePlayer : Grid
             core.NewWindowRequested += (_, e) => { e.Handled = true; UiCommands.OpenUrl.Execute(e.Uri); };
             core.NavigationStarting += (_, e) =>
             {
-                if (e.Uri.StartsWith($"https://{WebViewEnv.Host}/", StringComparison.OrdinalIgnoreCase) || e.Uri == "about:blank") return;
+                if (e.Uri.StartsWith($"https://{WebViewEnv.Host}/", StringComparison.OrdinalIgnoreCase) || e.Uri == "about:blank")
+                {
+                    // 2.0.0: the page opening reaches the folders given so far
+                    _pageHosts = new HashSet<string>(_mappedHosts, StringComparer.OrdinalIgnoreCase);
+                    return;
+                }
                 e.Cancel = true;
                 UiCommands.OpenUrl.Execute(e.Uri);
             };

@@ -28,6 +28,11 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
   contacts, a project's or a trip's picture, icons, logos) are kept in Satchel's data, and wherever a picture is chosen
   the gallery comes first: the latest used first, or one from this computer (it joins the gallery). Settings →
   Appearance → *Your pictures* to add, rename or take some out. Trips can have a picture now too.
+- **More dashboard widgets**, for the tabs that had none: *Habits today* (tick them there), *Meters* (the one to read
+  first, this month's use and cost, Read), *Next trip* (its picture, how soon, the packing), *Licences & keys* (what ends
+  or renews next), *Home & car* (the jobs late or due soon, Done with Undo), *Meals* (today's and tomorrow's, ticked as
+  cooked), *A highlight*, *Recently changed* and *Continue listening* (audiobooks, ▶ where you stopped). Add them from
+  the dashboard's Customize bar.
 
 ### Fixed
 

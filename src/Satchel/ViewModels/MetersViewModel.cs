@@ -39,6 +39,9 @@ public sealed record MeterBillRow(string Month, string Paid, string FromReadings
 /// </summary>
 public sealed partial class MetersViewModel : PageViewModel
 {
+    /// <summary>2.0.0: opened with this and a meter's id (the dashboard's Read): its reading to write down, due or not.</summary>
+    public const string ReadNowPrefix = "read-now:";
+
     private readonly INavigator _nav;
     private readonly DataStore _store;
     private readonly DialogService _dialogs;
@@ -138,6 +141,12 @@ public sealed partial class MetersViewModel : PageViewModel
                 break;
             // Ctrl+K "Read a meter": the first one to be read, else the one open, else the first
             case "read" when (Meters.FirstOrDefault(m => m.IsDueToRead) ?? Selected ?? Meters.FirstOrDefault()) is { } meter:
+                Selected = meter;
+                await AddReading(meter);
+                break;
+            // 2.0.0, the dashboard's Read: the meter, and its reading to write down whenever
+            case string s when s.StartsWith(ReadNowPrefix, StringComparison.Ordinal) && int.TryParse(s[ReadNowPrefix.Length..], out var id)
+                               && Meters.FirstOrDefault(m => m.Id == id) is { } meter:
                 Selected = meter;
                 await AddReading(meter);
                 break;

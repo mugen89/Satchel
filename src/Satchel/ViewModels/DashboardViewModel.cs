@@ -118,6 +118,15 @@ public abstract partial class WidgetViewModel : ObservableObject
         "ghfollow" => "GitHub",
         // 1.5.11
         "scripts" => "Software",
+        // 2.0.0
+        "habits" => "Habits",
+        "meters" => "Meters",
+        "travel" => "Travel",
+        "licenses" => "Licenses",
+        "home" => "HomeCar",
+        "meals" => "Meals",
+        "highlights" => "Highlights",
+        "audiobooks" => "Music",
         _ => null
     };
     public virtual int DefaultSpan => 1;
@@ -620,7 +629,9 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
         // 1.5.3
         "ghfollow",
         // 1.5.11
-        "scripts"
+        "scripts",
+        // 2.0.0
+        "habits", "meters", "travel", "licenses", "home", "meals", "highlights", "recent", "audiobooks"
     ];
     private readonly Ledger _ledger;
     private readonly StockService _stocks;
@@ -660,7 +671,10 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
             new RecipeWidget(this), new SnippetsWidget(this), new BucketWidget(this), new GitHubWidget(this), new GitHubFollowingWidget(this), new SpinsWidget(this),
             new InvoicesWidget(this), new TimersWidget(this), new BoardsWidget(this), new YearWidget(this), new BackupWidget(this),
             // 1.5.11
-            new ScriptsWidget(this)
+            new ScriptsWidget(this),
+            // 2.0.0
+            new HabitsWidget(this), new MetersWidget(this), new TravelWidget(this), new LicensesWidget(this), new HomeWidget(this),
+            new MealsWidget(this), new HighlightsWidget(this), new RecentWidget(this), new AudiobooksWidget(this)
         ];
         ApplyLayout();
         _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };

@@ -79,8 +79,13 @@ release and the latest releases, each one opening on GitHub), **following on Git
 you follow, the ones with a new release first), **up next to watch** (✓ for watched, with Undo),
 **feeds** (episodes play from it), **flashcards** due with Study, **on this day** (a photo from this date years ago),
 **bookmarks**, **what to cook**, **snippets** with Copy, the **bucket list**, **Spin & Go** bankrolls (while Gamble is
-on), **invoices to pay**, **timers**, **boards in miniature**, **year progress** and **storage & backup**. A widget
-reads its own data only while it's on the dashboard, and steps aside while its tab is private and hidden.
+on), **invoices to pay**, **timers**, **boards in miniature**, **year progress** and **storage & backup**. And
+(2.0.0) **habits today** (ticked there, with their streaks), **meters** (the one to read first, this month's use and
+cost, *Read*), **next trip** (its picture, how soon, the packing; the trip under way first), **licences & keys** (what
+ends, renews or must be redeemed next), **Home & car** (the jobs late or due soon, *Done* with Undo), **meals** (today's
+and tomorrow's, ticked as cooked), **a highlight** (one of the day's few, starred or put to rest), **recently changed**
+and **continue listening** (the audiobooks on the go, ▶ where you stopped). A widget reads its own data only while it's
+on the dashboard, and steps aside while its tab is private and hidden.
 * **Customize** (`Esc` when done): drag a widget to move it — it lands in the spot closest to where you hold it — and
   drag its corner to resize: the width snaps to columns, the height to 10 px (a widget given a fixed height shows more
   rows and scrolls; double-click the corner to fit the content again). Hide widgets or add them back from the bar.

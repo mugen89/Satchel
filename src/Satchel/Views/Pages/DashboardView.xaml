@@ -1944,6 +1944,423 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- ===== 2.0.0: Habits today ===== -->
+        <DataTemplate DataType="{x:Type vm:HabitsWidget}">
+            <StackPanel>
+                <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="0,0,0,6" Visibility="{Binding Caption, Converter={StaticResource HasValueToVis}}" />
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:HabitTodayRow}">
+                            <Button Style="{StaticResource RowButton}" Padding="6,6" Margin="-6,0" ToolTip="Open it in Habits"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Left" Style="{StaticResource RoundCheck}" IsChecked="{Binding IsDone, Mode=OneWay}" VerticalAlignment="Center"
+                                              BorderBrush="{Binding Color, Converter={StaticResource PaletteBrush}}" ToolTip="Done (a counted one: once more)"
+                                              Command="{Binding DataContext.TapCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" Content="−" FontFamily="Segoe UI" FontSize="13" Width="24" Height="24"
+                                            Margin="6,0,0,0" ToolTip="Once fewer" Visibility="{Binding CanLess, Converter={StaticResource BoolToVis}}"
+                                            Command="{Binding DataContext.LessCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Caption}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="{Binding StreakTip}"
+                                                Visibility="{Binding HasStreak, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{x:Static core:Glyphs.Flame}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource WarningBrush}" />
+                                        <TextBlock Text="{Binding Streak}" Style="{StaticResource Caption}" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding MoreText}" Style="{StaticResource Caption}" Margin="0,4,0,0" Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="None of your habits is due today — a day off." Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                           Visibility="{Binding IsFreeDay, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="The habits you'd like to keep, ticked here each day — with their streaks." Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="New habit" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: Meters ===== -->
+        <DataTemplate DataType="{x:Type vm:MetersWidget}">
+            <StackPanel>
+                <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" Margin="0,0,0,6"
+                           Visibility="{Binding Caption, Converter={StaticResource HasValueToVis}}" />
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:MeterLine}">
+                            <Button Style="{StaticResource RowButton}" Padding="6,6" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open it in Meters"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" VerticalAlignment="Center" Margin="0,0,12,0"
+                                            Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                    </Border>
+                                    <Button x:Name="read" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Read" MinHeight="26" Padding="10,0" Margin="8,0,0,0"
+                                            VerticalAlignment="Center" ToolTip="Write down what it shows now"
+                                            Command="{Binding DataContext.ReadCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="last" Text="{Binding LastText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding MonthText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding HasMonth, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsDue}" Value="True">
+                                    <Setter TargetName="read" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                    <Setter TargetName="read" Property="FontWeight" Value="SemiBold" />
+                                    <Setter TargetName="read" Property="ToolTip" Value="Time to read it — write down what it shows" />
+                                    <Setter TargetName="last" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Electricity, water, gas: what each meter shows, the use and cost this month, and a nudge when it's time to read it."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="Add a meter" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: Next trip ===== -->
+        <DataTemplate DataType="{x:Type vm:TravelWidget}">
+            <StackPanel>
+                <Button Style="{StaticResource RowButton}" Padding="6" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open the trip"
+                        Command="{Binding OpenCommand}" Visibility="{Binding HasNext, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,14,0" VerticalAlignment="Top">
+                            <Border CornerRadius="12" Background="{Binding Next.Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}"
+                                    Visibility="{Binding Next.HasPicture, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <TextBlock Text="{x:Static core:Glyphs.Airplane}" FontFamily="{StaticResource IconFont}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{Binding Next.Color, Converter={StaticResource PaletteBrush}}" />
+                            </Border>
+                            <Border CornerRadius="12" Visibility="{Binding Next.HasPicture, Converter={StaticResource BoolToVis}}">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Next.Picture, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+                        </Grid>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Next.Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Next.Place}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                       Visibility="{Binding Next.HasPlace, Converter={StaticResource BoolToVis}}" />
+                            <WrapPanel Margin="0,6,0,0">
+                                <Border Style="{StaticResource Pill}" Margin="0,0,8,2">
+                                    <TextBlock Text="{Binding Next.StateText}" FontSize="12" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Text="{Binding Next.WhenText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding Next.HasPack, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{x:Static core:Glyphs.Work}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,1,6,0"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding Next.PackText}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <ItemsControl ItemsSource="{Binding Later}" Focusable="False" Margin="0,6,0,0" Visibility="{Binding HasLater, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:TripCard}">
+                            <Button Style="{StaticResource RowButton}" Padding="6,5" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open the trip"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Left" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <Border CornerRadius="7" Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}"
+                                                Visibility="{Binding HasPicture, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                            <TextBlock Text="{x:Static core:Glyphs.Airplane}" FontFamily="{StaticResource IconFont}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                        </Border>
+                                        <Border CornerRadius="7" Visibility="{Binding HasPicture, Converter={StaticResource BoolToVis}}">
+                                            <Border.Background>
+                                                <ImageBrush ImageSource="{Binding Picture, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                            </Border.Background>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="No trip coming up. Plan one day by day — the bookings, the packing, the budget." Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="New trip" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: Licences & keys ===== -->
+        <DataTemplate DataType="{x:Type vm:LicensesWidget}">
+            <StackPanel>
+                <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="0,0,0,6" Visibility="{Binding Caption, Converter={StaticResource HasValueToVis}}" />
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:LicenseLine}">
+                            <Button Style="{StaticResource RowButton}" Padding="6,5" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open it in Licences &amp; keys"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" VerticalAlignment="Center" Margin="0,0,12,0"
+                                            Background="{Binding Color, Converter={StaticResource PaletteBrush}, ConverterParameter=subtle}">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{Binding Color, Converter={StaticResource PaletteBrush}}" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="end" Text="{Binding EndText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsSoon}" Value="True">
+                                    <Setter TargetName="end" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPast}" Value="True">
+                                    <Setter TargetName="end" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Nothing ends, renews or waits to be redeemed." Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                           Visibility="{Binding IsQuiet, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Licence and product keys, where they're installed, and a word before one ends, renews or must be redeemed."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="Add a key" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: Home & car ===== -->
+        <DataTemplate DataType="{x:Type vm:HomeWidget}">
+            <StackPanel>
+                <TextBlock Text="{Binding Caption}" Style="{StaticResource Caption}" Margin="0,0,0,6" Visibility="{Binding Caption, Converter={StaticResource HasValueToVis}}" />
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:HomeJobRow}">
+                            <Button Style="{StaticResource RowButton}" Padding="6,5" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open it in Home &amp; car"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" VerticalAlignment="Center" Margin="0,0,12,0" Background="{DynamicResource SegmentBrush}">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                    </Border>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Done" b:Ui.Icon="{x:Static core:Glyphs.Check}" MinHeight="26" Padding="10,0"
+                                            Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Done — when, and what it cost; the next date is worked out"
+                                            Command="{Binding DataContext.DoneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <DockPanel>
+                                            <TextBlock x:Name="due" DockPanel.Dock="Left" Text="{Binding DueText}" Style="{StaticResource Caption}" />
+                                            <TextBlock Text="{Binding ForText, StringFormat='· {0}'}" Style="{StaticResource Caption}" Margin="4,0,0,0" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Due}" Value="Soon">
+                                    <Setter TargetName="due" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Due}" Value="Today">
+                                    <Setter TargetName="due" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Due}" Value="Late">
+                                    <Setter TargetName="due" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding NextText, StringFormat='Nothing due soon — next: {0}'}" Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                           Visibility="{Binding HasNextText, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="The jobs that come round — a boiler service, the filters, the car's check — and a word before each is due."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="Add a job" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding NewCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: Meals (today and tomorrow) ===== -->
+        <DataTemplate x:Key="MealLine200" DataType="{x:Type vm:MealLine}">
+            <Button Style="{StaticResource RowButton}" Padding="6,5" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open it in Meals"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Left" Style="{StaticResource RoundCheck}" IsChecked="{Binding IsCooked, Mode=OneWay}" VerticalAlignment="Center" ToolTip="Cooked"
+                              Command="{Binding DataContext.ToggleCookedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SlotTitle}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBlock x:Name="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsCooked}" Value="True">
+                    <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MealsWidget}">
+            <StackPanel>
+                <StackPanel Visibility="{Binding HasToday, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Today" Style="{StaticResource Overline}" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Today}" Focusable="False" ItemTemplate="{StaticResource MealLine200}" />
+                </StackPanel>
+                <StackPanel Margin="0,8,0,0" Visibility="{Binding HasTomorrow, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding TomorrowTitle}" Style="{StaticResource Overline}" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Tomorrow}" Focusable="False" ItemTemplate="{StaticResource MealLine200}" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Nothing planned for today or tomorrow. Plan the week's meals from your recipes — the shopping list follows."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="Plan a meal" b:Ui.Icon="{x:Static core:Glyphs.Add}" Command="{Binding PlanCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: A highlight ===== -->
+        <DataTemplate DataType="{x:Type vm:HighlightsWidget}">
+            <StackPanel>
+                <StackPanel Visibility="{Binding HasCurrent, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="3" CornerRadius="1.5" Margin="0,3,12,3" Background="{Binding Current.Color, Converter={StaticResource PaletteBrush}}" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Current.Short}" TextWrapping="Wrap" LineHeight="21" ToolTip="{Binding Current.Text}" b:Motion.Enter="True" />
+                            <TextBlock Text="{Binding Current.Note}" TextWrapping="Wrap" FontStyle="Italic" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0"
+                                       MaxHeight="60" TextTrimming="WordEllipsis" Visibility="{Binding Current.HasNote, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,4,0"
+                                       Visibility="{Binding HasOthers, Converter={StaticResource BoolToVis}}" />
+                            <Button x:Name="star" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Star}" Width="26" Height="26"
+                                    ToolTip="Star it — a good one comes back sooner" Command="{Binding StarCommand}" />
+                            <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Hide}" Width="26" Height="26"
+                                    ToolTip="Not again — it stays in Highlights, but doesn't come back" Command="{Binding RestCommand}" />
+                            <Button Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.ChevronRight}" Width="26" Height="26"
+                                    ToolTip="The next of today's" Command="{Binding NextCommand}" Visibility="{Binding HasOthers, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Current.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,1,6,0"
+                                   Foreground="{DynamicResource AccentTextBrush}" />
+                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="12" ToolTip="Open it where it's kept"
+                                Content="{Binding Current.Source}" Command="{Binding OpenCommand}" />
+                    </DockPanel>
+                </StackPanel>
+                <TextBlock Text="The highlights and quotes you keep — from books, notes, videos, sheets — come back here, a few each day."
+                           Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Current.IsStarred}" Value="True">
+                    <Setter TargetName="star" Property="b:Ui.Icon" Value="{x:Static core:Glyphs.StarFilled}" />
+                    <Setter TargetName="star" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    <Setter TargetName="star" Property="ToolTip" Value="Starred — it comes back sooner (a click: not any more)" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: Recently changed ===== -->
+        <DataTemplate DataType="{x:Type vm:RecentWidget}">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:RecentLine}">
+                            <Button Style="{StaticResource RowButton}" Padding="6,5" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open it where it is"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="What you add and change in any tab shows here, newest first — a click opens it where it is."
+                           Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- ===== 2.0.0: Continue listening ===== -->
+        <DataTemplate DataType="{x:Type vm:AudiobooksWidget}">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:BookCard}">
+                            <Button Style="{StaticResource RowButton}" Padding="6,6" Margin="-6,0" HorizontalContentAlignment="Stretch" ToolTip="Open it in Audiobooks"
+                                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Left" Width="46" Height="46" Margin="0,0,12,0" VerticalAlignment="Center">
+                                        <Border CornerRadius="6" Background="{DynamicResource SegmentBrush}">
+                                            <TextBlock Text="{x:Static core:Glyphs.Book}" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                        </Border>
+                                        <Border CornerRadius="6" Visibility="{Binding HasCover, Converter={StaticResource BoolToVis}}">
+                                            <Border.Background>
+                                                <ImageBrush ImageSource="{Binding Cover, Converter={StaticResource BytesToImage}}" Stretch="UniformToFill" />
+                                            </Border.Background>
+                                        </Border>
+                                    </Grid>
+                                    <Button x:Name="play" DockPanel.Dock="Right" Style="{StaticResource IconButtonSmall}" b:Ui.Icon="{x:Static core:Glyphs.Play}" Width="32" Height="32"
+                                            Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="{Binding PlayText}"
+                                            Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Author}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding HasAuthor, Converter={StaticResource BoolToVis}}" />
+                                        <Grid Height="4" Margin="0,6,0,3">
+                                            <Border Background="{DynamicResource SegmentBrush}" CornerRadius="2" />
+                                            <Border Background="{DynamicResource AccentBrush}" CornerRadius="2" HorizontalAlignment="Left">
+                                                <Border.Width>
+                                                    <MultiBinding Converter="{StaticResource ProgressWidth}">
+                                                        <Binding Path="Progress" />
+                                                        <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=Grid}" />
+                                                    </MultiBinding>
+                                                </Border.Width>
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                    <Setter TargetName="play" Property="b:Ui.Icon" Value="{x:Static core:Glyphs.Pause}" />
+                                    <Setter TargetName="play" Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="The audiobooks you're listening to show here — a click goes on where you stopped." Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button Style="{StaticResource SubtleAccentButton}" Content="Open Audiobooks" b:Ui.Icon="{x:Static core:Glyphs.Book}" Command="{Binding ActionCommand}"
+                            HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
         <DataTemplate x:Key="WidgetFrame" DataType="{x:Type vm:WidgetViewModel}">
             <Grid x:Name="frame" Height="{Binding FrameHeight}" b:Motion.Wiggle="{Binding IsWiggling}">
                 <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource RadiusLarge}" Effect="{DynamicResource CardShadow}" />
