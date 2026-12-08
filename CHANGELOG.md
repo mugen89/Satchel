@@ -134,12 +134,16 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Projects: a budget** — a Money entry can be for a project (Item, count, tags, project…); the project's overview
   shows what's spent against its budget, with a bar that turns amber near it and red over it, the newest entries,
   *Add an expense*, and *All of them in Money*.
+- **Contacts: gift ideas** — write gift ideas on a contact's page whenever you think of one; mark one given (when, for
+  what, and added in Money if you like) and see what you gave before and what it cost. Contacts have a name day too
+  (calendar, Birthdays, the dashboard), and a reminder comes a week before a birthday or name day with the ideas.
 
 ### Fixed
 
 - Notes: a tag typed with its # ("#car") showed as "##car", and "#car" and "car" were listed as two tags.
 - Tasks: a repeating task dropped on Done on the board, or checked off in a project, didn't repeat.
 - Projects: a project opened from elsewhere that was made after the page loaded didn't open.
+- Contacts: a contact opened from elsewhere that was made after the page loaded didn't open.
 
 ## 1.6.0 — 2026-12-04
 

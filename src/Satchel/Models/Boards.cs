@@ -155,6 +155,8 @@ public partial class Contact : Entity
     [ObservableProperty][property: Encrypted] private string _tags = "";
     [ObservableProperty][property: Encrypted] private byte[]? _image;
     [ObservableProperty] private DateTime? _birthday;
+    /// <summary>2.0.0: the name day, the same every year: month × 100 + day (1206 = 6 December); 0 = none.</summary>
+    [ObservableProperty] private int _nameDay;
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private string _color = "teal";
 
@@ -191,11 +193,15 @@ public partial class Contact : Entity
         get
         {
             if (!Birthday.HasValue) return "";
-            var next = NextBirthday;
-            var days = (next - DateTime.Today).Days;
-            var when = days == 0 ? "today 🎉" : days == 1 ? "tomorrow" : $"in {days} days";
-            return $"{Birthday.Value:d MMMM} · {when}";
+            return $"{Birthday.Value:d MMMM} · {When(NextBirthday)}";
         }
+    }
+
+    /// <summary>"today 🎉", "tomorrow", "in 12 days".</summary>
+    public static string When(DateTime next)
+    {
+        var days = (next - DateTime.Today).Days;
+        return days == 0 ? "today 🎉" : days == 1 ? "tomorrow" : $"in {days} days";
     }
 
     [NotMapped] public DateTime NextBirthday
@@ -213,6 +219,35 @@ public partial class Contact : Entity
 
     [NotMapped] public int? AgeNext => Birthday.HasValue && Birthday.Value.Year > 1900 ? NextBirthday.Year - Birthday.Value.Year : null;
 
+    // ----- 2.0.0: the name day -----
+
+    [NotMapped] public int NameDayMonth => NameDay / 100;
+    [NotMapped] public int NameDayOfMonth => NameDay % 100;
+    [NotMapped] public bool HasNameDay => NameDayMonth is >= 1 and <= 12 && NameDayOfMonth >= 1;
+
+    [NotMapped] public DateTime NextNameDay
+    {
+        get
+        {
+            if (!HasNameDay) return DateTime.MaxValue;
+            var today = DateTime.Today;
+            var next = SafeDate(today.Year, NameDayMonth, NameDayOfMonth);
+            if (next < today) next = SafeDate(today.Year + 1, NameDayMonth, NameDayOfMonth);
+            return next;
+        }
+    }
+
+    /// <summary>"6 December · in 3 days".</summary>
+    [NotMapped] public string NameDayText => HasNameDay ? $"{SafeDate(2000, NameDayMonth, NameDayOfMonth):d MMMM} · {When(NextNameDay)}" : "";
+    /// <summary>A birthday or a name day to look forward to.</summary>
+    [NotMapped] public bool HasOccasion => Birthday.HasValue || HasNameDay;
+    /// <summary>The nearer of the next birthday and the next name day (DateTime.MaxValue: neither).</summary>
+    [NotMapped] public DateTime NextOccasion => NextBirthday < NextNameDay ? NextBirthday : NextNameDay;
+
+    /// <summary>A name day from a month and a day (a day past the month's end is its last; 29 February stays); 0 when either is missing.</summary>
+    public static int MakeNameDay(int month, int day) =>
+        month is >= 1 and <= 12 && day >= 1 ? month * 100 + Math.Min(day, DateTime.DaysInMonth(2000, month)) : 0;
+
     private static DateTime SafeDate(int year, int month, int day) =>
         new(year, month, Math.Min(day, DateTime.DaysInMonth(year, month)));
 
@@ -222,6 +257,11 @@ public partial class Contact : Entity
     partial void OnCompanyChanged(string value) => RaiseNames();
     partial void OnJobTitleChanged(string value) => RaiseNames();
     partial void OnBirthdayChanged(DateTime? value) => OnPropertyChanged(nameof(BirthdayText));
+    partial void OnNameDayChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasNameDay));
+        OnPropertyChanged(nameof(NameDayText));
+    }
 
     private void RaiseNames()
     {

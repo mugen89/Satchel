@@ -46,6 +46,14 @@
                         <TextBox Text="{Binding Nickname, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Nickname" Margin="0,0,6,10" />
                         <c:DateBox SelectedDate="{Binding Birthday}" Placeholder="Birthday" KeepTime="False" Margin="6,0,0,10" />
                     </UniformGrid>
+                    <!-- 2.0.0: the name day (the same every year) -->
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Name day" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="2,0,12,0" />
+                        <ComboBox x:Name="NameDayDayBox" DockPanel.Dock="Right" Width="80" ItemsSource="{x:Static dvm:ContactEditorViewModel.NameDayDays}"
+                                  SelectedItem="{Binding NameDayOfMonth}" IsEnabled="{Binding HasNameDay}" Margin="8,0,0,0" />
+                        <ComboBox x:Name="NameDayMonthBox" ItemsSource="{x:Static dvm:ContactEditorViewModel.NameDayMonths}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding NameDayMonth}" />
+                    </DockPanel>
 
                     <DockPanel Margin="0,8,0,6">
                         <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="+ Add phone" Command="{Binding AddPhoneCommand}" FontSize="12" />
@@ -98,6 +106,73 @@
                     </DockPanel>
                 </StackPanel>
             </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===== 2.0.0: a gift idea, or a gift given ===== -->
+    <DataTemplate DataType="{x:Type dvm:GiftDialogViewModel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Heading}" Style="{StaticResource Title}" FontSize="19" />
+                <TextBlock Text="{Binding ForText}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,20,0,0">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}">
+                    <Button Style="{StaticResource DangerGhostButton}" Content="Delete" b:Ui.Icon="{x:Static core:Glyphs.Delete}" Command="{Binding DeleteCommand}" Padding="10,0" />
+                    <Button Style="{StaticResource GhostButton}" Content="Not given" Command="{Binding NotGivenCommand}" Padding="10,0" Margin="4,0,0,0"
+                            ToolTip="Back with the ideas (an expense in Money stays there)" Visibility="{Binding CanUngive, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="90" />
+                    <Button Style="{StaticResource AccentButton}" Content="{Binding Giving, Converter={StaticResource BoolToString}, ConverterParameter='Given|Save'}"
+                            Command="{Binding SaveCommand}" MinWidth="90" Margin="10,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+
+            <StackPanel Margin="0,8,0,0">
+                <TextBlock Text="What" Style="{StaticResource FieldLabel}" />
+                <TextBox x:Name="GiftText" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="A scarf, a book, tickets to…" b:Ui.FocusOnLoad="True" MinHeight="34" />
+                <StackPanel Visibility="{Binding ShowPrice, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding PriceLabel}" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="GiftPrice" Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Optional" MinHeight="34" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding IsIdea, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="A link" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Link, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="Where to get it — optional" MinHeight="34" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding IsGiven, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Given on" Style="{StaticResource FieldLabel}" />
+                    <c:DateBox SelectedDate="{Binding GivenOn}" KeepTime="False" />
+                    <TextBlock Text="For" Style="{StaticResource FieldLabel}" />
+                    <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" Content="Birthday" GroupName="giftFor" IsChecked="{Binding Occasion, Converter={StaticResource Equals}, ConverterParameter=birthday}" />
+                            <RadioButton Style="{StaticResource Segment}" Content="Name day" GroupName="giftFor" IsChecked="{Binding Occasion, Converter={StaticResource Equals}, ConverterParameter=nameday}" />
+                            <RadioButton Style="{StaticResource Segment}" Content="Christmas" GroupName="giftFor" IsChecked="{Binding Occasion, Converter={StaticResource Equals}, ConverterParameter=christmas}" />
+                            <RadioButton Style="{StaticResource Segment}" Content="Another day" GroupName="giftFor" IsChecked="{Binding Occasion, Converter={StaticResource Equals}, ConverterParameter=other}" />
+                        </StackPanel>
+                    </Border>
+                    <!-- what it cost, from Money -->
+                    <DockPanel Margin="0,14,0,0" Visibility="{Binding IsPaidInMoney, Converter={StaticResource BoolToVis}}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Open in Money" Command="{Binding OpenInMoneyCommand}" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static core:Glyphs.Cash}" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding PaidText}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <StackPanel Margin="0,14,0,0" Visibility="{Binding CanAddToMoney, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <CheckBox x:Name="GiftToMoney" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding AddToMoney}" />
+                            <StackPanel>
+                                <TextBlock Text="Add it in Money" />
+                                <TextBlock Text="An expense of what it cost, on the day it was given" Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding Account}" DisplayMemberPath="Name" Margin="0,8,0,0"
+                                  Visibility="{Binding AddToMoney, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
         </DockPanel>
     </DataTemplate>
 

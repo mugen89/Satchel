@@ -77,6 +77,7 @@ public static class BinKinds
         K<VaultAccount>("Vault", "account", "accounts");
         K<VaultSection>("Files", "section", "sections");
         K<Contact>("Contacts", "contact", "contacts", open: id => id);
+        K<GiftIdea>("Contacts", "gift idea", "gift ideas", g => g.Text);
         K<Subscription>("Money", "bill", "bills");
         K<Payment>("Money", "payment", "payments", p => $"Payment of {p.AmountText}, {Format.Date(p.Date)}");
         K<MoneyAccount>("Money", "account", "accounts", open: _ => new MoneyTarget("Accounts"));

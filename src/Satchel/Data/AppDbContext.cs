@@ -158,6 +158,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<CleanupMark> CleanupMarks => Set<CleanupMark>();
     // 2.0.0: Templates — your own notes, projects and boards to make again
     public DbSet<TemplateItem> TemplateItems => Set<TemplateItem>();
+    // 2.0.0: Contacts — gift ideas, and the gifts given
+    public DbSet<GiftIdea> GiftIdeas => Set<GiftIdea>();
 
     /// <summary>2.0.0: a delete into Recently deleted is running on this context: what it changes on the way isn't anybody's edit.</summary>
     internal bool Binning { get; set; }
@@ -289,6 +291,9 @@ public sealed class AppDbContext : DbContext
         b.Entity<Milestone>().HasOne<Project>().WithMany().HasForeignKey(m => m.ProjectId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<ProjectResource>().HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<ProjectUpdate>().HasOne<Project>().WithMany().HasForeignKey(u => u.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        // 2.0.0: a contact's gift ideas go with the contact; a Money entry that paid for one leaves it (what it cost goes with the entry)
+        b.Entity<GiftIdea>().HasOne<Contact>().WithMany().HasForeignKey(g => g.ContactId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<GiftIdea>().HasOne<MoneyEntry>().WithMany().HasForeignKey(g => g.MoneyEntryId).OnDelete(DeleteBehavior.SetNull);
 
         b.Entity<DocAsset>().HasOne<LibraryDoc>().WithMany().HasForeignKey(a => a.DocId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<DocHighlight>().HasOne<LibraryDoc>().WithMany().HasForeignKey(h => h.DocId).OnDelete(DeleteBehavior.Cascade);
@@ -413,6 +418,8 @@ public sealed class AppDbContext : DbContext
         Filter<VaultAccount>(a => (HiddenTabs & TabBits.Vault) == 0 && (ShowPrivate || (!a.IsPrivate && Profiles.Any(x => x.Id == a.ProfileId))));
         // Contacts, Money, Bookmarks
         Filter<Contact>(x => (HiddenTabs & TabBits.Contacts) == 0 && (ShowPrivate || !x.IsPrivate));
+        // 2.0.0: a private contact hides its gift ideas
+        Filter<GiftIdea>(g => (HiddenTabs & TabBits.Contacts) == 0 && (ShowPrivate || (!g.IsPrivate && Contacts.Any(x => x.Id == g.ContactId))));
         Filter<Subscription>(x => (HiddenTabs & TabBits.Money) == 0 && (ShowPrivate || !x.IsPrivate));
         Filter<Payment>(p => (HiddenTabs & TabBits.Money) == 0 && (ShowPrivate || (!p.IsPrivate && Subscriptions.Any(x => x.Id == p.SubscriptionId))));
         // The ledger: an entry is hidden with a private account or category; a budget with its category; payments with their loan.

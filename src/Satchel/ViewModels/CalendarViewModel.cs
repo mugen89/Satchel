@@ -35,7 +35,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
 
     /// <summary>Tasks and birthdays, listed with the other tabs' layers (they keep their own settings).</summary>
     private static readonly CalendarLayer TasksLayer = new("tasks", "Tasks", Glyphs.Checkbox, "slate", "Tasks", false, "Tasks with a due date (drag them to another day)");
-    private static readonly CalendarLayer BirthdaysLayer = new("birthdays", "Birthdays", Glyphs.Heart, "rose", "Contacts", false, "Birthdays from Contacts");
+    private static readonly CalendarLayer BirthdaysLayer = new("birthdays", "Birthdays", Glyphs.Heart, "rose", "Contacts", false, "Birthdays and name days from Contacts");
 
     public CalendarViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, HolidayService holidays,
         CalendarMoves moves)
@@ -199,7 +199,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
             var categories = await _store.ListAsync<CalendarCategory>(q => q.OrderBy(c => c.SortOrder));
             _events = await _store.ListAsync<CalendarEvent>();
             _tasks = _settings.Current.ShowTasksInCalendar ? await _store.ListAsync<TaskItem>(q => q.Where(t => t.DueDate != null)) : [];
-            _contacts = _settings.Current.ShowBirthdaysInCalendar ? await _store.ListAsync<Contact>(q => q.Where(c => c.Birthday != null)) : [];
+            _contacts = _settings.Current.ShowBirthdaysInCalendar ? await _store.ListAsync<Contact>(q => q.Where(c => c.Birthday != null || c.NameDay > 0)) : [];
             CategoryChoices = [new CalendarCategory { Id = 0, Name = "No calendar", Color = "slate" }, .. categories];
             OnPropertyChanged(nameof(CategoryChoices));
 
@@ -274,7 +274,7 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
         s.CalendarLayers = CalendarFeed.Choices(enabled);
         _settings.ScheduleSave();
         if (s.ShowTasksInCalendar != tasksBefore) _tasks = s.ShowTasksInCalendar ? await _store.ListAsync<TaskItem>(q => q.Where(x => x.DueDate != null)) : [];
-        if (s.ShowBirthdaysInCalendar != birthdaysBefore) _contacts = s.ShowBirthdaysInCalendar ? await _store.ListAsync<Contact>(q => q.Where(c => c.Birthday != null)) : [];
+        if (s.ShowBirthdaysInCalendar != birthdaysBefore) _contacts = s.ShowBirthdaysInCalendar ? await _store.ListAsync<Contact>(q => q.Where(c => c.Birthday != null || c.NameDay > 0)) : [];
         Rebuild();
         await LoadFeedAsync();
     }
@@ -305,13 +305,22 @@ public sealed partial class CalendarViewModel : PageViewModel, IDisposable
 
         foreach (var c in _contacts)
         {
-            if (c.Birthday is not { } b) continue;
             for (int year = from.Year; year <= to.Year; year++)
             {
-                var d = new DateTime(year, b.Month, Math.Min(b.Day, DateTime.DaysInMonth(year, b.Month)));
-                if (d < from.Date || d >= to) continue;
-                var age = b.Year > 1900 ? $" ({year - b.Year})" : "";
-                list.Add(new Occurrence { Kind = OccurrenceKind.Birthday, Contact = c, Start = d, End = d, IsAllDay = true, Title = $"{c.FullName}'s birthday{age}", ColorKey = "rose" });
+                if (c.Birthday is { } b)
+                {
+                    var d = new DateTime(year, b.Month, Math.Min(b.Day, DateTime.DaysInMonth(year, b.Month)));
+                    var age = b.Year > 1900 ? $" ({year - b.Year})" : "";
+                    if (d >= from.Date && d < to)
+                        list.Add(new Occurrence { Kind = OccurrenceKind.Birthday, Contact = c, Start = d, End = d, IsAllDay = true, Title = $"{c.FullName}'s birthday{age}", ColorKey = "rose" });
+                }
+                // 2.0.0: the name day, in the same layer
+                if (c.HasNameDay)
+                {
+                    var d = new DateTime(year, c.NameDayMonth, Math.Min(c.NameDayOfMonth, DateTime.DaysInMonth(year, c.NameDayMonth)));
+                    if (d >= from.Date && d < to)
+                        list.Add(new Occurrence { Kind = OccurrenceKind.Birthday, Contact = c, Start = d, End = d, IsAllDay = true, Title = $"{c.FullName}'s name day", ColorKey = "rose" });
+                }
             }
         }
 

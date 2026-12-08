@@ -176,6 +176,74 @@
                         </ItemsControl>
                     </Border>
 
+                    <!-- 2.0.0: gift ideas, and the gifts given -->
+                    <Border x:Name="GiftsCard" Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding GiftsWhenText}" Style="{StaticResource Caption}" Foreground="{DynamicResource AccentTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="Gift ideas" Style="{StaticResource Overline}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBox x:Name="GiftBox" Text="{Binding NewGiftText, UpdateSourceTrigger=PropertyChanged}" b:Ui.Placeholder="A gift idea — press Enter"
+                                     b:Ui.EnterCommand="{Binding AddGiftIdeaCommand}" MinHeight="34" />
+                            <TextBlock Text="{Binding GiftsEmptyText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,8,0,0"
+                                       Visibility="{Binding ShowGiftsEmpty, Converter={StaticResource BoolToVis}}" />
+                            <ItemsControl x:Name="GiftIdeaList" ItemsSource="{Binding GiftIdeas}" Margin="0,8,0,0" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type s:GiftIdeaRow}">
+                                        <Grid x:Name="row" Background="Transparent">
+                                            <DockPanel>
+                                                <StackPanel x:Name="actions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0.6">
+                                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.OpenExternal}" ToolTip="Open the link"
+                                                            Command="{x:Static b:UiCommands.OpenUrl}" CommandParameter="{Binding Gift.Link}"
+                                                            Visibility="{Binding HasLink, Converter={StaticResource BoolToVis}}" />
+                                                    <Button Style="{StaticResource GhostButton}" Content="Given…" b:Ui.Icon="{x:Static core:Glyphs.Gift}" Padding="10,0" MinHeight="30"
+                                                            Command="{Binding DataContext.GiveGiftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                    <Button Style="{StaticResource IconButtonSmall}" Content="{x:Static core:Glyphs.Delete}" ToolTip="Delete"
+                                                            Command="{Binding DataContext.DeleteGiftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                </StackPanel>
+                                                <Button Style="{StaticResource RowButton}" Padding="8,7" Margin="-8,0,6,0"
+                                                        Command="{Binding DataContext.EditGiftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                    <DockPanel>
+                                                        <TextBlock Text="{x:Static core:Glyphs.Gift}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentTextBrush}"
+                                                                   VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontSize="14" />
+                                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Button>
+                                            </DockPanel>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="actions" Property="Opacity" Value="1" />
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Visibility="{Binding HasGiftsGiven, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
+                                <TextBlock Text="Given before" Style="{StaticResource Overline}" Margin="0,0,0,4" />
+                                <ItemsControl x:Name="GiftGivenList" ItemsSource="{Binding GiftsGiven}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type s:GiftGiven}">
+                                            <Button Style="{StaticResource RowButton}" Padding="8,6" Margin="-8,0"
+                                                    Command="{Binding DataContext.OpenGivenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                                    <TextBlock Text="{x:Static core:Glyphs.Check}" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource SuccessBrush}"
+                                                               VerticalAlignment="Center" Margin="1,0,13,0" />
+                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding SelectedHasNotes, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
                             <TextBlock Text="Notes" Style="{StaticResource Overline}" Margin="0,0,0,8" />

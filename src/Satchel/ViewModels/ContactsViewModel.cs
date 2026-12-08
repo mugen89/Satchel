@@ -23,11 +23,13 @@ public sealed partial class ContactsViewModel : PageViewModel
     private readonly DataStore _store;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
+    private readonly INavigator _nav;
     private readonly List<Contact> _all = [];
     private bool _loaded;
 
     public ContactsViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts)
     {
+        _nav = nav;
         _store = store;
         _dialogs = dialogs;
         _toasts = toasts;
@@ -57,11 +59,14 @@ public sealed partial class ContactsViewModel : PageViewModel
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedTags));
         OnPropertyChanged(nameof(SelectedHasNotes));
+        _ = LoadGiftsAsync();
     }
 
     public override async Task OnNavigatedToAsync(object? parameter)
     {
         if (!_loaded) await LoadAsync();
+        // 2.0.0: one asked for by its id that's newer than the list (made in another window, or by a test): the list is read again
+        else if (parameter is int wanted && _all.All(x => x.Id != wanted)) await LoadAsync();
         if (parameter is int id && _all.FirstOrDefault(c => c.Id == id) is { } c)
         {
             Filter = "All";
@@ -87,7 +92,8 @@ public sealed partial class ContactsViewModel : PageViewModel
     {
         IEnumerable<Contact> q = _all;
         if (Filter == "Favorites") q = q.Where(c => c.IsFavorite);
-        else if (Filter == "Birthdays") q = q.Where(c => c.Birthday.HasValue).OrderBy(c => c.NextBirthday);
+        // 2.0.0: name days too, the nearer of the two first
+        else if (Filter == "Birthdays") q = q.Where(c => c.HasOccasion).OrderBy(c => c.NextOccasion);
         var terms = SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (terms.Length > 0)
             q = q.Where(c => terms.All(t => $"{c.FullName} {c.Nickname} {c.Company} {c.JobTitle} {c.Emails} {c.Phones} {c.Tags} {c.Address}".Contains(t, StringComparison.OrdinalIgnoreCase)));
@@ -95,7 +101,7 @@ public sealed partial class ContactsViewModel : PageViewModel
         Groups.Clear();
         if (Filter == "Birthdays")
         {
-            var g = new ContactGroup { Letter = "Upcoming birthdays" };
+            var g = new ContactGroup { Letter = q.Any(c => c.HasNameDay) ? "Upcoming birthdays and name days" : "Upcoming birthdays" };
             g.Items.AddRange(q);
             if (g.Items.Count > 0) Groups.Add(g);
         }
@@ -125,6 +131,7 @@ public sealed partial class ContactsViewModel : PageViewModel
         if (!string.IsNullOrWhiteSpace(c.Address)) Rows.Add(new FieldRow("Address", c.Address, FieldType.Multiline, Glyphs.MapPin));
         if (!string.IsNullOrWhiteSpace(c.Website)) Rows.Add(new FieldRow("Website", c.Website, FieldType.Url, Glyphs.Globe));
         if (c.Birthday.HasValue) Rows.Add(new FieldRow("Birthday", c.BirthdayText + (c.AgeNext.HasValue ? $" · turns {c.AgeNext}" : ""), FieldType.Date, Glyphs.Heart));
+        if (c.HasNameDay) Rows.Add(new FieldRow("Name day", c.NameDayText, FieldType.Date, Glyphs.Calendar));
     }
 
     [RelayCommand]
@@ -166,6 +173,7 @@ public sealed partial class ContactsViewModel : PageViewModel
             BuildRows();
             OnPropertyChanged(nameof(SelectedTags));
             OnPropertyChanged(nameof(SelectedHasNotes));
+            RaiseGifts();
         }
         else if (result is "delete") await DeleteContact(c);
     }

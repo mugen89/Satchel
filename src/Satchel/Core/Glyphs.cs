@@ -248,6 +248,8 @@ public static class Glyphs
     public const string ClosePane = "\uE89F";
     /// <summary>A box (1.5.10): the Software tab.</summary>
     public const string Package = "\uE7B8";
+    /// <summary>2.0.0: a gift (Contacts' gift ideas).</summary>
+    public const string Gift = "\uF133";
     /// <summary>An app's window (1.5.10): a program in Software.</summary>
     public const string AppIcon = "\uECAA";
     /// <summary>A page with lines of text (2.0.0): the Invoicing tab.</summary>

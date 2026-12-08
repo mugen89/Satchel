@@ -48,6 +48,7 @@ namespace Satchel;
 /// Notes: text from a picture (DebugAutomation.V200Ocr.cs): OcrRead, OcrNotes, OcrMenus, OcrLook.
 /// Tasks: streaks on repeating tasks (DebugAutomation.V200Streaks.cs): StreakCount, StreakHistory, StreakPages, StreakLook.
 /// Projects: a budget (DebugAutomation.V200Budget.cs): BudgetMoney, BudgetPage, BudgetLook.
+/// Contacts: gift ideas (DebugAutomation.V200Gifts.cs): GiftIdeas, GiftNameDay, GiftRemind, GiftLook.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -216,6 +217,10 @@ internal static partial class DebugAutomation
                          ("BudgetMoney", () => BudgetMoney200Async(log)),
                          ("BudgetPage", () => BudgetPage200Async(window, vm, log)),
                          ("BudgetLook", () => BudgetLook200Async(window, vm, dir, log)),
+                         ("GiftIdeas", () => GiftIdeas200Async(window, vm, log)),
+                         ("GiftNameDay", () => GiftNameDay200Async(vm, log)),
+                         ("GiftRemind", () => GiftRemind200Async(vm, log)),
+                         ("GiftLook", () => GiftLook200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

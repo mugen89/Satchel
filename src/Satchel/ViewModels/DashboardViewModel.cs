@@ -24,6 +24,8 @@ public sealed class DashboardData
     public List<VaultProfile> Profiles { get; init; } = [];
     public List<VaultAccount> Accounts { get; init; } = [];
     public List<Contact> Contacts { get; init; } = [];
+    /// <summary>2.0.0: the gift ideas waiting for each contact (not given yet), by contact id.</summary>
+    public Dictionary<int, int> GiftIdeaCounts { get; init; } = [];
     public List<Project> Projects { get; init; } = [];
     public List<Milestone> Milestones { get; init; } = [];
     public List<Book> Books { get; init; } = [];
@@ -555,6 +557,14 @@ public sealed partial class StatsWidget : WidgetViewModel
     }
 }
 
+/// <summary>2.0.0: a birthday or a name day in the Birthdays widget, with the gift ideas waiting for it.</summary>
+public sealed record BirthdayRow(Contact Contact, string Text)
+{
+    public byte[]? Image => Contact.Image;
+    public string FullName => Contact.FullName;
+    public string Color => Contact.Color;
+}
+
 public sealed partial class BirthdaysWidget : WidgetViewModel
 {
     public BirthdaysWidget(DashboardViewModel owner) : base(owner) { }
@@ -563,23 +573,27 @@ public sealed partial class BirthdaysWidget : WidgetViewModel
     public override string Glyph => Glyphs.Heart;
     public override string ActionText => "Contacts";
     public override string ActionPage => "Contacts";
-    public ObservableCollection<Contact> Items { get; } = [];
+    public ObservableCollection<BirthdayRow> Items { get; } = [];
     protected override int DefaultCapacity => 5;
 
     public override void Update(DashboardData data)
     {
         Items.Clear();
-        // A taller widget looks further ahead.
+        // A taller widget looks further ahead. 2.0.0: name days too, and the gift ideas waiting.
         int days = IsFixedHeight ? 120 : 45;
-        foreach (var c in data.Contacts.Where(c => c.Birthday.HasValue && (c.NextBirthday - DateTime.Today).TotalDays <= days).OrderBy(c => c.NextBirthday).Take(Capacity))
-            Items.Add(c);
+        foreach (var o in data.Contacts.SelectMany(Gifts.Next).Where(o => o.Days <= days).OrderBy(o => o.Date).ThenBy(o => o.Contact.FullName).Take(Capacity))
+        {
+            var text = o.Kind == "nameday" ? "Name day · " + o.Contact.NameDayText : o.Contact.BirthdayText;
+            if (data.GiftIdeaCounts.TryGetValue(o.Contact.Id, out var ideas) && ideas > 0) text += ideas == 1 ? " · 1 gift idea" : $" · {ideas} gift ideas";
+            Items.Add(new BirthdayRow(o.Contact, text));
+        }
         IsEmpty = Items.Count == 0;
     }
 
     [RelayCommand]
-    private void Open(Contact? c)
+    private void Open(BirthdayRow? row)
     {
-        if (c != null) Owner.Navigator.NavigateTo("Contacts", c.Id);
+        if (row != null) Owner.Navigator.NavigateTo("Contacts", row.Contact.Id);
     }
 }
 
@@ -976,6 +990,7 @@ public sealed partial class DashboardViewModel : PageViewModel, IDisposable
                 Profiles = db.Profiles.ToList(),
                 Accounts = db.Accounts.ToList(),
                 Contacts = db.Contacts.ToList(),
+                GiftIdeaCounts = db.GiftIdeas.Where(g => g.GivenOn == null).Select(g => g.ContactId).ToList().GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count()),
                 Projects = db.Projects.ToList(),
                 Milestones = db.Milestones.ToList(),
                 Books = db.Books.Where(b => b.Status == BookStatus.Reading).ToList(),

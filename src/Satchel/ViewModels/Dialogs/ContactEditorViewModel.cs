@@ -29,6 +29,8 @@ public sealed partial class ContactEditorViewModel : DialogViewModel
         _tags = c?.Tags ?? "";
         _image = c?.Image;
         _birthday = c?.Birthday;
+        _nameDayMonth = c?.HasNameDay == true ? c.NameDayMonth : 0;
+        _nameDayOfMonth = c?.HasNameDay == true ? c.NameDayOfMonth : 1;
         _isFavorite = c?.IsFavorite ?? false;
         _color = c?.Color ?? Palettes.Tags[Random.Shared.Next(Palettes.Tags.Count)].Key;
         foreach (var e in ContactEntry.Parse(c?.Emails)) Emails.Add(new EntryEditor { Label = e.Label, Value = e.Value });
@@ -57,6 +59,15 @@ public sealed partial class ContactEditorViewModel : DialogViewModel
     [ObservableProperty] private string _tags;
     [ObservableProperty] private byte[]? _image;
     [ObservableProperty] private DateTime? _birthday;
+    /// <summary>2.0.0: the name day's month (0 = none) and day.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNameDay))]
+    private int _nameDayMonth;
+    [ObservableProperty] private int _nameDayOfMonth;
+    public bool HasNameDay => NameDayMonth != 0;
+    public static IReadOnlyList<Choice<int>> NameDayMonths { get; } =
+        [new(0, "None"), .. Enumerable.Range(1, 12).Select(m => new Choice<int>(m, new DateTime(2000, m, 1).ToString("MMMM")))];
+    public static IReadOnlyList<int> NameDayDays { get; } = Enumerable.Range(1, 31).ToList();
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private string _color;
     [ObservableProperty] private string? _error;
@@ -116,6 +127,7 @@ public sealed partial class ContactEditorViewModel : DialogViewModel
         c.Tags = Tags;
         c.Image = Image;
         c.Birthday = Birthday;
+        c.NameDay = Contact.MakeNameDay(NameDayMonth, NameDayOfMonth);
         c.IsFavorite = IsFavorite;
         c.Color = Color;
         c.Emails = ContactEntry.Serialize(Emails.Where(e => !string.IsNullOrWhiteSpace(e.Value)).Select(e => new ContactEntry { Label = e.Label, Value = e.Value.Trim() }));

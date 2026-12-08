@@ -194,6 +194,8 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
   plugged in" when it isn't. *Its drive letter on this computer…* sets a letter yourself, per computer.
 
 **Contacts** — phones, emails, address, birthday, photo; vCard import/export.
+**Gift ideas** (2.0.0): on a contact's page — mark one given (and add it in Money), see what you gave before and what
+it cost; a name day on each contact, and a reminder a week before a birthday or name day.
 
 **Money** — a personal ledger (from the Finance Tracker), with sections in its side panel:
 * **Overview** — any financial month (it can start on payday): spent, earned, net, net worth, six months as a chart
@@ -987,9 +989,11 @@ the text or under a button, jumping, where you are) and text from a picture (Win
 it — see-through, too wide, blank, not a picture — into a new note, a text note at the caret, a checklist, a code
 note) and streaks on repeating tasks (on time, late, the best; counted once from the ones done before; the flame on
 Tasks, the board and Today, the task's pane, the toasts; a drop on Done and a project's tasks repeat) and a project's
-budget (an entry for a project, what counts, the card, Add an expense, Money's entries for it), with screenshots in
-light and dark (`--debug-v200-only <part,part>` runs some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`,
-`Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`, `AsFile`, `Pick`, `Outline`, `Ocr`, `Streak` or `Budget`).
+budget (an entry for a project, what counts, the card, Add an expense, Money's entries for it) and contacts' gift
+ideas (written, given and added in Money, what was given and what it cost, a name day in the calendar, Birthdays and
+the dashboard, the reminder a week before), with screenshots in light and dark (`--debug-v200-only <part,part>` runs
+some, such as `Meal`, `Recent`, `Tag`, `Clean`, `Template`, `Issue`, `Alive`, `Many`, `Snooze`, `Since`, `Visit`,
+`AsFile`, `Pick`, `Outline`, `Ocr`, `Streak`, `Budget` or `Gift`).
 `--debug-io-probe <dir>` times opening, reading, writing and closing a database file in that folder — at times virus
 protection makes closing a file that was opened for writing thousands of times slower (the larger, the slower).
 `--debug-db-trace` records every database call from start-up (the Library speed test then lists the ones that waited

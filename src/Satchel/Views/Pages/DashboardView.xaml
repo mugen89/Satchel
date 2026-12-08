@@ -249,14 +249,14 @@
                                     <c:Avatar Image="{Binding Image}" Text="{Binding FullName}" ColorKey="{Binding Color}" Size="32" Roundness="-1" />
                                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding BirthdayText}" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="{Binding Text}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DockPanel>
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="No birthdays in the next weeks. Add birthdays to contacts to see them here." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                <TextBlock Text="No birthdays or name days in the next weeks. Add them to contacts to see them here." Style="{StaticResource Muted}" TextWrapping="Wrap"
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
             </StackPanel>
         </DataTemplate>

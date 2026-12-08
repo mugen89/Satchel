@@ -139,6 +139,7 @@ public sealed class ReminderService
                 await CheckExpiryAsync();
                 await CheckEpisodesAsync();
                 await CheckHomeAsync();
+                await CheckGiftsAsync();
             }
         }
         catch (Exception ex)
@@ -328,6 +329,30 @@ public sealed class ReminderService
             if (step == null || !FirstTime($"hw{i.Id}{step}:{Day(until)}")) continue;
             Raise(new ReminderInfo(NameOf(i.Id), days < 0 ? $"The warranty ended {InDays(days)}" : days == 0 ? "The warranty ends today" : $"The warranty ends {InDays(days)} — {Format.Date(until)}",
                 "HomeCar", new HomeTarget("Item", i.Id)));
+        }
+    }
+
+    /// <summary>
+    /// 2.0.0: a week before a contact's birthday or name day (or later, up to the day, if Satchel wasn't open) — for those with
+    /// gift ideas, or gifts given before: the day, the ideas and what was given. Once for each day.
+    /// </summary>
+    private async Task CheckGiftsAsync()
+    {
+        var (contacts, giftContacts) = await _store.RunAsync(db => (
+            db.Contacts.Where(c => c.Birthday != null || c.NameDay > 0).ToList(),
+            db.GiftIdeas.Select(g => g.ContactId).Distinct().ToList()));
+        if (giftContacts.Count == 0) return;
+        var currency = _settings.Current.Currency;
+        foreach (var c in contacts.Where(c => giftContacts.Contains(c.Id)))
+        {
+            foreach (var o in Gifts.Next(c).Where(o => o.Days <= Gifts.AheadDays))
+            {
+                if (!FirstTime($"gift{c.Id}{o.Kind}:{Day(o.Date)}")) continue;
+                var (ideas, given) = await Gifts.ForContactAsync(_store, c.Id, currency);
+                var summary = Gifts.Summary(ideas, given);
+                if (summary.Length == 0) continue;
+                Raise(new ReminderInfo($"{c.FullName} · {o.Text}", $"{Format.FriendlyDay(o.Date)} — {summary}", "Contacts", c.Id));
+            }
         }
     }
 
