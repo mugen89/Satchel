@@ -72,7 +72,8 @@ Satchel\
 live 2FA codes, password health, calendar, stats, birthdays, active projects, continue reading, new videos, weather,
 countdowns, a daily quote and, if you add them, world clocks, *rediscover* (a random old note) and the music player.
 More to add from the bar (1.5.1): **upcoming bills** (1.5.2: bills, subscriptions and loan instalments due in the
-next week or month — a Week / Month switch it remembers — what they come to, a bar per day, ✓ to mark one paid with
+next week or month — a Week / Month switch it remembers; (2.0.0) *Payday*: up to the day your money month starts, what
+still has to go out before the next salary — what they come to, a bar per day, ✓ to mark one paid with
 Undo — (2.0.0) a loan's instalment too, the interest worked out as in Money → Loans; (2.0.0) *will the money be there?* — each account that pays something, what's in it now and after, and a ⚠ on a
 payment that would take it below zero, below the floor you set in the account (*Warn me below*) or a card past its
 limit; the bell says so a week ahead), **subscriptions** (a month and a year, by kind, the next to renew), **net worth**,

@@ -69,9 +69,13 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
     [ObservableProperty] private string _moreText = "";
     [ObservableProperty] private string _nothingText = "";
     [ObservableProperty] private string _shortText = "";
+    [ObservableProperty] private string _paydayTip = "Up to the day your money month starts (Money → Setup) — what still has to go out before the next salary";
 
     /// <summary>The next month rather than the next 7 days.</summary>
     public bool IsMonth => Owner.Settings.Current.DashboardBillsPeriod == "month";
+    /// <summary>2.0.0 (45): up to payday — the day the money month starts — rather than a week or a month.</summary>
+    public bool IsPayday => Owner.Settings.Current.DashboardBillsPeriod == "payday";
+    public bool IsWeek => !IsMonth && !IsPayday;
     public bool HasOther => OtherText.Length > 0;
     public bool HasOverdue => OverdueText.Length > 0;
     public bool HasMore => MoreText.Length > 0;
@@ -84,6 +88,12 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
 
     /// <summary>The days covered: today and the next six, or up to the day before the same date next month.</summary>
     public static (DateTime From, DateTime To) Period(bool month, DateTime today) => (today.Date, month ? today.Date.AddMonths(1).AddDays(-1) : today.Date.AddDays(6));
+
+    /// <summary>
+    /// 2.0.0 (45): until payday — today up to the day before the money month starts again (the day set in Money → Setup; the
+    /// 1st: to the end of this month). On payday itself, the whole money month ahead.
+    /// </summary>
+    public static (DateTime From, DateTime To) PaydayPeriod(LedgerData d, DateTime today) => (today.Date, d.MonthEnd(today));
 
     /// <summary>
     /// What's due up to <paramref name="to"/>: what's overdue once each (paying it catches it up), then every due date from
@@ -130,7 +140,9 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
             return;
         }
         var today = DateTime.Today;
-        var (from, to) = Period(IsMonth, today);
+        var (from, to) = IsPayday ? PaydayPeriod(d, today) : Period(IsMonth, today);
+        var payday = d.MonthEnd(today).AddDays(1);
+        PaydayTip = $"Up to payday, {payday.ToString("ddd, d MMM", CultureInfo.CurrentCulture)} — the day your money month starts (Money → Setup): what still has to go out before the next salary";
         var active = d.Subscriptions.Where(s => s.IsActive).ToList();
         var rows = RowsFor(d, from, to, data.Profiles.ToDictionary(p => p.Id));
 
@@ -152,17 +164,19 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
         TotalText = (first?.Any(r => r.IsEstimate) == true ? "≈ " : "") + Subscription.FormatMoney(first?.Sum(r => r.Amount) ?? 0, currency);
         OtherText = string.Join(" · ", sums.Skip(1).Select(g => "+ " + Subscription.FormatMoney(g.Sum(r => r.Amount), g.Key)));
         var culture = CultureInfo.CurrentCulture;
-        RangeText = $"{from.ToString("d MMM", culture)} – {to.ToString("d MMM", culture)} · " + due.Count switch { 0 => "nothing due", 1 => "1 payment", var n => $"{n} payments" };
+        RangeText = (IsPayday ? $"Until payday, {payday.ToString("d MMM", culture)}" : $"{from.ToString("d MMM", culture)} – {to.ToString("d MMM", culture)}")
+                    + " · " + due.Count switch { 0 => "nothing due", 1 => "1 payment", var n => $"{n} payments" };
         OverdueText = late.Count == 0 ? "" : $"{late.Count} overdue · " + string.Join(" + ", late.GroupBy(r => r.Currency, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => string.Equals(g.Key, main, StringComparison.OrdinalIgnoreCase)).Select(g => Subscription.FormatMoney(g.Sum(r => r.Amount), g.Key)));
 
-        // A bar for each day: the week by weekday, the month labelled once a week.
+        // A bar for each day: a week (or less, until payday) by weekday, longer labelled once a week.
+        bool byWeekday = (to - from).Days < 7;
         DateTime? labelled = null;
         for (var day = from; day <= to; day = day.AddDays(1))
         {
             var on = due.Where(r => r.Date == day).ToList();
             string label;
-            if (!IsMonth) label = culture.DateTimeFormat.AbbreviatedDayNames[(int)day.DayOfWeek] is { Length: > 2 } n ? n[..2] : culture.DateTimeFormat.AbbreviatedDayNames[(int)day.DayOfWeek];
+            if (byWeekday) label = culture.DateTimeFormat.AbbreviatedDayNames[(int)day.DayOfWeek] is { Length: > 2 } n ? n[..2] : culture.DateTimeFormat.AbbreviatedDayNames[(int)day.DayOfWeek];
             else if ((day - from).Days % 7 != 0) label = "";
             else
             {
@@ -180,7 +194,7 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
         {
             // Nothing in the period: say when the next one is.
             var next = active.Where(s => s.NextDue.Date > to).OrderBy(s => s.NextDue).FirstOrDefault();
-            NothingText = (IsMonth ? "Nothing due in the next month." : "Nothing due in the next 7 days.")
+            NothingText = (IsPayday ? $"Nothing due before payday ({payday.ToString("ddd, d MMM", culture)})." : IsMonth ? "Nothing due in the next month." : "Nothing due in the next 7 days.")
                           + (next != null ? $" Next: {next.Name} on {Format.FriendlyDay(next.NextDue)} · {next.AmountDisplay}" : "");
         }
         Raise();
@@ -190,6 +204,8 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
     private void Raise()
     {
         OnPropertyChanged(nameof(IsMonth));
+        OnPropertyChanged(nameof(IsPayday));
+        OnPropertyChanged(nameof(IsWeek));
         OnPropertyChanged(nameof(HasOther));
         OnPropertyChanged(nameof(HasOverdue));
         OnPropertyChanged(nameof(HasMore));
@@ -198,14 +214,16 @@ public sealed partial class UpcomingBillsWidget : WidgetViewModel
         OnPropertyChanged(nameof(HasAccounts));
     }
 
-    /// <summary>"week" or "month" — kept in the settings, so the dashboard opens the way you left it.</summary>
+    /// <summary>"week", "month" or (2.0.0) "payday" — kept in the settings, so the dashboard opens the way you left it.</summary>
     [RelayCommand]
     private void SetPeriod(string? period)
     {
-        var value = period == "month" ? "month" : "week";
+        var value = period is "month" or "payday" ? period : "week";
         if (Owner.Settings.Current.DashboardBillsPeriod != value) Owner.Settings.Current.DashboardBillsPeriod = value;
         Redraw();
         OnPropertyChanged(nameof(IsMonth));
+        OnPropertyChanged(nameof(IsPayday));
+        OnPropertyChanged(nameof(IsWeek));
     }
 
     [RelayCommand]

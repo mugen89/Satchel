@@ -44,6 +44,8 @@ Write each version as `## <version> — <date>`, with plain lists under `###` he
 - **Pay a loan instalment from Upcoming bills** — the ✓ is on a loan's row too: the interest on what's still owed, the
   rest off the loan, an entry in the ledger, with Undo. An instalment paid a few days early (here or in Money → Loans)
   now counts for it — the next one due is the one after.
+- **Upcoming bills until payday** — a third choice next to Week and Month: up to the day your money month starts
+  (Money → Setup), so you see what still has to go out before the next salary.
 
 ### Fixed
 

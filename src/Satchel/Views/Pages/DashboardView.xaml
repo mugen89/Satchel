@@ -921,9 +921,11 @@
                         <Border DockPanel.Dock="Right" Style="{StaticResource SegmentHost}" Padding="2" VerticalAlignment="Top" Margin="8,2,0,0">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" Content="Week" MinHeight="24" Padding="10,0" FontSize="12" ToolTip="Today and the next six days"
-                                             IsChecked="{Binding IsMonth, Converter={StaticResource Not}, Mode=OneWay}" Command="{Binding SetPeriodCommand}" CommandParameter="week" />
+                                             IsChecked="{Binding IsWeek, Mode=OneWay}" Command="{Binding SetPeriodCommand}" CommandParameter="week" />
                                 <RadioButton Style="{StaticResource Segment}" Content="Month" MinHeight="24" Padding="10,0" FontSize="12" ToolTip="From today to the same day next month"
                                              IsChecked="{Binding IsMonth, Mode=OneWay}" Command="{Binding SetPeriodCommand}" CommandParameter="month" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Payday" MinHeight="24" Padding="10,0" FontSize="12" ToolTip="{Binding PaydayTip}"
+                                             IsChecked="{Binding IsPayday, Mode=OneWay}" Command="{Binding SetPeriodCommand}" CommandParameter="payday" />
                             </StackPanel>
                         </Border>
                         <StackPanel>
