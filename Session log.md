@@ -6,6 +6,84 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-12-08, 17:30–21:55 — 2.0.0, items 36 to 46 (the night session)
+
+### Asked
+
+"i want to set a starting point ate 17:30 til 03:30 AM / at 17:30 ask me if you should proceed. whan i give the go
+ahead you start. at 03:30 you will probably be at some kind of feature so when 03:30 comes assume that current feature
+is the last for the session -> complete it and stop" — and at 17:30, "Go". The work: `2.0.0 plan.md` items 36 to 46
+in order, without questions — 36 Audiobooks, then your own picks of the day (37–46). For item 46: "for the catalog
+idea its important to be able to pull streaming frim wiered sources not only you tube".
+
+### Result
+
+All eleven items, each built, tested on the hidden desktop, written up and committed on `satchel-2.0` (not pushed, no
+release). What each one does, and the calls I made where the plan didn't say (*My calls*), are in its Done entry in
+`2.0.0 plan.md`, with *To try*; the short version is in the CHANGELOG's "2.0.0 — not released yet" section. They were
+done at 21:53, long before the 03:30 cut-off; items 47 (.NET 10, on your other PC) and 48 (the release) were never for
+tonight, so the session ended there.
+
+- 36 Audiobooks `0cf088d` · 37 Software: installers on the drive `fdaf664` · 38 Files where they make sense `13aef70`
+- 39 Satchel's own picture gallery `62f6e85` · 40 More widgets `654dce2` · 41 A gallery to add widgets `3d4ac35`
+- Upcoming bills: 42 paid automatically `3cab3f5` · 43 will the money be there? `75285ff` · 44 pay a loan instalment
+  from the widget `4064fd3` (and `b60aa0e`: the older bills checks now expect the loan's ✓) · 45 until payday
+  `d65e488`
+- 46 Videos: more sites without downloading `1a72a64`
+
+New in the database, each made when Satchel opens: the tables Audiobooks, SoftwareInstallers, FileLinks (the file
+boxes) and GalleryPictures; a trip's picture, an account's *Warn me below* and the instalment a loan payment is for.
+New settings: the bills paid by themselves that you undid, and the sites read with your browser's sign-in.
+
+Item 46 and the video catalog: picture and sound sent as separate files (Bilibili, Instagram, some news sites) now play
+together, and sites that want you signed in (Vimeo, Reddit, Instagram) are read with a browser's sign-in once you allow
+it for the site. The part that finds a site's stream (`Services/Downloads/OtherSites.cs`, `SiteSignIns.cs`) and the
+player's `LoadStream` stay apart from Videos' screens; the sign-in question is handed in as a function, so the catalog
+can ask in its own way. Not done: video that comes as many small pieces (segment lists) — playing it would need Satchel
+to put the pieces together itself; those stay downloads.
+
+### Found and fixed while testing
+
+| Problem | Cause → fix |
+|---|---|
+| Software: a change made a moment before the list was read again could be lost; a script's file typed while Software looked for files showed "No file yet" | The entry was saved twice at once / the look's older answer was put back over it → fixed (37). |
+| A second audiobook — any file from another folder — didn't load in the same session | The player's page can't reach a folder given to it after it opened → it opens again, with the file (40). |
+| Money → Bills: a bill paid by itself while it was open closed when the page caught up | The page didn't say what was open → it does, and opens it again (42). |
+| An instalment paid a few days early didn't count for that instalment | Payments were matched by their date → each remembers the instalment it's for (44). |
+| Tasks: a task made elsewhere, opened from Recently changed, opened Tasks but not the task — when Tasks had been open before | The list wasn't read again → Tasks reads it again for a task it doesn't have, as Notes does (found by the full run; 46). |
+| The sign-in question's window couldn't be drawn | Two of its styles live only in another dialog file → spelled out in its own (46). |
+
+### Tested
+
+Each item's own parts first (`--debug-v200-only …`, listed in `DebugAutomation.V200Test.cs`), then the suites its
+changes touch, on frozen copies of the build. After items 42–45: the bills, Money, dashboard and reminder suites (v145,
+v150–v152, v154, v1511) — all passed once the older bills checks expected the loan's ✓ (`b60aa0e`); the full 2.0.0 run
+then failed one check, a task opened from Recently changed — the Tasks fix above. After item 46, the last run: the full
+2.0.0 suite (19 minutes, no binding errors — that check included), 1.4.11, 1.4.4 and the modules report: all passed.
+1.5.15: one check that comes and goes failed (a song's picture after unlocking: it waits a fixed 900 ms); run again,
+it passed, and a timing check failed instead (grouping thousands of songs by artist: 833 ms) — timings on this PC vary,
+and tonight's work didn't touch Music. Both are left for item 48.
+
+Never: real input, the clipboard, a browser or sound. The joined playback was checked with two silent files in a muted
+player of its own; no browser's sign-in was ever read (the tests use stand-in browsers and made-up site answers).
+
+### Open items
+
+1. **Try them** — each Done entry's *To try* in `2.0.0 plan.md`: an audiobook, an installer kept with its program, a
+   file box on a panel, the picture gallery, the new widgets and *Add widgets*, a bill paid by itself (and Undo), an
+   account's *Warn me below*, ✓ on a loan's row, *Payday*, a Bilibili video, and a site that wants you signed in, with
+   Firefox.
+2. **Sign-ins with Chrome or Edge**: yt-dlp often can't read them (they lock them while open, and newer versions keep
+   them to themselves) — the question says Firefox works best. Not tried on real sites here: the tests never go online.
+3. **47 .NET 10** on your other PC, then **48**: every older suite again, the version set to 2.0.0, the package. With
+   48: the README's test paragraph lists the parts only up to item 35's; the v147/v148 binding errors (Gamble's stat
+   grid, from 1.5.17); v1515 checks that come and go (a fixed wait for a picture after unlocking, a drag in a long
+   list, the timing of grouping thousands of songs).
+4. **Not pushed**: tonight's commits (and the day's earlier plan and brainstorm commits) are only on the local
+   `satchel-2.0` — pushed when you say so.
+
+---
+
 ## 2026-12-07 to 12-08 — 2.0.0, items 13 to 35 on my own, then 1.6.1
 
 ### Asked
