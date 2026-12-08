@@ -20,6 +20,21 @@ Satchel already knows. Then everything else.
 
 ---
 
+## Done in 1.6.1 (2026-12-08)
+
+Items 12 to 35 of [2.0.0 plan.md](2.0.0%20plan.md), released as 1.6.1 (ticked below):
+
+- Across the app: **Tags across tabs** and **A clean-up pass** (↺ PTE), **Templates** (↺ PFA).
+- GitHub: **Follow one issue or pull request**, **Is it alive?**, **Follow many at once**, **Snooze a project**,
+  **Everything since your version**, **Who visits your repositories** and **The list as a file**.
+- Notes and Tasks: **many at once**, **an outline beside long notes**, **text from a picture** and **streaks on
+  repeating tasks**.
+- **Projects: a budget** and **Contacts: gift ideas**.
+- Software: **Settings files**, **What starts with Windows** and **PATH and environment variables**.
+- New tabs: **Habits** (↺ PFA), **Meters** and **Licences & keys** (↺ PTE), **Highlights** and **Travel** (↺ PFA).
+
+---
+
 ## Done in 1.6.0 (2026-12-04)
 
 The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.6.0:
@@ -186,7 +201,7 @@ The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.
 - [x] **One bin for everything** (M). Deleted notes, tasks, events, files, videos and songs go into one *Recently
   deleted* list for 30 days, with Restore. Today each tab has its own Undo toast, gone in seconds. *(1.6.0)*
 - [x] **Recently changed** ↺ PTE (S). *(1.6.0)*
-- [ ] **Tags across tabs** ↺ PTE (M), **A clean-up pass** ↺ PTE (S–M), **Templates** ↺ PFA (S).
+- [x] **Tags across tabs** ↺ PTE (M), **A clean-up pass** ↺ PTE (S–M), **Templates** ↺ PFA (S). *(1.6.1)*
 
 ### P3
 
@@ -209,21 +224,21 @@ The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.
 
 ### GitHub (after 1.5.19)
 
-- [ ] **P1 Follow one issue or pull request** (S). The bug you're waiting for a fix on, or a feature you asked for.
+- [x] **P1 Follow one issue or pull request** (S). The bug you're waiting for a fix on, or a feature you asked for.
   You're told when it's closed or merged, or gets a new comment. It's listed with the projects you follow, in their
-  groups.
-- [ ] **P1 Is it alive?** (S). Each project shows its last commit, last release, releases per year, open issues and how
+  groups. *(1.6.1)*
+- [x] **P1 Is it alive?** (S). Each project shows its last commit, last release, releases per year, open issues and how
   fast they get answered, and its stars over recent months. Marks for "quiet for a year" and "archived" tell you before
-  you depend on it.
-- [ ] **P2 Follow many at once** (S). Paste a list of links (or an "awesome list" address), tick the ones to follow,
-  and they go straight into a group.
-- [ ] **P2 Snooze a project** (S). No toasts for a month, or until its next real release. It stays in the list.
-- [ ] **P2 Everything since your version** (S). Goes with *Is my copy up to date?*: every release note between the
-  version you have and the newest, on one page, before you update.
-- [ ] **P3 Who visits your repositories** (S). Views, clones and where visitors came from. GitHub keeps only 14 days,
-  so Satchel would keep the history.
-- [ ] **P3 The list as a file** (S). Export and import what you follow, with its groups, tags and notes. Use it to move
-  the list to another profile or to share it.
+  you depend on it. *(1.6.1)*
+- [x] **P2 Follow many at once** (S). Paste a list of links (or an "awesome list" address), tick the ones to follow,
+  and they go straight into a group. *(1.6.1)*
+- [x] **P2 Snooze a project** (S). No toasts for a month, or until its next real release. It stays in the list. *(1.6.1)*
+- [x] **P2 Everything since your version** (S). Goes with *Is my copy up to date?*: every release note between the
+  version you have and the newest, on one page, before you update. *(1.6.1)*
+- [x] **P3 Who visits your repositories** (S). Views, clones and where visitors came from. GitHub keeps only 14 days,
+  so Satchel would keep the history. *(1.6.1)*
+- [x] **P3 The list as a file** (S). Export and import what you follow, with its groups, tags and notes. Use it to move
+  the list to another profile or to share it. *(1.6.1)*
 - Already listed:
   - PFA *After 1.5.3:* Is my copy up to date?, Download the new version, Follow the projects you star, A digest instead
     of toasts, Other places.
@@ -257,13 +272,14 @@ The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.
 
 ### Notes and Tasks
 
-- [ ] **P2 Tasks: many at once** (S). Select tasks with Ctrl- and Shift-click, then set one date, list, priority or tag
-  for all of them.
-- [ ] **P3 Notes: an outline beside long notes** (S). The note's headings in a thin column, to jump between them.
-- [ ] **P3 Notes: text from a picture** (S). Paste a screenshot and get its words as text, using Windows' own text
-  recognition (offline).
-- [ ] **P3 Tasks: streaks on repeating tasks** (S). "Done on time 12 times in a row" on a repeating task. *Habits* would
-  build on it.
+- [x] **P2 Tasks: many at once** (S). Select tasks with Ctrl- and Shift-click, then set one date, list, priority or tag
+  for all of them. *(1.6.1)*
+- [x] **P3 Notes: an outline beside long notes** (S). The note's headings in a thin column, to jump between them.
+  *(1.6.1)*
+- [x] **P3 Notes: text from a picture** (S). Paste a screenshot and get its words as text, using Windows' own text
+  recognition (offline). *(1.6.1)*
+- [x] **P3 Tasks: streaks on repeating tasks** (S). "Done on time 12 times in a row" on a repeating task. *Habits* would
+  build on it. *(1.6.1)*
 - Already listed:
   - PTE: Versions of a note ★, Remind me about this note, A letter to the future, Two notes side by side, A note as a
     PDF, Waiting for ★, Overdue sorted in one go, Time estimates, Urgent and important, Lists from a template.
@@ -271,7 +287,8 @@ The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.
 
 ### Projects and Mail
 
-- [ ] **P3 Projects: a budget** (S). Money entries tagged with a project, set against a budget, on the project's page.
+- [x] **P3 Projects: a budget** (S). Money entries tagged with a project, set against a budget, on the project's page.
+  *(1.6.1)*
 - [ ] **P3 Mail: every attachment in one list** (S). Sorted by sender and type, and saved into a File vault section in
   one click.
 - Already listed:
@@ -285,8 +302,8 @@ The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.
   PC only. Today the strength meter shows one password at a time.
 - [ ] **P3 File vault: send a file safely** (S). Make a copy as a password-protected zip to send to someone. The
   password stays in the Vault.
-- [ ] **P3 Contacts: gift ideas** (S). Save gift ideas on a contact whenever you think of one. They show up before the
-  contact's birthday or name day, with what you gave before and what it cost (from Money).
+- [x] **P3 Contacts: gift ideas** (S). Save gift ideas on a contact whenever you think of one. They show up before the
+  contact's birthday or name day, with what you gave before and what it cost (from Money). *(1.6.1)*
 - [ ] **P3 Contacts: everything with one person** (S). The mails, events, tasks, notes, payments and links that involve
   a contact, on one timeline.
 - [ ] **P4 Vault: where you use a passkey** (S). Which accounts sign in with a passkey, and on which device it lives.
@@ -309,13 +326,13 @@ The first eleven items of [2.0.0 plan.md](2.0.0%20plan.md), released early as 1.
 
 ### Software
 
-- [ ] **P2 Settings files** (M). The config files you care about (PowerShell profile, .gitconfig, VS Code and Windows
+- [x] **P2 Settings files** (M). The config files you care about (PowerShell profile, .gitconfig, VS Code and Windows
   Terminal settings, a tool's config), kept with versions for each place. See what changed on this PC, put them on a new
-  PC in one click, or go back to an older version.
-- [ ] **P3 What starts with Windows** (S). The programs that start with Windows on this PC, read-only at first, with
-  what each is for, taken from your Software entries.
-- [ ] **P3 PATH and environment variables** (S). The PATH entries on this PC, flagged when a folder is missing or listed
-  twice, and what a script needs set.
+  PC in one click, or go back to an older version. *(1.6.1)*
+- [x] **P3 What starts with Windows** (S). The programs that start with Windows on this PC, read-only at first, with
+  what each is for, taken from your Software entries. *(1.6.1)*
+- [x] **P3 PATH and environment variables** (S). The PATH entries on this PC, flagged when a folder is missing or listed
+  twice, and what a script needs set. *(1.6.1)*
 - Already listed: A Docker connection (your pinned idea), Find it in winget, Updates for what's installed, A script's
   schedule, Script output kept, Licence keys at a glance, Uninstall, Requirements from other files, What a script
   imports, Which have a newer version… (PFA *After 1.5.10–1.5.14*).
@@ -374,15 +391,15 @@ First the ones that reuse what Satchel already has.
 
 ### P2: soon
 
-- [ ] **Habits** ↺ PFA (M). Today, the reminders and Insights are already there. *Streaks on repeating tasks* (above)
-  would be a first step.
+- [x] **Habits** ↺ PFA (M). Today, the reminders and Insights are already there. *Streaks on repeating tasks* (above)
+  would be a first step. *(1.6.1)*
 - [x] **Home & car** ↺ PFA (M). You picked it. *(1.6.0)*
 - [x] **Meals** ↺ PFA (M). You picked it. *(1.6.0)*
-- [ ] **Meters** ↺ PTE ★ (S–M) and **Licenses & keys** ↺ PTE ★ (S–M).
-- [ ] **Highlights** (S–M, new). Every highlight and quote in one place: the Library's highlights, Reading's quotes,
+- [x] **Meters** ↺ PTE ★ (S–M) and **Licenses & keys** ↺ PTE ★ (S–M). *(1.6.1)*
+- [x] **Highlights** (S–M, new). Every highlight and quote in one place: the Library's highlights, Reading's quotes,
   notes on video timestamps and marked cheat-sheet rows. A few come back each day on Today (spaced like flashcards, so
-  the good ones stick), and any one becomes a flashcard in a click.
-- [ ] **Travel** ↺ PFA (M).
+  the good ones stick), and any one becomes a flashcard in a click. *(1.6.1)*
+- [x] **Travel** ↺ PFA (M). *(1.6.1)*
 
 ### P3: later
 

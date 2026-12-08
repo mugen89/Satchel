@@ -367,8 +367,8 @@ The user's picks from the ten tab ideas, plus three of their own (recipe book, s
 
 ## New tabs — maybe (2026-11-12)
 
-- [ ] **Travel** (M) — trips with an itinerary by day, bookings and tickets (files in the vault), a packing checklist
-  (checklist notes), a trip budget (Money's *allocated funds*), and a map of the places.
+- [x] **Travel** (M) — trips with an itinerary by day, bookings and tickets (files in the vault), a packing checklist
+  (checklist notes), a trip budget (Money's *allocated funds*), and a map of the places. *(1.6.1)*
 - [ ] **Goals** (M) — the year's goals by life area, each broken into projects, habits and numbers that fill themselves
   (books read, money saved, hours played), with a quarterly review.
 - [ ] **Wishlist & price watch** (M) — things you want to buy, with links; prices checked online and an alert when one
@@ -621,7 +621,8 @@ The original descriptions, still possible.
 
 **New tabs**
 
-- [ ] **Habits** (M) — daily or weekly habits, with streaks and a heatmap of the whole year. They would also show on Today.
+- [x] **Habits** (M) — daily or weekly habits, with streaks and a heatmap of the whole year. They would also show on Today.
+  *(1.6.1)*
 - [x] **Worlds** (L) — a wiki for game ideas: characters, places, items and lore pages that link to each other, a
   board showing how they relate, and a game design document template. *Built in 1.5.6: ten kinds of page with their
   own details and a picture, [[links]] and named relations, the Relations graph, the design document, export to the
@@ -657,8 +658,8 @@ The original descriptions, still possible.
   each item, and a graph view that moves like the corkboard strings. *Built in 1.5.5: `[[` in notes and board notes
   (Library documents too, as `[[Title]]`), Linked from on notes, projects, books, boards and documents, and the Links
   tab's graph. 1.5.9 added tasks, contacts, videos, bills, vault accounts and File vault files.*
-- [ ] **Templates** (S) — ready-made weekly review, game idea, trip plan and meeting notes for notes, projects and
-  boards, plus your own.
+- [x] **Templates** (S) — ready-made weekly review, game idea, trip plan and meeting notes for notes, projects and
+  boards, plus your own. *(1.6.1)*
 - [ ] **Theme studio** (M) — design your own themes (colours, fonts, corner roundness, page backgrounds, subtle
   animation) and share them as files.
 - [ ] **Backup to a second place** (M) — automatic encrypted backups to another drive or a cloud folder, plus a

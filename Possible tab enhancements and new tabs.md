@@ -37,12 +37,12 @@ box when it's built.
 - [ ] **Lent and borrowed** (S–M) — "lent to … since …" on the thing itself (a book, a game, a collection item), with a
   reminder after a few weeks and one list of everything that's out; things you borrowed too, with when they're due
   back. Collections has a *Things I lent* template, but the book or game itself doesn't know it's away.
-- [ ] **Tags across tabs** (M) — one set of tags shared by notes, tasks, bookmarks, files, snippets and projects, and a
+- [x] **Tags across tabs** (M) — one set of tags shared by notes, tasks, bookmarks, files, snippets and projects, and a
   page per tag showing everything with it (#car: the insurance file, the service task, the garage's bookmark). Not the
-  same as *Links between everything* (no links to type, just the same tag).
-- [ ] **A clean-up pass** (S–M) — once a month, a page of what went stale: tasks overdue for weeks, feeds you never
+  same as *Links between everything* (no links to type, just the same tag). *(1.6.1)*
+- [x] **A clean-up pass** (S–M) — once a month, a page of what went stale: tasks overdue for weeks, feeds you never
   open, channels you stopped watching, bookmarks never opened, notes untouched for a year. Keep or archive each in one
-  click.
+  click. *(1.6.1)*
 - [x] **Recently changed** (S) — everything edited in the last few days, across tabs, newest first, to find "the note I
   changed yesterday" (Ctrl+K finds things by words; this goes by time). *(1.6.0)*
 
@@ -416,13 +416,14 @@ box when it's built.
 
 ### New ideas
 
-- [ ] ★ **Meters** (S–M) — electricity, water and gas readings: use per day and per month, the cost from your tariff,
+- [x] ★ **Meters** (S–M) — electricity, water and gas readings: use per day and per month, the cost from your tariff,
   this year against last, a sudden jump that might be a leak, and a reminder to read them. Ties in with the bills in
-  Money and the invoice sections in the File vault.
-- [ ] ★ **Licenses & keys** (S–M) — software and game keys you own: the key, the version, seats, where it's installed,
+  Money and the invoice sections in the File vault. *(1.6.1)*
+- [x] ★ **Licenses & keys** (S–M) — software and game keys you own: the key, the version, seats, where it's installed,
   when you bought it and for how much (Money), and renewals with reminders. Unredeemed game keys (bundles, gifts) in a
   list of their own. *(Since 1.5.10 the Software tab knows where each program is installed and links its licence in
   the Vault — this could become a "Licence" part of a Software entry instead of a tab.)*
+  *(1.6.1: a tab of its own, and a program's keys in Software)*
 - [ ] **Workspaces** (S–M) — one click opens what a kind of work needs: apps, folders, links and a Satchel page
   ("Poker": the client, the session timer, a playlist; "Dev": VS Code, a terminal, GitHub), and closes them after.
 - [ ] **Devlog** (S–M) — dated entries per project with screenshots and GIFs, linked to commits and releases on GitHub,

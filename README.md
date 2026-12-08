@@ -94,9 +94,9 @@ from earlier years. Step back through past days.
 **Notes** — rich text (formatting, colours, pasted or dropped images, and checklist lines you tick right in the text —
 `Ctrl+Shift+C`, or type `[] ` at the start of a line), checklists, lists, code snippets and journal entries. Notebooks,
 tags, pinning, colours, archive, trash with undo, Markdown export.
-* **An outline beside long notes** (2.0.0): a long text note with two headings or more (H1, H2) lists them beside
+* **An outline beside long notes** (1.6.1): a long text note with two headings or more (H1, H2) lists them beside
   the text — or under an *Outline* button when there's no room — to jump to, with the one you're in marked.
-* **Text from a picture** (2.0.0): New note ▾ → *Text from a picture…* or *Text from a copied picture* (a
+* **Text from a picture** (1.6.1): New note ▾ → *Text from a picture…* or *Text from a copied picture* (a
   screenshot: `Win+Shift+S`) — Windows' own text recognition reads it, offline; the note's ⋯ menu puts the text into
   the note that's open. It reads the languages Windows has text recognition for (Settings → Time & language).
 * **Checklists with sub-items**: Tab / Shift+Tab move an item (and everything under it) a level in or out; ticking an item
@@ -116,9 +116,9 @@ hide each kind, and *Unlinked too* shows everything. Private items stay out of i
 **Tasks** — My day, Upcoming, lists, natural quick-add (`Call Ana tomorrow 5pm !high #work`), list and kanban views,
 subtasks, reminders and **repeating tasks** (daily, weekdays, weekly, every other week, monthly, yearly or every
 *n* days/weeks/months — also from quick-add: `Water plants every monday`). Completing one creates the next.
-**Streaks** (2.0.0): a repeating task counts the times in a row it was done on time — a flame and the count by it,
+**Streaks** (1.6.1): a repeating task counts the times in a row it was done on time — a flame and the count by it,
 and your best in its pane.
-**Many at once** (2.0.0): Ctrl-click tasks to pick them, Shift-click to pick every one in between, then give them
+**Many at once** (1.6.1): Ctrl-click tasks to pick them, Shift-click to pick every one in between, then give them
 all one date, list, priority or tag, take a tag off, mark them done or delete them — each with Undo (`Esc` lets them
 go, `Ctrl+A` picks every task shown).
 
@@ -133,10 +133,10 @@ Up next show the same dates.
 (To do / In progress / Done, drag between columns), notes, resources (links with fetched titles), a log of
 updates, wins, blockers and decisions — and its own corkboard. A project's task list, notebook and board also
 appear in Tasks, Notes and Board.
-**A budget** (2.0.0): pick the project in a Money entry (*Item, count, tags, project…*) — the project's overview shows
+**A budget** (1.6.1): pick the project in a Money entry (*Item, count, tags, project…*) — the project's overview shows
 what's spent against its budget, the newest entries and *Add an expense*.
 
-**Travel** (2.0.0, a tab of its own) — trips day by day, and ideas for some (no dates yet, days to plan). Each day
+**Travel** (1.6.1, a tab of its own) — trips day by day, and ideas for some (no dates yet, days to plan). Each day
 takes plans typed in (*09:30 The castle* — a time first puts it at that time), ticked off as they're done and moved
 by right-click; the bookings — a flight, a train, a bus, a car, a ferry, a stay, a ticket — keep where, when it leaves
 and arrives, the booking code (copied like a password) and the tickets, kept in the File vault. A packing list starts
@@ -199,25 +199,25 @@ and download links (1.5.11); tags for the places each entry is for, one place's 
   found by its serial number (or name) whatever letter it gets, so a script saved as `E:\Scripts\x.py` runs from
   `G:\Scripts\x.py` on another computer; its scripts run on any computer it's plugged into, and say "Dynamic flash isn't
   plugged in" when it isn't. *Its drive letter on this computer…* sets a letter yourself, per computer.
-* **Settings files** (2.0.0) — *Settings files* in the side panel keeps config files (a PowerShell profile, .gitconfig,
+* **Settings files** (1.6.1) — *Settings files* in the side panel keeps config files (a PowerShell profile, .gitconfig,
   VS Code's or Windows Terminal's settings, any file) with copies from each place: how each stands here, *What changed*
   line by line, a change kept by itself, *Put the newest copy here* (or any copy) with Undo, and all of them at once on
   a new computer.
-* **Starts with Windows** (2.0.0) — what Windows starts on this PC as you sign in (the Run keys, the Startup folders,
+* **Starts with Windows** (1.6.1) — what Windows starts on this PC as you sign in (the Run keys, the Startup folders,
   apps' startup tasks), each with what it's for from its Software entry; the ones turned off and those whose file is
   gone marked, one that isn't in Software added in a click. Only read.
-* **PATH and variables** (2.0.0) — PATH's folders in the order Windows looks (the missing, doubled and empty ones
+* **PATH and variables** (1.6.1) — PATH's folders in the order Windows looks (the missing, doubled and empty ones
   said), *Which one runs?* for a command, the variables (secret-looking values hidden until asked), and *Variables it
   needs* on a script — typed, or found in its file — each set here or not. Only read.
 
-**Licences & keys** (2.0.0) — the software and game keys you own: the key itself (hidden but for its end until shown;
+**Licences & keys** (1.6.1) — the software and game keys you own: the key itself (hidden but for its end until shown;
 copied, it stays out of Windows' clipboard history and is cleared after a while), the account it's on and the store,
 the computers it may be on and which ones it is on, when it was bought and for how much (into Money in a click), and
 when it ends or renews, with a reminder days before. Keys still to redeem — a bundle's extras, a gift's — have a list
 of their own, the day to redeem by first, and so do the ones given away; a program in Software shows its keys.
 
 **Contacts** — phones, emails, address, birthday, photo; vCard import/export.
-**Gift ideas** (2.0.0): on a contact's page — mark one given (and add it in Money), see what you gave before and what
+**Gift ideas** (1.6.1): on a contact's page — mark one given (and add it in Money), see what you gave before and what
 it cost; a name day on each contact, and a reminder a week before a birthday or name day.
 
 **Money** — a personal ledger (from the Finance Tracker), with sections in its side panel:
@@ -262,7 +262,7 @@ US Letter, one language or both. *Issue* keeps the PDF in the File vault; *Paid*
 the insurance, the vignette, the boiler check), with reminders and a layer on the Calendar. Fuel and costs give a
 vehicle's l/100 km and what a kilometre costs; *Coming up* shows what's due, late or about to leave its warranty.
 
-**Meters** (2.0.0) — electricity, water, gas and heating meters: write down what each shows now and then (a day and a
+**Meters** (1.6.1) — electricity, water, gas and heating meters: write down what each shows now and then (a day and a
 night figure for two rates; a new meter starts again) and see what that comes to — a day, this month at the pace of
 late, this year against last up to the same day, month by month beside last year — and what it costs, from the price
 per unit and a fixed amount a month, beside what was paid on its bill in Money. A jump in the latest readings (half
@@ -467,7 +467,7 @@ stored encrypted inside Satchel (up to 2048 px, EXIF date and rotation kept); yo
 reading sessions and a 14-day chart, streak, yearly goal, ratings, notes, quotes (with a quotes wall), and an
 online search (Open Library) that fills in the details and the cover.
 
-**Highlights** (2.0.0, a tab of its own) — every highlight and quote in one place: the Library's highlights, Reading's
+**Highlights** (1.6.1, a tab of its own) — every highlight and quote in one place: the Library's highlights, Reading's
 quotes, the notes at a video's moments and the rows you mark in a cheat sheet (right-click a row), each with its note
 and where it's from, opened there (the Library scrolls to it, a video starts at its moment). Three come back on Today
 each day — further apart each time (4 days, 10, 25… a year), sooner when starred; *Not again* rests one — and any
@@ -492,7 +492,7 @@ reminder at each time with *Taken* on it, doses left and a refill reminder, or t
 tests, check-ups and vaccinations with a reminder before, what to bring, the results after and a results file in the
 File vault. All of it encrypted.
 
-**Habits** (2.0.0) — something you mean to do every day (or on some days, or so many times a day: each tap counts
+**Habits** (1.6.1) — something you mean to do every day (or on some days, or so many times a day: each tap counts
 one) or so many times a week; ticked in the tab or on Today's *Habits* card. Each has its streak (today doesn't break
 it until it's over), its best run, how often it was done lately, the last seven days and its year — a square a day,
 darker the more of it was done, a click on one putting a forgotten day right. A reminder at its time on a day it's due
@@ -648,24 +648,24 @@ without connecting a profile; disconnecting keeps them.
 * **Several accounts** (1.6.0) — connect a work account beside your own (⋯ → *Add another GitHub account…*). Pick one
   above the list, or *All accounts* to see every account's repositories together. Each keeps its own token, pins, notes
   and hourly limit, and is checked on its own schedule.
-* **One issue or pull request** (2.0.0) — paste its link, or type owner/name#123, where you follow a project: you're told
+* **One issue or pull request** (1.6.1) — paste its link, or type owner/name#123, where you follow a project: you're told
   when it's closed or merged, open again or ready for review, and of each new comment. It's listed with the projects you
   follow (in its project's group), with its state and comments; opened, it shows the latest comments and what happened.
-* **Is it alive?** (2.0.0) — open a project you follow: it says Active, Slowing down, Quiet for a year or Archived, and
+* **Is it alive?** (1.6.1) — open a project you follow: it says Active, Slowing down, Quiet for a year or Archived, and
   why (its last commit, releases a year, how its issues are answered), with stars lately, open issues apart from pull
   requests and a chart of its commits a week. Quiet and archived ones are marked in the list; you're told when one is
   archived. Read once a day (every three days without a token).
-* **Many at once** (2.0.0) — paste a list of links into the box, or an awesome list's address: they're listed (a list's
+* **Many at once** (1.6.1) — paste a list of links into the box, or an awesome list's address: they're listed (a list's
   projects with what it says of each, under its headings) — find in the list and *Follow all*. Without a token they're
   read a few at a time, as GitHub's hourly limit allows.
-* **Snooze** (2.0.0) — right-click a project you follow → *Snooze*: no toasts for a week, a month, three months, or
+* **Snooze** (1.6.1) — right-click a project you follow → *Snooze*: no toasts for a week, a month, three months, or
   until its next release (an issue: until it's closed or merged). It stays in the list and is still checked.
-* **Everything since your version** (2.0.0) — type the version you have (or read it from the app's .exe) and every
+* **Everything since your version** (1.6.1) — type the version you have (or read it from the app's .exe) and every
   release note since it is on one page, with how many speak of breaking changes.
-* **Who visits** (2.0.0) — open one of your repositories: its views and clones, where visitors came from and which
+* **Who visits** (1.6.1) — open one of your repositories: its views and clones, where visitors came from and which
   pages they looked at. GitHub keeps 14 days; Satchel keeps every day it reads (each repository once a day, with a
   token that can push to it).
-* **The list as a file** (2.0.0) — ⋯ → *Save the list as a file…*: Satchel's .json (everything, to add back here or on
+* **The list as a file** (1.6.1) — ⋯ → *Save the list as a file…*: Satchel's .json (everything, to add back here or on
   another computer) or Markdown (to read or share). *Add from a file…* adds one back with its groups, tags and notes —
   or lists the projects in any file with links to GitHub, to pick from.
 
@@ -711,18 +711,18 @@ trash are listed here too.
 **Recently changed** (1.6.0, under Tools) — what you added or changed in any tab lately, by day, newest first; a click
 opens it where it is. Refreshes and syncs aren't on it, and a change goes after 30 days.
 
-**Tags across tabs** (2.0.0, under Organize) — one set of tags for every tab. The Tags tab lists them all, and a page per
+**Tags across tabs** (1.6.1, under Organize) — one set of tags for every tab. The Tags tab lists them all, and a page per
 tag shows everything that has it, in every tab; a click opens it where it is. Rename a tag everywhere (or put two
 together), take it off everything (Recently deleted keeps it for 30 days), or pin its page to the sidebar. Tags on notes,
 snippets, songs, contacts, accounts and files open their page, every tag box suggests the tags you use as you type, and
 `#car` in `Ctrl+K` goes to that tag.
 
-**Clean-up** (2.0.0, under Tools) — what went stale: tasks overdue for weeks, feeds you don't read, channels you stopped
+**Clean-up** (1.6.1, under Tools) — what went stale: tasks overdue for weeks, feeds you don't read, channels you stopped
 watching, bookmarks never opened and notes untouched for a year. Keep each (not asked about again for half a year) or put
 it away in one click — a task's date comes off, a feed or a channel is unfollowed, a bookmark or a note is archived —
 each with Undo. Once a month a note in the bell says how many there are (Settings → General).
 
-**Templates** (2.0.0, in Notes, Projects and Board) — start a note, a project or a board from a ready-made weekly review,
+**Templates** (1.6.1, in Notes, Projects and Board) — start a note, a project or a board from a ready-made weekly review,
 game idea, trip plan or meeting notes, or from one of your own (*Save as a template…* on any note, project or board). A
 project from a template gets its milestones and tasks dated from today, its notes and its board; {date}, {week} and the
 like become the day's. New note ▾ or New project ▾ → *From a template…*, Board options → *New board from a template…*,
@@ -1011,7 +1011,7 @@ private ones), the month, week and agenda, the little calendars and the Today pa
 moved and put back, dropping in each view and one drag with made-up mouse input, and GitHub → Following's groups, tags
 and notes, with screenshots (`--debug-v1519-only <part,part>` runs some); `--debug-v1519-before <dir>` then
 `--debug-v1519-upgrade <dir>` on the same folder checks data from 1.5.18.
-`--debug-v200-test <dir>` checks the 2.0.0 work so far (items 1–11 are in 1.6.0) on made-up data, a part per feature:
+`--debug-v200-test <dir>` checks the 2.0.0 work so far (items 1–11 are in 1.6.0, 12–35 in 1.6.1) on made-up data, a part per feature:
 several GitHub accounts, invoices (the amount in words, ЕИК, ЕГН and IBAN checks, numbering, sums, the page), tabs in
 their own windows, the bell and quiet hours, Home & car, Meals, the tray and quick capture (no real tray icon or hotkey),
 side by side, pins, Recently deleted, Recently changed, tags across tabs (one tag however it's written, rename and
