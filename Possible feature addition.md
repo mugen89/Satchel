@@ -244,13 +244,16 @@ Downloads list easy to clear, and other sites' videos play straight from the sit
 - [ ] **Pick the quality when streaming** (S) — the stream's sizes in the speed menu's style (Auto, 1080p, 720p…), and
   a setting for the largest one on a slow connection.
 
-- [ ] **Delete several at once** (S) — pick videos with Ctrl/Shift-click (or "Select") and delete them, or take their
-  downloads away, in one go; "Delete all downloads…" for the whole list (with the space it frees).
+- [x] **Delete several at once** (S) — pick videos with Ctrl/Shift-click (or "Select") and delete them, or take their
+  downloads away, in one go; "Delete all downloads…" for the whole list (with the space it frees). *(1.7.0: picked by
+  their tick, Ctrl/Shift+click or Ctrl+A, then deleted, marked seen or watched, saved, put in Watch later, downloaded
+  or moved to a tab, each with Undo; taking several downloads away at once and "Delete all downloads…" are still to do)*
 - [ ] **Merge the copies** (S) — Refresh on a playlist in 1.4.9 and 1.4.10 made its videos again each time, so a
   playlist (and All videos) may show some twice. A one-off tidy-up: keep the copy with your progress and notes, move the
   playlist places onto it, delete the rest (with a summary first).
-- [ ] **Recently deleted** (S) — the deleted videos listed to bring one back, and the list cleared. (1.4.11 keeps only a
-  deleted video's id and channel, on purpose; this would keep its title too, for a while.)
+- [x] **Recently deleted** (S) — the deleted videos listed to bring one back, and the list cleared. (1.4.11 keeps only a
+  deleted video's id and channel, on purpose; this would keep its title too, for a while.) *(1.6.0: One bin for
+  everything — a deleted video waits in Recently deleted for 30 days, with its picture, notes and places)*
 
 ## After 1.4.10 — next steps (added 2026-11-15)
 

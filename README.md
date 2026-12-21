@@ -569,12 +569,26 @@ watching*, history, hide Shorts.
 * **Channel groups** — folders in the side panel (Study, Music…) with an icon and colour: drag channels onto them (or
   *Move to group…*), fold them, click one to see all its videos, mark it private, or switch its notifications.
 * **Browse** — search titles and channels, sort (newest, oldest, title, channel), group the grid by channel, channel
-  group or date, and pick small, medium or large thumbnails; the grid fills any width.
+  group or date, and pick small, medium or large thumbnails; the grid fills any width. (1.7.0) Two more views: **List**,
+  a line for each video, and **Details**, each video with its description — its links open in the browser, its times
+  play the video from there, its links are also listed under it, and *Full description* shows all of it. Switching
+  keeps your place.
+* **Save from the card** (1.7.0) — the *Save* button on every card puts the video in Saved without opening it (it stays
+  new; it isn't Watch later or a download): for the videos you watch in the browser.
+* **Pick several** (1.7.0) — the tick on a card, Ctrl+click, Shift+click for a run, Ctrl+A for the whole list (then a
+  click or Space picks too). The bar at the bottom: *Mark seen*, *Watched*, *Watch later*, *Save*, *Download*, *Move to
+  tab*, *Delete* (Del); marking, saving and deleting have Undo, and a delete is one entry in Recently deleted. Esc picks
+  none.
+* **Tidy up** (1.7.0) — the broom next to *Follow channel*: let old videos go by rules (seen but never watched, watched
+  long ago, new and never opened, old Shorts, only a channel's newest so many), each showing how many it finds. Saved,
+  Watch later, downloaded, in a playlist, on a board, with notes, half-watched or playing ones always stay. One entry in
+  Recently deleted, one Undo; or on its own once a day (off unless you turn it on), with a note in the bell.
 * **Watch inside Satchel** — the video is as big as the window allows at 16:9 and is never cut off, on a small laptop
   or an ultra-wide monitor. **Theater** mode (`T`) gives it the whole width, **full screen** (`F`, `Esc` to leave)
-  covers the monitor. Speed (0.5×–2×), autoplay of the next video, the description, and **chapters** read from it
-  (click one to jump). **Timestamped notes** (click a time to jump there), resume where you stopped, and a **notes
-  board** for a video (a corkboard with the video and your notes, strung together).
+  covers the monitor. Speed (0.5×–2×), autoplay of the next video, the description (1.7.0: its links open, its times
+  jump there), and **chapters** read from it (click one to jump). **Timestamped notes** (click a time to jump there),
+  resume where you stopped, and a **notes board** for a video (a corkboard with the video and your notes, strung
+  together).
 * **Mini player** (`I`, or just leave the tab while a video plays) — the video keeps playing in a small window that
   stays on top, even over other apps: play / pause, ±10 s, speed, a note at the current moment, and back to the page
   at the same moment (double-click its title). It keeps the video's shape when resized and remembers its place.

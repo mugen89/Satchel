@@ -5,6 +5,50 @@ What changed in each version of Satchel, newest first. The section of a version 
 
 Write each version as `## <version> — <date>`, with plain lists under `###` headings.
 
+## 1.7.0 — 2026-12-21
+
+### New
+
+- **Pick several videos and do one thing to all of them** — the tick on a card (it shows under the mouse), Ctrl+click,
+  Shift+click for a run of them, or Ctrl+A for the whole list. Once something is picked, a click picks too, and Space
+  picks the video you're on. A bar at the bottom says how many and what can be done: *Mark seen*, *Watched*, *Watch
+  later*, *Save*, *Download* (the quality is asked once), *Move to tab* (the ones you brought in by their link: a
+  channel's videos move with the channel), *Delete* (or Del), *Pick all*, and × (or Esc) to pick none. Marking, saving
+  and deleting have Undo. Deleting puts them in Recently deleted as one entry, so one Undo brings them all back. A
+  search keeps picked only the videos it still shows, so nothing out of sight goes with the rest.
+- **Save from the card** — every card has a *Save* button (under the mouse, with Watch later and the others). It puts
+  the video in Saved without opening it: it stays new, and it isn't added to Watch later or downloaded. A saved video
+  has Saved's icon on its card, and the button takes it out of Saved again. For the videos you watch in the browser.
+- **List and Details views** — two buttons next to the card sizes. *List* shows a line for each video: a small picture,
+  the title and channel, its marks, and its buttons under the mouse. *Details* shows each video's description beside its
+  picture. The links in it open in the browser, and the times in it (chapters) play the video from there. The links
+  are also listed as buttons under it, and *Full description* opens all of it with every link. Descriptions that
+  weren't saved yet are read as they come into sight (with online features on). Your view is kept, and switching
+  keeps your place in the list.
+- **Tidy up** — the broom next to *Follow channel*. The videos you won't come back to can go, by rules you pick: seen
+  but never watched for a while, watched long ago, new and never opened, Shorts older than, and only the newest so many
+  of each channel. Each rule shows how many videos it finds as you change it, and how much room their pictures take.
+  Saved, Watch later, downloaded, in a playlist, on a board, with notes, half-watched or playing videos always stay.
+  It all goes into Recently deleted as one entry (one Undo), and their channels won't bring them back. *Tidy up on its
+  own, once a day* (off unless you turn it on) does the same with your rules, with a note in the bell and Undo there.
+- **Links and times in the player's description** — the links in a video's description open in the browser, and the
+  times in it jump the video there.
+
+### Faster
+
+- **Videos with thousands of videos** — with 5,000 videos the tab opens on New in under a second (6.6 s before),
+  switching lists takes 0.2–0.3 s (3.5 s before), and scrolling stays smooth. The tab keeps about 18 MB in memory
+  instead of 176 MB, plus the pictures shown last (48 MB at most). *Mark all seen* (1,500 at once) takes 0.2 s (5 s
+  before), deleting a video 0.2 s (3.7 s before), and Watch later a moment (1.4 s before). Only the cards in sight
+  are made, and their pictures are read as they come into sight. The search box at the top (Ctrl+K) is ready sooner:
+  it no longer reads the videos' pictures.
+
+### Fixed
+
+- Videos: a playlist with one video said "1 videos".
+- Videos: *Save a video* still said that sites that want you signed in (Vimeo, Reddit) can't be read. Since 1.6.2
+  they're read with your browser's sign-in, if you allow it.
+
 ## 1.6.2 — 2026-12-09
 
 ### New
