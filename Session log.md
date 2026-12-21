@@ -6,6 +6,126 @@ What changed in each version, in short, is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## 2026-12-21 — 1.7.0: a Videos update, published
+
+### Asked
+
+"ok we need to do a minor update on the satchel. its some QoLs to the videos": tools for upkeep, because "at some point
+the videos get too mutch and i get some performance issues"; picking several videos to remove them in bulk ("i find
+myself interacting with the "New Videos" Quite alot"); a button on each clip that puts it in Saved ("this is not a
+download but save and its different from watch later"); "a list view and 1 special view dat pull the video discription
+as well" (for the links in descriptions); and "a list of possible other QoLs for the videos alone". Then "commit and
+publish". Asked how, you chose Git's saved sign-in, 1.6.2 then 1.7.0, and the code pushed first. Then "publish 1.7.0"
+(you had posted 1.6.2 yourself meanwhile).
+
+### Result
+
+**1.7.0**, published: https://github.com/mugen89/Satchel/releases/tag/v1.7.0 (2026-12-21, 11:13 UTC). A minor
+number, as asked ("a minor update"). It's outside the 2.0.0 plan, which notes it as the fourth release before 2.0.0.
+Code `64a93d5`, release commit `b2b29b5`.
+
+1. **Speed with many videos.** The page reads videos without their pictures. A card's picture is read when it comes
+   into sight (a cache keeps the last ones shown, 48 MB at most), and only the cards in sight are made. Mark all seen,
+   Watch later and deleting write straight to the database; deleting and unfollowing go through Recently deleted with
+   Undo; the search box's index no longer reads the pictures. With 5,000 made-up videos, on this PC:
+
+   | | before | now (the last two runs) |
+   |---|---|---|
+   | opening on New | 6,624 ms | 554–961 ms |
+   | switching lists | about 3,500 ms | 102–292 ms |
+   | reloading after a check | 4,022 ms | 524–562 ms |
+   | memory the tab keeps | about 176 MB | about 17–18 MB, plus the pictures shown last (48 MB at most) |
+   | Mark all seen (1,500 videos) | 5,035 ms | 202–214 ms |
+   | deleting one | 3,736 ms | 144–216 ms |
+   | the search box's index | 793 ms | 135–411 ms |
+
+2. **Save on every card**, under the mouse with Watch later and the others. It puts the video in Saved without opening
+   it: it stays new, and it isn't Watch later or a download. Saved's icon shows on the card, and the button takes it
+   out again.
+3. **List and Details views**, next to the card sizes. List is a line per video. Details shows the description beside
+   the picture: its links open in the browser, its times play the video from there, its links are also listed as
+   chips, and *Full description* shows all of it. Descriptions not saved yet are read as they come into sight (online
+   only). The view is kept, and switching keeps your place. The player's description got the same links and times.
+4. **Pick several**: the tick on a card, Ctrl+click, Shift+click, Ctrl+A; then a click or Space picks too, Esc picks
+   none, Del deletes. The bar at the bottom: Mark seen, Watched, Watch later, Save, Download, Move to tab, Delete.
+   Marking, saving and deleting have Undo; a delete is one entry in Recently deleted. A search keeps picked only what
+   it shows.
+5. **Tidy up**, the broom next to *Follow channel*. Rules: seen but never watched, watched long ago, new and never
+   opened, Shorts, only a channel's newest so many. Each counts what it finds as you change it, with the room their
+   pictures take. Saved, Watch later, downloaded, in a playlist, on a board, with notes, half-watched or playing
+   videos always stay. One entry in Recently deleted, one Undo. *Tidy up on its own, once a day* is off unless you
+   turn it on; it leaves a note in the bell, with Undo there.
+6. **Fixed**: a playlist with one video said "1 videos"; *Save a video* still said Vimeo and Reddit can't be read
+   (since 1.6.2 they're read with the browser's sign-in, if you allow it).
+7. **More ideas**: [Videos QoL ideas.md](Videos%20QoL%20ideas.md) has 23 ideas for the tab, none already in the other
+   lists, with sizes. My 7 picks for how you use it are starred: New by keyboard, Mark seen as you scroll, Save from
+   the clipboard, Watched in the browser?, How long have I got?, Channel report, Free the space now. Tick the ones you
+   want.
+
+Docs: the CHANGELOG's 1.7.0 section (the release notes), the README (the new parts labelled 1.7.0), the 2.0.0 plan (a
+note on this release), and Possible feature addition.md. In that list, *Delete several at once* is ticked (taking
+several downloads away and "Delete all downloads…" are still open), and so is *Recently deleted*, which 1.6.0 did.
+
+**Published** with Git's saved sign-in, as you chose (the sign-in was never shown or stored anywhere):
+
+- **The code went first.** GitHub's `main` moved from `cbb2f23` to `b2b29b5`: 21 commits (1.6.2's items 36–46, its
+  session log, and this update), a fast-forward. Before it, everything it published was checked: every commit is
+  mugen89's noreply address, nothing is over 50 MB, and there are no names, user paths, tokens or keys. The local
+  `main` moved along.
+- **v1.7.0** is tagged on `b2b29b5`, with `Satchel-1.7.0-win-x64.zip` (88,006,331 bytes, SHA-256
+  `24bfeba503f91ddd9984340c6dfb528c8d45d2250b8edae887880f1f83710267`; GitHub's own digest matches) and its `.sha256`.
+  The notes are the CHANGELOG's 1.7.0 section. The public API gives it as the latest release. Satchel.exe says
+  1.7.0+b2b29b5.
+- **v1.6.2** you posted today (10:59 UTC), with the right zip (SHA-256 `0aeb94e9…e824`, the Dec 9 package) and notes.
+  Its tag points at `cbb2f23` (1.6.1's code), because GitHub made it before the push. Left as it is.
+
+### Checked
+
+On the hidden desktop, with made-up data. Nothing went online for real, no link was opened, nothing was copied to the
+real clipboard, and there was no real input.
+
+- **The new parts** (`--debug-v200-only VideoPerf,VideoSave,VideoPick,VideoViews,VideoTidy`, in
+  DebugAutomation.V200Videos.cs):
+  - the speed with 5,000 videos (above);
+  - 1,000 picked (11 ms) and deleted at once (1.3 s, one entry in Recently deleted, Undo);
+  - a tidy-up of 1,775 videos: counted in 163 ms, deleted in 2.1 s, back with Undo in 0.9 s;
+  - picking by the tick, Ctrl, Shift, Space, Ctrl+A, Esc and Del, each bar action with its Undo, and a search dropping
+    picks out of sight;
+  - Save on the card;
+  - the List and Details views: links, times, chips, the full description;
+  - the tidy-up's rules, counts and kept videos, one bin entry, and the automatic run with the bell's Undo.
+
+  Screenshots looked at, light and dark (graphite).
+- **The regression**, on a frozen copy of the build (27 min): the whole 2.0.0 suite (209 parts, 2,681 checks), 1.4,
+  1.4.4, 1.4.9, 1.4.11, 1.5.9, 1.5.15, the dashboard, privacy and the module seeds. All passed, 0 binding errors.
+- **Older data**: data made by 1.6.1 and opened by 1.6.2 (16 videos and a channel), opened by this build with every
+  module's checks run on it. There's no schema change (134 tables before and after); integrity ok, nothing gone, no
+  binding errors, nothing in the log.
+- **The package**: unpacked into an empty folder and started on a hidden desktop. It was still running after 25 s
+  (stopped there), with its new database beside it (134 tables, integrity ok).
+
+### Not checked
+
+- Your own videos: the timings are with made-up ones on this PC, and real pictures and descriptions vary. Your real
+  clicks and keys.
+- The automatic tidy-up over real days (the tests pass the time in); descriptions read online (the tests never go
+  online).
+- The update from 1.6.2 to 1.7.0 through Settings → Updates on your PC.
+
+### Open items
+
+1. Update from Settings → Updates (1.7.0 is the latest), then try:
+   - picking several in New (the tick, Ctrl or Shift+click, Ctrl+A), then Mark seen or Delete from the bar, and Undo;
+   - Save on a card, for a video you watched in the browser;
+   - the List and Details buttons next to the card sizes;
+   - the broom next to *Follow channel*: do the counts look right for your videos?
+2. Tick the ideas you want in `Videos QoL ideas.md`.
+3. v1.6.2's tag points at 1.6.1's code (`cbb2f23`). It could be moved to `08e5cd0`, its release commit, only if you
+   want: that changes a published tag.
+4. Next in the plan: **47. .NET 10** (on your other PC), then **48**, the 2.0.0 release.
+
+---
+
 ## 2026-12-09 — 1.6.2: items 36 to 46 as a release
 
 ### Asked
