@@ -219,6 +219,25 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty] private string _videoSort = "newest";
     /// <summary>Thumbnail size in the video grid: "S", "M" or "L".</summary>
     [ObservableProperty] private string _videoCardSize = "M";
+    /// <summary>After 1.6.2: how Videos lists them — "grid" (cards), "list" (a line each) or "details" (with the description and its links).</summary>
+    [ObservableProperty] private string _videoView = "grid";
+    /// <summary>
+    /// After 1.6.2: Videos' "Tidy up" — the rules last used, each on or off with its age in days (or how many a channel keeps).
+    /// Saved, Watch later, downloaded, in a playlist, on a board, with notes and half-watched videos are never tidied.
+    /// </summary>
+    [ObservableProperty] private bool _videoTidySeen = true;
+    [ObservableProperty] private int _videoTidySeenDays = 180;
+    [ObservableProperty] private bool _videoTidyWatched = true;
+    [ObservableProperty] private int _videoTidyWatchedDays = 365;
+    [ObservableProperty] private bool _videoTidyNew;
+    [ObservableProperty] private int _videoTidyNewDays = 60;
+    [ObservableProperty] private bool _videoTidyShorts;
+    [ObservableProperty] private int _videoTidyShortsDays = 30;
+    [ObservableProperty] private bool _videoTidyPerChannel;
+    [ObservableProperty] private int _videoTidyPerChannelKeep = 200;
+    /// <summary>... and on its own, once a day, with those rules (off unless you turn it on); when it last did.</summary>
+    [ObservableProperty] private bool _videoTidyAuto;
+    [ObservableProperty] private DateTime? _videoTidyLastAuto;
     /// <summary>Where the mini player was last (physical pixels of its monitor's work area are checked before reuse).</summary>
     public WindowPlacement? VideoMiniWindow { get; set; }
     /// <summary>Where downloaded videos go: "" = "Downloads" next to the app; a relative path is relative to the app's folder.</summary>

@@ -18,8 +18,9 @@ public sealed partial class DataStore
     /// the one entry (what goes with it, links set to nothing…), so putting it back puts all of it back. Gives the entry's id
     /// (null when nothing was deleted, or the thing isn't a kind the bin keeps: then it's deleted for good, as before).
     /// </summary>
-    public Task<int?> BinAsync(object main, Action<AppDbContext> work) =>
-        RunAsync(db => BinCore(db, main, d => { work(d); return true; }).Entry);
+    /// <param name="title">The entry's title, when the things' own don't say it (after 1.6.2: "Tidy-up: 1,234 videos").</param>
+    public Task<int?> BinAsync(object main, Action<AppDbContext> work, string? title = null) =>
+        RunAsync(db => BinCore(db, main, d => { work(d); return true; }, title).Entry);
 
     /// <inheritdoc cref="BinAsync(object, Action{AppDbContext})"/>
     public async Task<T> BinAsync<T>(object main, Func<AppDbContext, T> work) => (await RunAsync(db => BinCore(db, main, work))).Result;
@@ -36,7 +37,7 @@ public sealed partial class DataStore
         return RunAsync(db => { db.RemoveRange(list); db.SaveChanges(); });
     }
 
-    private static (T Result, int? Entry) BinCore<T>(AppDbContext db, object main, Func<AppDbContext, T> work)
+    private static (T Result, int? Entry) BinCore<T>(AppDbContext db, object main, Func<AppDbContext, T> work, string? title = null)
     {
         List<Entity> things = main switch
         {
@@ -72,7 +73,7 @@ public sealed partial class DataStore
                 ItemType = things[0].GetType().Name,
                 ItemIds = "," + string.Join(",", things.Select(t => t.Id)) + ",",
                 Count = things.Count,
-                Title = titles.Count switch
+                Title = title ?? titles.Count switch
                 {
                     1 => titles[0],
                     2 => $"{titles[0]} and {titles[1]}",

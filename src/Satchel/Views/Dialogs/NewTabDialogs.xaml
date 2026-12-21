@@ -98,6 +98,123 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- ===== After 1.6.2: Videos' tidy-up — the rules (each with what it finds), what always stays, on its own once a day ===== -->
+    <DataTemplate DataType="{x:Type dvm:VideoTidyDialogViewModel}">
+        <StackPanel Grid.IsSharedSizeScope="True">
+            <DockPanel>
+                <Border Width="42" Height="42" CornerRadius="21" VerticalAlignment="Top" Background="{DynamicResource AccentSubtleBrush}">
+                    <TextBlock Text="{x:Static core:Glyphs.Broom}" FontFamily="{StaticResource IconFont}" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{DynamicResource AccentTextBrush}" />
+                </Border>
+                <StackPanel Margin="16,2,0,0">
+                    <TextBlock Text="Tidy up videos" Style="{StaticResource Title}" FontSize="19" />
+                    <TextBlock x:Name="overview" Text="{Binding OverviewText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock Text="The videos you won't come back to can go — the ones these rules find:" TextWrapping="Wrap" Margin="0,18,0,10" />
+            <!-- each rule: on or off, its age, and how many it finds on its own -->
+            <Border Padding="14,10,14,4" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource InputBrush}">
+                <StackPanel>
+                    <StackPanel.Resources>
+                        <Style x:Key="RuleCount" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                            <Setter Property="Grid.Column" Value="3" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Setter Property="HorizontalAlignment" Value="Right" />
+                            <Setter Property="FontSize" Value="12.5" />
+                            <Setter Property="ToolTip" Value="How many this rule finds on its own (the ones you keep aren't counted)" />
+                        </Style>
+                    </StackPanel.Resources>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="tidyRule" />
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Content="Seen but never watched, older than" IsChecked="{Binding Seen}" VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Seen" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Ages}" SelectedItem="{Binding SeenAge}" DisplayMemberPath="Label" MinHeight="30" IsEnabled="{Binding Seen}"
+                                  AutomationProperties.Name="Seen, older than" />
+                        <TextBlock Text="{Binding SeenFound}" Style="{StaticResource RuleCount}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="tidyRule" />
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Content="Watched, longer ago than" IsChecked="{Binding Watched}" VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Watched" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Ages}" SelectedItem="{Binding WatchedAge}" DisplayMemberPath="Label" MinHeight="30" IsEnabled="{Binding Watched}"
+                                  AutomationProperties.Name="Watched, longer ago than" />
+                        <TextBlock Text="{Binding WatchedFound}" Style="{StaticResource RuleCount}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="tidyRule" />
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Content="New and never opened, older than" IsChecked="{Binding NeverOpened}" VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="New" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Ages}" SelectedItem="{Binding NeverOpenedAge}" DisplayMemberPath="Label" MinHeight="30" IsEnabled="{Binding NeverOpened}"
+                                  AutomationProperties.Name="New, older than" />
+                        <TextBlock Text="{Binding NeverOpenedFound}" Style="{StaticResource RuleCount}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="tidyRule" />
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Content="Shorts, older than" IsChecked="{Binding Shorts}" VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Shorts" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Ages}" SelectedItem="{Binding ShortsAge}" DisplayMemberPath="Label" MinHeight="30" IsEnabled="{Binding Shorts}"
+                                  AutomationProperties.Name="Shorts, older than" />
+                        <TextBlock Text="{Binding ShortsFound}" Style="{StaticResource RuleCount}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="tidyRule" />
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Content="Each channel keeps only its newest" IsChecked="{Binding PerChannel}" VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.Name="Per channel" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Keeps}" SelectedItem="{Binding PerChannelKeep}" DisplayMemberPath="Label" MinHeight="30" IsEnabled="{Binding PerChannel}"
+                                  AutomationProperties.Name="Each channel keeps" />
+                        <TextBlock Text="{Binding PerChannelFound}" Style="{StaticResource RuleCount}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="kept" Text="{Binding KeptText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="12.5" />
+
+            <CheckBox IsChecked="{Binding Auto}" Margin="0,16,0,0" AutomationProperties.Name="On its own">
+                <TextBlock TextWrapping="Wrap"><Run Text="Tidy up on its own, once a day, with these rules" FontWeight="SemiBold" /><Run
+                    Text=" — each time into Recently deleted, with a note in the bell (Undo there)" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+            </CheckBox>
+
+            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,16,0,0" FontSize="12.5"
+                       Text="They go into Recently deleted as one: one Undo puts them all back for 30 days. Their channels won't bring them back." />
+            <TextBlock x:Name="size" Text="{Binding SizeText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12.5"
+                       Visibility="{Binding SizeText, Converter={StaticResource HasValueToVis}}" />
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,12,0,0"
+                       Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}" />
+
+            <DockPanel Margin="0,22,0,0">
+                <c:Spinner DockPanel.Dock="Left" Width="18" Height="18" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="88" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}" />
+                    <!-- nothing to delete now: the rules are kept all the same (and tidying up on its own) -->
+                    <Button x:Name="saveRules" Content="Keep these rules" Command="{Binding SaveRulesCommand}" Style="{StaticResource AccentButton}" MinWidth="110" Margin="10,0,0,0"
+                            Visibility="{Binding HasNothing, Converter={StaticResource BoolToVis}}" />
+                    <Button x:Name="confirm" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" Style="{StaticResource DangerButton}" MinWidth="110" Margin="10,0,0,0"
+                            Visibility="{Binding HasNothing, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </DataTemplate>
+
     <!-- ===== Mail: the Google app, once ===== -->
     <DataTemplate DataType="{x:Type dvm:GoogleSetupDialogViewModel}">
         <DockPanel MaxHeight="640">

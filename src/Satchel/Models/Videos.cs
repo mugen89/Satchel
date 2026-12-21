@@ -65,7 +65,7 @@ public partial class VideoPlaylist : Entity
     [ObservableProperty][property: NotMapped] private int _count;
     [ObservableProperty][property: NotMapped] private int _watched;
     [ObservableProperty][property: NotMapped] private bool _isSelected;
-    [NotMapped] public string ProgressText => Count == 0 ? "empty" : Watched == 0 ? $"{Count:#,0} videos" : $"{Watched:#,0} of {Count:#,0} watched";
+    [NotMapped] public string ProgressText => Count == 0 ? "empty" : Watched == 0 ? (Count == 1 ? "1 video" : $"{Count:#,0} videos") : $"{Watched:#,0} of {Count:#,0} watched";
     partial void OnCountChanged(int value) => OnPropertyChanged(nameof(ProgressText));
     partial void OnWatchedChanged(int value) => OnPropertyChanged(nameof(ProgressText));
 }
@@ -131,6 +131,17 @@ public partial class Video : Entity
     [ObservableProperty][property: NotMapped] private Services.DownloadState _downloadState;
     [ObservableProperty][property: NotMapped] private double _downloadProgress;
     [ObservableProperty][property: NotMapped] private string _downloadStatus = "";
+    /// <summary>After 1.6.2: picked in the Videos page, with others, to do one thing to them all (not saved).</summary>
+    [ObservableProperty][property: NotMapped] private bool _isPicked;
+
+    /// <summary>
+    /// Read without its picture (the Videos page's list, after 1.6.2: thousands of videos don't hold thousands of pictures):
+    /// saving it leaves the stored picture as it is (<see cref="Data.AppDbContext"/>), and the picture is read as it comes into
+    /// sight (<see cref="Services.VideoThumbs"/>). Giving it a picture makes it whole again.
+    /// </summary>
+    [NotMapped] public bool LacksThumbnail { get; set; }
+
+    partial void OnThumbnailChanged(byte[]? value) => LacksThumbnail = false;
 
     [NotMapped] public bool IsUnseen => State == VideoState.New;
     [NotMapped] public bool IsWatched => State == VideoState.Watched;

@@ -198,8 +198,9 @@ internal static partial class DebugAutomation
         videosVm.CardSize = "M";
         videosVm.GroupBy = "group";
         await Task.Delay(1200);
-        var cardsPanel = FindVisuals<Controls.AdaptiveWrapPanel>(window).FirstOrDefault(p => p.IsVisible);
-        Check(log, cardsPanel != null && cardsPanel.Columns >= 2 && cardsPanel.ItemWidth >= 256, $"video cards on screen: {cardsPanel?.Columns} columns of {cardsPanel?.ItemWidth:0} px");
+        // (after 1.6.2 the grid only makes the cards in sight: a TilePanel)
+        var cardsPanel = FindVisuals<Controls.TilePanel>(window).FirstOrDefault(p => p.IsVisible && p.Name == "VideoPanel");
+        Check(log, cardsPanel != null && cardsPanel.Columns >= 2 && cardsPanel.TileWidth >= 256, $"video cards on screen: {cardsPanel?.Columns} columns of {cardsPanel?.TileWidth:0} px");
         Capture(window, Path.Combine(dir, "videos-grid.png"));
         videosVm.GroupBy = "none";
 

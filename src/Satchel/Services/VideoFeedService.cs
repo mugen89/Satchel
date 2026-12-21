@@ -73,9 +73,14 @@ public sealed partial class VideoFeedService
             first.Stop();
             if (!_started) return;
             await PublishUnseenAsync();
+            // after 1.6.2: the tidy-up, when it's on and its day has come
+            await TidyIfDueAsync();
             if (!OnDemand) await RefreshAllAsync(notify: true);
         };
         first.Start();
+        _tidyTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+        _tidyTimer.Tick += async (_, _) => await TidyIfDueAsync();
+        _tidyTimer.Start();
     }
 
     public void Stop()
@@ -83,6 +88,55 @@ public sealed partial class VideoFeedService
         _started = false;
         _timer?.Stop();
         _timer = null;
+        _tidyTimer?.Stop();
+        _tidyTimer = null;
+    }
+
+    private DispatcherTimer? _tidyTimer;
+
+    /// <summary>
+    /// After 1.6.2: the Videos tab's tidy-up on its own (<see cref="VideoTidy"/>), once a day when it's turned on: into one entry
+    /// of Recently deleted, with a note in the bell (Undo there). Gives what went (null: not due, off, or nothing to tidy).
+    /// </summary>
+    public async Task<VideoTidy.Result?> TidyIfDueAsync(DateTime? now = null)
+    {
+        var settings = _settings.Current;
+        var at = now ?? DateTime.Now;
+        if (!_started || !settings.VideoTidyAuto || settings.VideoTidyLastAuto is DateTime last && at - last < TimeSpan.FromHours(20)) return null;
+        settings.VideoTidyLastAuto = at;
+        VideoTidy.Result? done;
+        try { done = await VideoTidy.RunAsync(_store, VideoTidy.Rules.Of(settings), VideoTidy.Busy(), at); }
+        catch (Exception ex)
+        {
+            App.Log("Videos: tidying up on its own", ex);
+            return null;
+        }
+        if (done == null) return null;
+        Updated?.Invoke();
+        await PublishUnseenAsync();
+        string videos = done.Count == 1 ? "1 video" : $"{done.Count:#,0} videos";
+        _notifications.Notify(NotificationSort.News, $"{videos} went into Recently deleted, by the rules you set"
+                + (done.Bytes > 0 ? $" (their pictures: about {Core.Format.Bytes(done.Bytes)})" : "") + ".",
+            "Videos tidied up", source: "Videos", page: "Bin", actionText: "Undo", action: () => _ = UndoTidyAsync(done.Entry));
+        return done;
+    }
+
+    private async Task UndoTidyAsync(int entry)
+    {
+        try
+        {
+            var back = await _store.RestoreFromBinAsync(entry);
+            if (back.Problem != null) { _toasts.Warning("Couldn't bring them back: " + back.Problem); return; }
+            _toasts.Success("The tidied-up videos are back");
+        }
+        catch (Exception ex)
+        {
+            App.Log("Videos: undoing a tidy-up", ex);
+            _toasts.Warning("Couldn't bring them back");
+            return;
+        }
+        Updated?.Invoke();
+        await PublishUnseenAsync();
     }
 
     public async Task PublishUnseenAsync()

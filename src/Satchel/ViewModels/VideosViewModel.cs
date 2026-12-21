@@ -56,8 +56,11 @@ public sealed partial class ChannelGroupView : ObservableObject
     }
 }
 
-/// <summary>A block of the video grid: everything (no header), or one channel, group or date range.</summary>
-public sealed partial class VideoSection(string key, string title, string subtitle, bool hasHeader, IReadOnlyList<Video> items) : ObservableObject
+/// <summary>
+/// A block of the video grid: everything (no header), or one channel, group or date range. In the list (<see
+/// cref="VideosViewModel.Rows"/>) its header is a line of its own, with its videos after it unless it's folded.
+/// </summary>
+public sealed partial class VideoSection(string key, string title, string subtitle, bool hasHeader, IReadOnlyList<Video> items) : ObservableObject, Controls.ITileHeader
 {
     public string Key { get; } = key;
     public string Title { get; } = title;
@@ -83,6 +86,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private readonly VideoFeedService _feed;
     private readonly MiniPlayerService _mini;
     private readonly SessionService _session;
+    private readonly VideoThumbs _thumbs;
     private List<Video> _all = [];
     private List<VideoGroup> _groups = [];
     private readonly HashSet<string> _collapsedSections = [];
@@ -91,7 +95,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private DateTime _lastProgressSave;
 
     public VideosViewModel(INavigator nav, DataStore store, DialogService dialogs, ToastService toasts, SettingsService settings, WebService web, VideoFeedService feed,
-        MiniPlayerService mini, SessionService session, VideoDownloadService downloads, SiteSignIns signIns)
+        MiniPlayerService mini, SessionService session, VideoDownloadService downloads, SiteSignIns signIns, VideoThumbs thumbs)
     {
         InitDownloads(downloads);
         InitSignIns(signIns);
@@ -104,6 +108,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         _feed = feed;
         _mini = mini;
         _session = session;
+        _thumbs = thumbs;
         _feed.Updated += OnFeedUpdated;
         _feed.Checked += OnFeedChecked;
         _mini.PropertyChanged += OnMiniChanged;
@@ -134,8 +139,11 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     public override string Title => "Videos";
     public ObservableCollection<VideoChannel> Channels { get; } = [];
     public ObservableCollection<ChannelGroupView> ChannelGroups { get; } = [];
+    /// <summary>The videos the grid shows, in order (all of them: the grid only makes the cards in sight).</summary>
     public ObservableCollection<Video> Visible { get; } = [];
     public ObservableCollection<VideoSection> Sections { get; } = [];
+    /// <summary>What the grid lists: the sections' headers (<see cref="VideoSection"/>) and their videos, unless they're folded.</summary>
+    public ObservableCollection<object> Rows { get; private set; } = [];
     public ObservableCollection<VideoNote> Notes { get; } = [];
     public ObservableCollection<VideoChapter> Chapters { get; } = [];
     public ObservableCollection<Video> UpNext { get; } = [];
@@ -233,11 +241,50 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
             _settings.Current.VideoCardSize = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(CardMinWidth));
+            OnPropertyChanged(nameof(TileMinWidth));
+            OnPropertyChanged(nameof(IsSmallCards));
         }
     }
 
     /// <summary>The narrowest a video card gets; the grid fits as many as it can and stretches them to the full width.</summary>
     public double CardMinWidth => CardSize switch { "S" => 196, "L" => 340, _ => 256 };
+
+    /// <summary>
+    /// After 1.6.2: how the videos are shown — "grid" (cards), "list" (a line each) or "details" (a line each with the
+    /// description, its links and its times).
+    /// </summary>
+    public string ViewMode
+    {
+        get => _settings.Current.VideoView is "list" or "details" ? _settings.Current.VideoView : "grid";
+        set
+        {
+            if (value is not ("grid" or "list" or "details") || value == ViewMode) return;
+            _settings.Current.VideoView = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsGridView));
+            OnPropertyChanged(nameof(IsSmallCards));
+            OnPropertyChanged(nameof(TileMinWidth));
+            OnPropertyChanged(nameof(TileRatio));
+            OnPropertyChanged(nameof(TileHeight));
+            OnPropertyChanged(nameof(TileRowSpacing));
+        }
+    }
+
+    public bool IsGridView => ViewMode == "grid";
+    /// <summary>Small cards: their buttons leave out the mini player (it's in the menu too).</summary>
+    public bool IsSmallCards => IsGridView && CardSize == "S";
+
+    // The grid's tiles for each view: cards fit as many to a line as they can; lines and details are one to a line.
+    public double TileMinWidth => IsGridView ? CardMinWidth : 0;
+    public double TileRatio => IsGridView ? 0.5625 : 0;
+    public double TileHeight => ViewMode switch { "list" => 64, "details" => 160, _ => 70 };
+    public double TileRowSpacing => ViewMode switch { "list" => 2, "details" => 8, _ => 20 };
+
+    [RelayCommand]
+    private void SetViewMode(string? mode)
+    {
+        if (mode != null) ViewMode = mode;
+    }
 
     public bool IsTheater
     {
@@ -307,8 +354,13 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     /// <summary>The view puts the keyboard focus in the search box.</summary>
     public event Action? SearchRequested;
 
+    // after 1.6.2: another list, nothing picked
+    partial void OnSelectedChannelChanged(VideoChannel? value) => ClearPick();
+    partial void OnSelectedGroupChanged(ChannelGroupView? value) => ClearPick();
+
     partial void OnSectionChanged(string value)
     {
+        ClearPick();
         if (value != "Channel") SelectedChannel = null;
         if (value != "Group") SelectedGroup = null;
         if (value != "Playlist") SelectedPlaylist = null;
@@ -320,6 +372,13 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     }
 
     partial void OnQueryChanged(string value) => ApplyFilter();
+
+    // after 1.6.2: what plays is never tidied away
+    partial void OnPlayingChanged(Video? oldValue, Video? newValue)
+    {
+        if (oldValue != null) VideoTidy.Playing.Remove(oldValue.Id);
+        if (newValue != null) VideoTidy.Playing.Add(newValue.Id);
+    }
 
     partial void OnPlayingChanged(Video? value)
     {
@@ -427,15 +486,30 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
 
     public override void OnSearchShortcut() => SearchRequested?.Invoke();
 
+    /// <summary>
+    /// Every video, without its picture (after 1.6.2): the pictures are read as cards come into sight (<see cref="VideoThumbs"/>),
+    /// so thousands of videos don't hold thousands of pictures; saving one leaves its stored picture as it is.
+    /// </summary>
+    private static List<Video> ReadVideos(AppDbContext db) => db.Videos.Select(v => new Video
+    {
+        Id = v.Id, CreatedAt = v.CreatedAt, UpdatedAt = v.UpdatedAt, IsPrivate = v.IsPrivate, YoutubeId = v.YoutubeId, Site = v.Site, SourceUrl = v.SourceUrl,
+        TabId = v.TabId, ChannelId = v.ChannelId, Title = v.Title, Author = v.Author, Notes = v.Notes, PublishedAt = v.PublishedAt, State = v.State,
+        IsSaved = v.IsSaved, IsWatchLater = v.IsWatchLater, IsShort = v.IsShort, BoardId = v.BoardId, Position = v.Position, Duration = v.Duration,
+        Views = v.Views, WatchedAt = v.WatchedAt, Description = v.Description, DownloadFile = v.DownloadFile, DownloadedAt = v.DownloadedAt,
+        DownloadBytes = v.DownloadBytes, DownloadQuality = v.DownloadQuality, LacksThumbnail = true
+    }).ToList();
+
     private async Task LoadAsync()
     {
         var (channels, videos, groups, tabs, playlists, items) = await _store.RunAsync(db => (
             db.VideoChannels.OrderBy(c => c.SortOrder).ToList(),
-            db.Videos.ToList(),
+            ReadVideos(db),
             db.VideoGroups.OrderBy(g => g.SortOrder).ToList(),
             db.VideoTabs.OrderBy(t => t.SortOrder).ToList(),
             db.VideoPlaylists.OrderBy(p => p.SortOrder).ToList(),
             db.VideoPlaylistItems.ToList()));
+        // pictures that weren't there may be now (a playlist's, fetched since)
+        _thumbs.ForgetMissing();
         // The new rows keep what the last check found about their downloads until the next check (which follows): the
         // badges don't flicker, and the menus offer the right things meanwhile.
         var before = _everyVideo.Where(v => v.DownloadState != DownloadState.None).ToDictionary(v => v.Id);
@@ -509,14 +583,18 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
 
     private void RefreshCounts()
     {
-        foreach (var c in Channels) c.NewCount = _all.Count(v => v.ChannelId == c.Id && v.State == VideoState.New && (!HideShorts || !v.IsShort));
+        // one pass each (thousands of videos: not a count per channel, tab and playlist over all of them)
+        var perChannel = new Dictionary<int, int>();
+        foreach (var v in _all)
+            if (v is { State: VideoState.New, ChannelId: int c } && (!HideShorts || !v.IsShort))
+                perChannel[c] = perChannel.GetValueOrDefault(c) + 1;
+        foreach (var c in Channels) c.NewCount = perChannel.GetValueOrDefault(c.Id);
         foreach (var g in ChannelGroups) g.NewCount = g.Channels.Sum(c => c.NewCount);
-        foreach (var t in Tabs) t.NewCount = _everyVideo.Count(x => x.State == VideoState.New && x.ChannelId != null && (TabOf(x) ?? 0) == t.Id && (!HideShorts || !x.IsShort));
-        foreach (var p in Playlists)
-        {
-            var ids = _items.Where(i => i.PlaylistId == p.Id).Select(i => i.VideoId).ToHashSet();
-            p.Watched = _everyVideo.Count(v => ids.Contains(v.Id) && v.State == VideoState.Watched);
-        }
+        var perTab = NewPerTab();
+        foreach (var t in Tabs) t.NewCount = perTab.GetValueOrDefault(t.Id);
+        var watched = _everyVideo.Where(v => v.State == VideoState.Watched).Select(v => v.Id).ToHashSet();
+        var lists = _items.GroupBy(i => i.PlaylistId).ToDictionary(g => g.Key, g => g.Select(i => i.VideoId).ToHashSet());
+        foreach (var p in Playlists) p.Watched = lists.TryGetValue(p.Id, out var ids) ? ids.Count(watched.Contains) : 0;
         OnPropertyChanged(nameof(NewCount));
         OnPropertyChanged(nameof(LaterCount));
         OnPropertyChanged(nameof(SavedCount));
@@ -562,12 +640,18 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
             "channel" => items.OrderBy(v => v.Author, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(SortDate),
             _ => items.OrderByDescending(SortDate)
         };
-        Visible.Clear();
-        foreach (var v in items.Take(Section == "Playlist" ? 5000 : 300)) Visible.Add(v);
+        // all of them (it was the first 300 until 1.6.2): the grid only makes the cards in sight
+        var list = items.ToList();
+        if (!list.SequenceEqual(Visible, ReferenceEqualityComparer.Instance))
+        {
+            Visible.Clear();
+            foreach (var v in list) Visible.Add(v);
+        }
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(ResultText));
         OnPropertyChanged(nameof(PlaylistInfo));
         BuildSections();
+        KeepPickInList();
         if (Playing != null) RefreshUpNext();
     }
 
@@ -581,13 +665,17 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private void BuildSections()
     {
         Sections.Clear();
-        if (Visible.Count == 0) return;
+        if (Visible.Count == 0)
+        {
+            ShowRows();
+            return;
+        }
         IEnumerable<(string Key, string Title, List<Video> Items)> groups = GroupBy switch
         {
             "channel" => Visible.GroupBy(v => v.ChannelId?.ToString() ?? "a:" + v.Author)
                 .Select(g => (g.Key, ChannelName(g.First()), g.ToList()))
                 .OrderBy(x => x.Item2, StringComparer.CurrentCultureIgnoreCase),
-            "group" => Visible.GroupBy(GroupKey)
+            "group" => Visible.GroupBy(GroupKeys())
                 .Select(g => (g.Key, GroupName(g.Key), g.ToList()))
                 .OrderBy(x => GroupRank(x.Key)),
             "date" => Visible.GroupBy(v => DateBucket(SortDate(v)))
@@ -598,7 +686,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         foreach (var (key, title, items) in groups)
         {
             bool header = GroupBy != "none";
-            var section = new VideoSection(key, title, items.Count == 1 ? "1 video" : $"{items.Count} videos", header, items)
+            var section = new VideoSection(key, title, items.Count == 1 ? "1 video" : $"{items.Count:#,0} videos", header, items)
             {
                 IsCollapsed = header && _collapsedSections.Contains(key)
             };
@@ -607,19 +695,52 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
                 if (e.PropertyName != nameof(VideoSection.IsCollapsed)) return;
                 if (section.IsCollapsed) _collapsedSections.Add(section.Key);
                 else _collapsedSections.Remove(section.Key);
+                ShowRows();
             };
             Sections.Add(section);
         }
+        ShowRows();
+    }
+
+    /// <summary>The grid's list: each section's header (when it has one), then its videos unless it's folded.</summary>
+    private void ShowRows()
+    {
+        var list = new List<object>(Visible.Count + Sections.Count);
+        foreach (var s in Sections)
+        {
+            if (s.HasHeader) list.Add(s);
+            if (!s.IsCollapsed) list.AddRange(s.Items);
+        }
+        if (list.Count == Rows.Count && list.SequenceEqual(Rows, ReferenceEqualityComparer.Instance)) return;
+        // a few videos gone (deleted, watched, moved): they go one by one, so the others glide up
+        if (list.Count < Rows.Count && Rows.Count - list.Count <= 60 && GroupBy == "none")
+        {
+            var gone = new List<int>();
+            int j = 0;
+            for (int i = 0; i < Rows.Count; i++)
+            {
+                if (j < list.Count && ReferenceEquals(Rows[i], list[j])) j++;
+                else gone.Add(i);
+            }
+            if (j == list.Count && gone.Count == Rows.Count - list.Count)
+            {
+                for (int i = gone.Count - 1; i >= 0; i--) Rows.RemoveAt(gone[i]);
+                return;
+            }
+        }
+        Rows = new ObservableCollection<object>(list);
+        OnPropertyChanged(nameof(Rows));
     }
 
     private string ChannelName(Video v) =>
         v.ChannelId is int id && Channels.FirstOrDefault(c => c.Id == id) is { } c ? c.Title : v.Author.Length > 0 ? v.Author : "Other videos";
 
-    private string GroupKey(Video v)
+    /// <summary>A video's channel group ("g12"), "other" (a channel in none) or "saved" (no channel) — looked up once per grouping.</summary>
+    private Func<Video, string> GroupKeys()
     {
-        if (v.ChannelId is not int id) return "saved";
-        var channel = Channels.FirstOrDefault(c => c.Id == id);
-        return channel?.GroupId is int g && _groups.Any(x => x.Id == g) ? "g" + g : "other";
+        var groups = _groups.Select(g => g.Id).ToHashSet();
+        var keys = Channels.ToDictionary(c => c.Id, c => c.GroupId is int g && groups.Contains(g) ? "g" + g : "other");
+        return v => v.ChannelId is not int id ? "saved" : keys.GetValueOrDefault(id, "other");
     }
 
     private string GroupName(string key) => key switch
@@ -840,10 +961,19 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     {
         if (view == null) return;
         var ids = view.Channels.Select(c => c.Id).ToHashSet();
-        var targets = _all.Where(v => v.State == VideoState.New && v.ChannelId is int id && ids.Contains(id)).ToList();
+        await MarkSeenAsync(_all.Where(v => v.State == VideoState.New && v.ChannelId is int id && ids.Contains(id)).ToList());
+    }
+
+    /// <summary>
+    /// New videos seen, in one write however many (after 1.6.2: thousands were saved one by one, every column) — not an edit
+    /// for Recently changed.
+    /// </summary>
+    private async Task MarkSeenAsync(List<Video> targets)
+    {
         if (targets.Count == 0) return;
         foreach (var v in targets) v.State = VideoState.Seen;
-        await _store.UpdateRangeAsync(targets);
+        var ids = targets.Select(v => v.Id).Where(id => id > 0).ToList();
+        await _store.RunAsync(db => db.Videos.IgnoreQueryFilters().Where(v => ids.Contains(v.Id) && v.State == VideoState.New).ExecuteUpdate(s => s.SetProperty(v => v.State, VideoState.Seen)));
         RefreshCounts();
         ApplyFilter();
         await _feed.PublishUnseenAsync();
@@ -982,18 +1112,14 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         var keep = _all.Where(v => v.ChannelId == channel.Id && (v.IsSaved || v.IsWatchLater || v.BoardId != null || v.HasDownload || _inPlaylist.Contains(v.Id))).ToList();
         var drop = _all.Where(v => v.ChannelId == channel.Id && !keep.Contains(v)).ToList();
         var gone = drop.Select(v => v.Id).ToList();
-        int cid = channel.Id;
         // one entry in Recently deleted: the channel with its videos and their notes (the ones that stay get it back)
-        var (notes, kept) = await _store.BinAsync(channel, db =>
+        // (the ones that stay lose their channel — hidden ones too, the database's own rule: putting it back gives it back)
+        var entry = await _store.BinAsync(channel, db =>
         {
-            // the ones that stay lose their channel (hidden ones too): Undo gives it back
-            var stay = db.Videos.IgnoreQueryFilters().Where(v => v.ChannelId == cid && !gone.Contains(v.Id)).Select(v => v.Id).ToList();
-            var n = db.VideoNotes.IgnoreQueryFilters().Where(x => gone.Contains(x.VideoId)).ToList();
-            db.RemoveRange(n);
+            db.RemoveRange(db.VideoNotes.IgnoreQueryFilters().Where(x => gone.Contains(x.VideoId)).ToList());
             db.RemoveRange(drop);
             db.Remove(channel);
             db.SaveChanges();
-            return (n, stay);
         });
         Channels.Remove(channel);
         if (Section == "Channel") Section = "All";
@@ -1001,14 +1127,10 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         await _feed.PublishUnseenAsync();
         _toasts.Show($"You don't follow {channel.Title} any more", ToastKind.Info, "Undo", async () =>
         {
-            await _store.RunAsync(db =>
-            {
-                db.Add(channel);
-                db.AddRange(drop);
-                db.AddRange(notes);
-                db.SaveChanges();
-                db.Videos.IgnoreQueryFilters().Where(v => kept.Contains(v.Id)).ExecuteUpdate(s => s.SetProperty(v => v.ChannelId, channel.Id));
-            });
+            // all of it from Recently deleted, as it was (the videos' pictures too)
+            if (entry is not int e) return;
+            var back = await _store.RestoreFromBinAsync(e);
+            if (back.Problem != null) _toasts.Warning("Couldn't bring it back: " + back.Problem);
             if (!_disposed) await LoadAsync();
             _ = _feed.PublishUnseenAsync();
         }, durationMs: 8000);
@@ -1065,16 +1187,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private async Task MarkAllSeen()
-    {
-        var targets = Visible.Where(v => v.State == VideoState.New).ToList();
-        if (targets.Count == 0) return;
-        foreach (var v in targets) v.State = VideoState.Seen;
-        await _store.UpdateRangeAsync(targets);
-        RefreshCounts();
-        ApplyFilter();
-        await _feed.PublishUnseenAsync();
-    }
+    private Task MarkAllSeen() => MarkSeenAsync(Visible.Where(v => v.State == VideoState.New).ToList());
 
     // ----- videos -----
 
@@ -1082,7 +1195,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     private async Task SaveVideo()
     {
         var url = await _dialogs.PromptAsync("Save a video",
-            "Paste a YouTube link — or one from another site (Dailymotion, the Internet Archive, Bilibili and many more: those play here too, read with yt-dlp; sites that want you signed in, like Vimeo and Reddit now, can't be read). A playlist link brings in the whole playlist.",
+            "Paste a YouTube link — or one from another site (Dailymotion, the Internet Archive, Bilibili and many more: those play here too, read with yt-dlp; sites that want you signed in, like Vimeo and Reddit, are read with your browser's sign-in if you allow it). A playlist link brings in the whole playlist.",
             "", "https://youtu.be/…", "Save");
         if (string.IsNullOrWhiteSpace(url)) return;
         url = url.Trim();
@@ -1325,18 +1438,15 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         }
         _downloads.ClearJob(id);
 
-        // one go: what Undo needs is read, then the notes, the places and the video go and the id is kept as deleted
+        // one go, into Recently deleted: the notes, the places and the video go and the id is kept as deleted
         var mark = new VideoDeleted { YoutubeId = video.YoutubeId, ChannelId = video.ChannelId, IsPrivate = video.IsPrivate };
-        var (savedNotes, savedPlaces) = await _store.BinAsync(video, db =>
+        var entry = await _store.BinAsync(video, db =>
         {
-            var n = db.VideoNotes.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList();
-            var p = db.VideoPlaylistItems.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList();
-            db.RemoveRange(n);
-            db.RemoveRange(p);
+            db.RemoveRange(db.VideoNotes.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList());
+            db.RemoveRange(db.VideoPlaylistItems.IgnoreQueryFilters().Where(x => x.VideoId == id).ToList());
             db.Remove(video);
             db.Add(mark);
             db.SaveChanges();
-            return (n, p);
         });
         _all.RemoveAll(v => v.Id == id);
         _everyVideo.RemoveAll(v => v.Id == id);
@@ -1350,29 +1460,20 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
 
         _toasts.Show(hasFile ? "Video and its downloaded file deleted" : "Video deleted", ToastKind.Info, "Undo", async () =>
         {
-            // everything comes back, the file too when it was only set aside (else it can be downloaded again); the same id, so
-            // the notes and places fit
-            if (string.IsNullOrEmpty(aside) || !_downloads.PutBack(aside))
-            {
-                video.DownloadFile = "";
-                video.DownloadBytes = 0;
-                video.DownloadedAt = null;
-                video.DownloadQuality = "";
-                video.DownloadState = DownloadState.None;
-                video.DownloadStatus = "";
-            }
-            await _store.RunAsync(db =>
-            {
-                db.Add(video);
-                db.AddRange(savedNotes);
-                db.AddRange(savedPlaces);
-                db.SaveChanges();
-            });
-            await _feed.ForgetDeletedAsync([video.YoutubeId]);
+            // everything comes back from Recently deleted as it was (its picture, notes and places, the deleted mark gone), the
+            // file too when it was only set aside (else it can be downloaded again)
+            if (entry is not int e) return;
+            var back = await _store.RestoreFromBinAsync(e);
+            if (back.Problem != null) { _toasts.Warning("Couldn't bring it back: " + back.Problem); return; }
+            if (video.HasDownload && (string.IsNullOrEmpty(aside) || !_downloads.PutBack(aside))) await ForgetFilesAsync([id]);
             if (!_disposed) await LoadAsync();
             _ = _feed.PublishUnseenAsync();
         }, durationMs: 6000);
     }
+
+    /// <summary>Videos back from Recently deleted whose downloaded files went: they're not downloaded any more.</summary>
+    private Task ForgetFilesAsync(List<int> ids) => _store.RunAsync(db => db.Videos.IgnoreQueryFilters().Where(v => ids.Contains(v.Id)).ExecuteUpdate(s => s
+        .SetProperty(v => v.DownloadFile, "").SetProperty(v => v.DownloadBytes, 0L).SetProperty(v => v.DownloadedAt, (DateTime?)null).SetProperty(v => v.DownloadQuality, "")));
 
     [RelayCommand]
     private void OpenInBrowser()
@@ -1545,27 +1646,81 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         foreach (var c in Chapters) c.IsCurrent = ReferenceEquals(c, current);
     }
 
-    /// <summary>Saved videos, and ones from before descriptions were kept, get theirs from YouTube the first time they're played.</summary>
-    private async Task FetchDescriptionAsync(Video v)
+    /// <summary>
+    /// Saved videos, and ones from before descriptions were kept, get theirs from YouTube the first time they're played (and,
+    /// after 1.6.2, when the details view shows them). Each is asked for once a session.
+    /// </summary>
+    private async Task FetchDescriptionAsync(Video v, bool inSight = false)
     {
-        if (_suppressPlayingReload || v.Description.Length > 0 || v.Id <= 0 || !_web.IsAvailable || !_descriptionTried.Add(v.Id)) return;
+        if ((_suppressPlayingReload && !inSight) || v.Description.Length > 0 || v.Id <= 0 || v.IsExternal || !_web.IsAvailable || !_descriptionTried.Add(v.Id)) return;
         try
         {
             var text = await _feed.FetchDescriptionAsync(v.YoutubeId);
             if (string.IsNullOrWhiteSpace(text)) return;
             v.Description = text;
-            await _store.RunAsync(db =>
-            {
-                db.Attach(v);
-                db.Entry(v).Property(x => x.Description).IsModified = true;
-                db.SaveChanges();
-            });
+            // (what YouTube says isn't anybody's edit: not in Recently changed)
+            using (DataChanges.Upkeep())
+                await _store.RunAsync(db =>
+                {
+                    db.Attach(v);
+                    db.Entry(v).Property(x => x.Description).IsModified = true;
+                    db.SaveChanges();
+                });
             if (ReferenceEquals(Playing, v)) BuildChapters();
         }
         catch (Exception ex)
         {
             App.Log("Video description", ex);
         }
+    }
+
+    // after 1.6.2: the details view's lines in sight that have no description
+    private readonly HashSet<int> _descriptionWanted = [];
+    private readonly Queue<Video> _descriptionQueue = new();
+    private int _descriptionFetching;
+
+    /// <summary>
+    /// A line of the details view came into sight (or left it). A video without a description gets it from YouTube while its
+    /// line is in sight: when online, two at a time, and once a session.
+    /// </summary>
+    public void WantDescription(Video v, bool inSight)
+    {
+        if (!inSight) { _descriptionWanted.Remove(v.Id); return; }
+        if (v.Description.Length > 0 || v.IsExternal || v.Id <= 0 || !_web.IsAvailable || _descriptionTried.Contains(v.Id) || !_descriptionWanted.Add(v.Id)) return;
+        _descriptionQueue.Enqueue(v);
+        while (_descriptionFetching < 2 && _descriptionQueue.Count > 0)
+        {
+            _descriptionFetching++;
+            _ = FetchWantedDescriptionsAsync();
+        }
+    }
+
+    private async Task FetchWantedDescriptionsAsync()
+    {
+        try
+        {
+            while (_descriptionQueue.TryDequeue(out var v))
+                if (_descriptionWanted.Remove(v.Id)) await FetchDescriptionAsync(v, inSight: true);
+        }
+        finally
+        {
+            _descriptionFetching--;
+        }
+    }
+
+    /// <summary>After 1.6.2: a time clicked in a description: the video plays from there (the one playing goes there).</summary>
+    [RelayCommand]
+    private async Task PlayFrom(Controls.LinkedTime? time)
+    {
+        if (time?.Target is not Video v) return;
+        if (!ReferenceEquals(Playing, v))
+        {
+            await Play(v, time.Seconds);
+            return;
+        }
+        CurrentTime = time.Seconds;
+        if (PlayInApp || PlayingFile != null || PlayingStream != null) SeekRequested?.Invoke(time.Seconds);
+        else UiCommands.OpenUrl.Execute(v.IsExternal ? v.Url : YouTube.WatchUrl(v.YoutubeId, time.Seconds));
     }
 
     [RelayCommand]
@@ -1647,9 +1802,12 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
         {
             var board = new Board { Name = v.Title.Length > 40 ? v.Title[..40] + "…" : v.Title, Style = "cork", SortOrder = 500 };
             await _store.AddAsync(board);
+            // (the list's videos are read without their pictures)
+            int vid = v.Id;
+            var picture = v.Thumbnail ?? await _store.RunAsync(db => db.Videos.IgnoreQueryFilters().Where(x => x.Id == vid).Select(x => x.Thumbnail).FirstOrDefault());
             var card = new StickyNote
             {
-                BoardId = board.Id, Kind = StickyKind.Link, Url = YouTube.WatchUrl(v.YoutubeId), Caption = v.Title, Subtitle = v.Author, Image = v.Thumbnail,
+                BoardId = board.Id, Kind = StickyKind.Link, Url = YouTube.WatchUrl(v.YoutubeId), Caption = v.Title, Subtitle = v.Author, Image = picture,
                 Color = "white", X = 60, Y = 60, Width = 320, Height = 266, Rotation = -1.5, ZIndex = 1
             };
             await _store.AddAsync(card);
@@ -1680,6 +1838,7 @@ public sealed partial class VideosViewModel : PageViewModel, IDisposable
     public void Dispose()
     {
         _disposed = true;
+        if (Playing != null) VideoTidy.Playing.Remove(Playing.Id);
         _feed.Updated -= OnFeedUpdated;
         _feed.Checked -= OnFeedChecked;
         _mini.PropertyChanged -= OnMiniChanged;

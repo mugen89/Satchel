@@ -273,6 +273,35 @@ public sealed class AppDbContext : DbContext
     public static Action<string>? SqlLog;
 #endif
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        KeepStoredPictures();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        KeepStoredPictures();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// A video read without its picture (the Videos page's list) leaves the stored picture as it is when it's saved — whatever
+    /// saves it (a toggle, the mini player's place). Added again it would come back without one: that's put back from
+    /// Recently deleted instead (what Undo does).
+    /// </summary>
+    private void KeepStoredPictures()
+    {
+        foreach (var e in ChangeTracker.Entries<Video>())
+        {
+            if (!e.Entity.LacksThumbnail) continue;
+            if (e.State == EntityState.Modified) e.Property(v => v.Thumbnail).IsModified = false;
+#if DEBUG
+            else if (e.State == EntityState.Added) throw new InvalidOperationException($"Video {e.Entity.Id} was read without its picture: added again, it would lose it");
+#endif
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // Encrypt every property marked [Encrypted].

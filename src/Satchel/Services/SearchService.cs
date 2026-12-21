@@ -112,7 +112,8 @@ public sealed class SearchService
         foreach (var s in db.Spreadsheets.Select(s => new { s.Id, s.Title, s.FileName, s.SheetCount }).ToList())
             list.Add(new SearchResult("Spreadsheet", s.Title, s.SheetCount == 1 ? "Spreadsheet" : $"Spreadsheet · {s.SheetCount} sheets", Glyphs.Sheet, "Sheets", s.Id, s.Title + " " + s.FileName));
 
-        foreach (var v in db.Videos.ToList())
+        // (text only: thousands of videos' pictures and descriptions aren't read for this)
+        foreach (var v in db.Videos.Select(v => new { v.Id, v.Title, v.Author, v.Notes }).ToList())
             list.Add(new SearchResult("Video", v.Title, v.Author, Glyphs.Video, "Videos", v.Id, v.Title + " " + v.Author + " " + v.Notes));
 
         foreach (var vn in db.VideoNotes.ToList())

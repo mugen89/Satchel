@@ -68,6 +68,8 @@ namespace Satchel;
 /// Upcoming bills: pay a loan instalment from the widget (DebugAutomation.V200LoanPay.cs): LoanPayWidget, LoanPayMoney.
 /// Upcoming bills: until payday (DebugAutomation.V200Payday.cs): PaydayWidget.
 /// Videos: more sites without downloading (DebugAutomation.V200Sites.cs): SitesPick, SitesSignIn, SitesJoin, SitesLook.
+/// Videos, quicker and easier to keep in order (1.7.0, DebugAutomation.V200Videos.cs): VideoPerf (5,000 videos: opening, switching,
+/// scrolling, deleting, a tidy-up, timed), VideoSave, VideoPick, VideoViews, VideoTidy.
 /// Made-up names; nothing goes online and no link opens.
 /// </summary>
 internal static partial class DebugAutomation
@@ -319,6 +321,12 @@ internal static partial class DebugAutomation
                          ("SitesSignIn", () => SitesSignIn200Async(vm, log)),
                          ("SitesJoin", () => SitesJoin200Async(dir, log)),
                          ("SitesLook", () => SitesLook200Async(window, vm, dir, log)),
+                         // Videos, quality of life (after 1.6.2)
+                         ("VideoPerf", () => VideoPerf200Async(window, vm, dir, log)),
+                         ("VideoSave", () => VideoSave200Async(window, vm, dir, log)),
+                         ("VideoPick", () => VideoPick200Async(window, vm, dir, log)),
+                         ("VideoViews", () => VideoViews200Async(window, vm, dir, log)),
+                         ("VideoTidy", () => VideoTidy200Async(window, vm, dir, log)),
                      })
             {
                 if (Arg1517("--debug-v200-only") is { } only && !only.Split(',').Any(o => name.Contains(o.Trim(), StringComparison.OrdinalIgnoreCase))) continue;

@@ -17,13 +17,16 @@ public sealed partial class DownloadVideoDialogViewModel : DialogViewModel
     private readonly VideoDownloadService _downloads;
     private readonly SettingsService _settings;
     private readonly Video? _video;
+    private readonly string? _title;
     private CancellationTokenSource? _cts;
 
-    public DownloadVideoDialogViewModel(VideoDownloadService downloads, SettingsService settings, Video? video)
+    /// <param name="title">What's downloaded, when it's more than the one video ("12 videos", after 1.6.2).</param>
+    public DownloadVideoDialogViewModel(VideoDownloadService downloads, SettingsService settings, Video? video, string? title = null)
     {
         _downloads = downloads;
         _settings = settings;
         _video = video;
+        _title = title;
         Qualities = VideoDownloadService.Qualities.Select(q => new Choice<string>(q.Value, q.Label)).ToList();
         _selected = Qualities.FirstOrDefault(q => q.Value == settings.Current.VideoDownloadQuality) ?? Qualities[0];
         _alwaysUse = !settings.Current.VideoDownloadAsk;
@@ -37,7 +40,7 @@ public sealed partial class DownloadVideoDialogViewModel : DialogViewModel
 
     public bool IsSetupOnly => _video == null;
     public string Heading => _video == null ? "Video downloads" : "Download for offline";
-    public string VideoTitle => _video?.Title ?? "";
+    public string VideoTitle => _title ?? _video?.Title ?? "";
     public bool HasVideo => _video != null;
     public IReadOnlyList<Choice<string>> Qualities { get; }
     public string Folder => _downloads.Folder;

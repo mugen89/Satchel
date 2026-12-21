@@ -67,6 +67,7 @@ public sealed partial class VideosViewModel
 
     partial void OnCurrentTabChanged(int value)
     {
+        ClearPick();
         _settings.Current.VideoTab = value;
         foreach (var t in Tabs) t.IsSelected = t.Id == value;
         if (!_loaded) return;
@@ -86,18 +87,39 @@ public sealed partial class VideosViewModel
     {
         if (oldValue != null) oldValue.IsSelected = false;
         if (newValue != null) newValue.IsSelected = true;
+        ClearPick();
         OnPropertyChanged(nameof(PlaylistInfo));
         OnPropertyChanged(nameof(SectionTitle));
     }
 
+    /// <summary>Each channel's tab (made again with the page's lists: <see cref="ScopeToTab"/>).</summary>
+    private Dictionary<int, int?> _channelTabs = [];
+
     /// <summary>Which tab a video is in: its channel's, else its own.</summary>
     private int? TabOf(Video v)
     {
-        if (v.ChannelId is int c && _everyChannel.FirstOrDefault(x => x.Id == c) is { } channel) return channel.TabId;
+        if (v.ChannelId is int c)
+        {
+            if (_channelTabs.TryGetValue(c, out var tab)) return tab;
+            if (_everyChannel.FirstOrDefault(x => x.Id == c) is { } channel) return channel.TabId;
+        }
         return v.TabId;
     }
 
     private bool InTab(int? tab) => (tab ?? 0) == CurrentTab;
+
+    /// <summary>The new videos of each tab (0 = the first), in one pass.</summary>
+    private Dictionary<int, int> NewPerTab()
+    {
+        var counts = new Dictionary<int, int>();
+        foreach (var x in _everyVideo)
+            if (x is { State: VideoState.New, ChannelId: not null } && (!HideShorts || !x.IsShort))
+            {
+                int tab = TabOf(x) ?? 0;
+                counts[tab] = counts.GetValueOrDefault(tab) + 1;
+            }
+        return counts;
+    }
 
     /// <summary>The page's lists narrowed to the current tab (channels, groups, videos, playlists); the tabs with their new videos.</summary>
     private void ScopeToTab()
@@ -109,17 +131,20 @@ public sealed partial class VideosViewModel
 #pragma warning restore MVVMTK0034
             _settings.Current.VideoTab = 0;
         }
+        _channelTabs = _everyChannel.ToDictionary(c => c.Id, c => c.TabId);
         Channels.Clear();
         foreach (var c in _everyChannel.Where(c => InTab(c.TabId)).OrderBy(c => c.SortOrder)) Channels.Add(c);
         _groups = _everyGroup.Where(g => InTab(g.TabId)).OrderBy(g => g.SortOrder).ToList();
         _all = _everyVideo.Where(v => InTab(TabOf(v))).ToList();
         var selected = SelectedPlaylist?.Id;
         Playlists.Clear();
+        var watched = _everyVideo.Where(v => v.State == VideoState.Watched).Select(v => v.Id).ToHashSet();
+        var lists = _items.GroupBy(i => i.PlaylistId).ToDictionary(g => g.Key, g => g.Select(i => i.VideoId).ToHashSet());
         foreach (var p in _everyPlaylist.Where(p => InTab(p.TabId)).OrderBy(p => p.SortOrder))
         {
-            var ids = _items.Where(i => i.PlaylistId == p.Id).Select(i => i.VideoId).ToHashSet();
+            var ids = lists.GetValueOrDefault(p.Id) ?? [];
             p.Count = ids.Count;
-            p.Watched = _everyVideo.Count(v => ids.Contains(v.Id) && v.State == VideoState.Watched);
+            p.Watched = ids.Count(watched.Contains);
             Playlists.Add(p);
         }
         if (selected != null) SelectedPlaylist = Playlists.FirstOrDefault(p => p.Id == selected);
@@ -127,9 +152,10 @@ public sealed partial class VideosViewModel
         // the tabs, with their new videos
         var views = new List<VideoTabView> { new() { Id = 0, Name = MainTabName, Icon = Glyphs.Video, Color = "red" } };
         views.AddRange(_tabs.OrderBy(t => t.SortOrder).Select(t => new VideoTabView { Id = t.Id, Tab = t, Name = t.Name, Icon = t.Icon.Length > 0 ? t.Icon : Glyphs.Folder, Color = t.Color }));
+        var perTab = NewPerTab();
         foreach (var v in views)
         {
-            v.NewCount = _everyVideo.Count(x => x.State == VideoState.New && x.ChannelId != null && (TabOf(x) ?? 0) == v.Id && (!HideShorts || !x.IsShort));
+            v.NewCount = perTab.GetValueOrDefault(v.Id);
             v.IsSelected = v.Id == CurrentTab;
         }
         Tabs.Clear();
@@ -472,13 +498,8 @@ public sealed partial class VideosViewModel
         if (!await MayDeleteAsync($"Delete “{p.Name}”?", only.Count > 0
                 ? $"The playlist and its {only.Count:#,0} video{(only.Count == 1 ? "" : "s")} that aren't saved anywhere else go. Saved and downloaded ones stay."
                 : "The playlist goes; its videos stay where else they are.", "Delete")) return;
-        int pid = p.Id;
-        var gone = only.Select(v => v.Id).ToList();
-        // what Undo needs: the places and the notes go with the playlist and its videos
-        var (places, notes) = await _store.RunAsync(db => (db.VideoPlaylistItems.IgnoreQueryFilters().Where(i => i.PlaylistId == pid).ToList(),
-            db.VideoNotes.IgnoreQueryFilters().Where(n => gone.Contains(n.VideoId)).ToList()));
-        // one entry in Recently deleted: the playlist with its videos that go with it
-        await _store.BinAsync(p, db =>
+        // one entry in Recently deleted: the playlist with its videos that go with it (their places and notes go along)
+        var entry = await _store.BinAsync(p, db =>
         {
             db.Remove(p);
             if (only.Count > 0) db.RemoveRange(only);
@@ -489,15 +510,10 @@ public sealed partial class VideosViewModel
         await LoadAsync();
         _toasts.Show($"“{p.Name}” deleted", ToastKind.Info, "Undo", async () =>
         {
-            await _store.RunAsync(db =>
-            {
-                db.Add(p);
-                db.AddRange(only);
-                db.SaveChanges();
-                db.AddRange(places);
-                db.AddRange(notes);
-                db.SaveChanges();
-            });
+            // all of it from Recently deleted, as it was (the videos' pictures too)
+            if (entry is not int e) return;
+            var back = await _store.RestoreFromBinAsync(e);
+            if (back.Problem != null) _toasts.Warning("Couldn't bring it back: " + back.Problem);
             if (!_disposed) await LoadAsync();
         }, durationMs: 8000);
     }
